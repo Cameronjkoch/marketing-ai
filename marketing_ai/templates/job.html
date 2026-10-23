@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ j.title }}{% endblock %}
+{% block body %}
+{% if j.status == 'running' %}<meta http-equiv="refresh" content="2">{% endif %}
+<h1>{{ j.title }}</h1>
+<p class="sub">
+  {% if j.status == 'running' %}Working… this page refreshes itself.
+  {% elif j.status == 'done' %}Finished. <a class="btn primary" href="{{ j.done_url }}">See results</a>
+  {% else %}Failed: {{ j.error }}{% endif %}
+</p>
+<div class="card pre small">{{ j.log|join('\n') or 'Starting…' }}</div>
+{% endblock %}

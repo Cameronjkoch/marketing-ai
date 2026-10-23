@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>New client</h1>
+<p class="sub">Paste their website. The agent reads up to 8 pages, pulls out facts, and writes a product info doc, competitor list, strategy, and 30-day calendar.
+Every fact must quote the site word for word, and the quote is checked. Anything it can't prove goes on an "ask the client" list instead of being guessed.</p>
+<form class="card" method="post">
+  <p><label>Website<br><input type="url" name="url" required placeholder="https://theirbusiness.com" style="width:100%"></label></p>
+  <div class="grid">
+    <p><label>City (optional)<br><input type="text" name="city" placeholder="Fort Worth, TX" style="width:100%"></label></p>
+    <p><label>Folder name (optional)<br><input type="text" name="slug" placeholder="made from the business name" style="width:100%"></label></p>
+  </div>
+  <button class="btn primary">Onboard</button> <span class="small muted">Takes 1 to 3 minutes.</span>
+</form>
+{% endblock %}

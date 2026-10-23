@@ -1,0 +1,158 @@
+"""Client brand profiles: the shared "brain" every agent reads before writing.
+
+A client folder holds:
+  profile.yaml   confirmed facts, goals, channels, rules
+  voice.md       how the client writes, learned from real samples (optional)
+  docs/          context docs written during onboarding
+"""
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from . import config
+
+# Punctuation and words that make copy read like AI wrote it.
+DASH_RE = re.compile(r"[—–]| - ")
+DEFAULT_BANNED_WORDS = [
+    "leverage", "streamline", "delve", "cutting edge", "cutting-edge", "comprehensive",
+    "robust", "seamless", "unlock", "empower", "elevate", "revolutionize", "game changer",
+    "game-changer", "in today's world", "landscape", "synergy",
+]
+
+
+@dataclass
+class Brand:
+    slug: str
+    data: dict
+
+    @property
+    def name(self) -> str:
+        return self.data["name"]
+
+    @property
+    def folder(self) -> Path:
+        return config.CLIENTS_DIR / self.slug
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
+
+    def names(self) -> list[str]:
+        """Every way the business might be written, for detecting mentions."""
+        out = [self.name] + self.get("aliases", [])
+        site = (self.get("website") or "").lower()
+        domain = re.sub(r"^https?://(www\.)?", "", site).split("/")[0]
+        if domain:
+            out.append(domain)
+        return [n for n in out if n]
+
+    def voice(self) -> str:
+        path = self.folder / "voice.md"
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def channels(self) -> list[str]:
+        return self.get("channels", ["email", "instagram", "linkedin"])
+
+    def brief(self) -> str:
+        """The brand brief, used as the system prompt for every agent."""
+        d = self.data
+        voice = d.get("voice", {})
+        rules = d.get("style_rules", {})
+        lines = [
+            "You are part of a small marketing team run by Froggy Deployed Engineer (FDE), "
+            "a Fort Worth AI consultancy. You write marketing for one local business at a time. "
+            "Everything you write is a draft that a human reviews before it is published.",
+            "",
+            f"# Client: {d['name']}",
+            f"Owner: {d.get('owner') or 'unknown'}",
+            f"Industry: {d.get('industry', '')}",
+            f"Location: {d.get('city', '')}",
+            f"Website: {d.get('website') or 'none yet'}",
+            f"Phone: {d.get('phone') or 'unknown'}",
+            f"Hours: {d.get('hours') or 'unknown'}",
+            f"What they do: {d.get('description', '')}",
+            f"Services: {', '.join(d.get('services', []))}",
+            f"Service area: {', '.join(d.get('service_area', []))}",
+            f"Ideal customer: {d.get('audience', '')}",
+            f"What makes them different: {', '.join(d.get('differentiators', []))}",
+            f"Current offers: {', '.join(d.get('offers', [])) or 'none'}",
+            f"Marketing goals: {', '.join(d.get('goals', []))}",
+            f"Competitors: {', '.join(d.get('competitors', [])) or 'unknown'}",
+            "",
+            "# Voice",
+            f"Tone: {voice.get('tone', 'friendly and plain spoken')}",
+            f"Phrases they like: {', '.join(voice.get('use', [])) or 'none given'}",
+            f"Never say: {', '.join(voice.get('avoid', [])) or 'nothing extra'}",
+        ]
+        learned = self.voice()
+        if learned:
+            lines += ["", "# How they actually write (learned from their real posts and emails)", learned]
+        lines += [
+            "",
+            "# Hard rules",
+            "The facts above are the only facts you know about this business. Anything not "
+            "listed is unknown. Never invent reviews, awards, prices, discounts, hours, years "
+            "in business, certifications, response times, guarantees, or customer names. If you "
+            "need a fact you don't have, write [CONFIRM: what you need] so the reviewer fills it in.",
+            "No fake testimonials and no made up statistics. Never claim to be the best, #1, or "
+            "cheapest.",
+            "Write for real local customers, not for search engines or other marketers.",
+        ]
+        if rules.get("no_dashes", True):
+            lines.append("Do not use em dashes or en dashes. Use a comma or a period instead.")
+        if rules.get("no_semicolons", True):
+            lines.append("Do not use semicolons.")
+        if rules.get("avoid_ai_words", True):
+            lines.append(f"Never use these words: {', '.join(self.banned_words())}.")
+        for extra in rules.get("extra", []):
+            lines.append(extra)
+        return "\n".join(lines)
+
+    def banned_words(self) -> list[str]:
+        return DEFAULT_BANNED_WORDS + self.get("voice", {}).get("avoid", [])
+
+    def lint(self, text: str) -> list[str]:
+        """Deterministic style check so the reviewer sees rule breaks at a glance."""
+        rules = self.get("style_rules", {})
+        warnings = []
+        lower = text.lower()
+        if rules.get("no_dashes", True) and DASH_RE.search(text):
+            warnings.append("contains a dash")
+        if rules.get("no_semicolons", True) and ";" in text:
+            warnings.append("contains a semicolon")
+        if rules.get("avoid_ai_words", True):
+            hits = [w for w in self.banned_words() if re.search(rf"\b{re.escape(w.lower())}\b", lower)]
+            if hits:
+                warnings.append("banned words: " + ", ".join(hits))
+        if "[confirm" in lower:
+            warnings.append("has [CONFIRM] placeholders to fill in")
+        return warnings
+
+    def docs(self) -> dict[str, str]:
+        folder = self.folder / "docs"
+        return {p.stem: p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.md"))} if folder.exists() else {}
+
+
+def list_clients() -> list[str]:
+    return sorted(p.parent.name for p in config.CLIENTS_DIR.glob("*/profile.yaml")
+                  if not p.parent.name.startswith("_"))
+
+
+def load(slug: str) -> Brand:
+    path = config.CLIENTS_DIR / slug / "profile.yaml"
+    if not path.exists():
+        raise FileNotFoundError(f"No profile at {path}. Copy clients/_template or use Onboard.")
+    with open(path, encoding="utf-8") as f:
+        return Brand(slug=slug, data=yaml.safe_load(f))
+
+
+def save_profile(slug: str, data: dict, header: str = "") -> Path:
+    folder = config.CLIENTS_DIR / slug
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "profile.yaml"
+    with open(path, "w", encoding="utf-8") as f:
+        if header:
+            f.write("".join(f"# {line}\n" for line in header.splitlines()) + "\n")
+        yaml.safe_dump(data, f, sort_keys=False, allow_unicode=True, width=100)
+    return path

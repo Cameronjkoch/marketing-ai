@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block body %}
+<style>
+  form.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .pill { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+          text-decoration: none; color: var(--text); font-size: 14px; }
+  .pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pill b { font-weight: 600; margin-left: 4px; opacity: .75; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+  .st-approved { background: var(--accent); color: #fff; }
+  .st-rejected { background: var(--bad-soft); color: var(--bad); }
+  .st-posted { background: var(--line); color: var(--text); }
+  input.title { width: 100%; font-weight: 600; font-size: 16px; border: 1px solid transparent; border-radius: 6px;
+                padding: 4px 6px; margin: 0 -6px 6px; background: transparent; }
+  textarea.body { min-height: 160px; }
+  textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .extra { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .extra b { color: var(--text); font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .ok { color: var(--accent); font-size: 13px; margin: 8px 0; }
+  .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+  a.export { margin-left: auto; font-size: 14px; }
+</style>
+
+<h1>Drafts</h1>
+<p class="sub">Every draft waits here for a human. Red boxes are claims the fact checker couldn't back up. Fix or delete them before approving.</p>
+
+<form class="filters" method="get">
+  <select name="client" onchange="this.form.submit()" aria-label="Filter by client">
+    <option value="">All clients</option>
+    {% for c in all_clients %}<option value="{{ c }}" {% if f.client == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="status" onchange="this.form.submit()" aria-label="Filter by status">
+    <option value="" {% if not f.status %}selected{% endif %}>All statuses</option>
+    {% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s }} ({{ counts[s] }})</option>{% endfor %}
+  </select>
+  {% if f.agent %}<input type="hidden" name="agent" value="{{ f.agent }}">{% endif %}
+  <a class="export" href="{{ url_for('export', client=f.client, agent=f.agent) }}">Export approved to CSV</a>
+</form>
+
+<nav class="pills">
+  <a class="pill {% if not f.agent %}on{% endif %}" href="{{ url_for('index', client=f.client, status=f.status or '') }}">All agents</a>
+  {% for key, label in agents.items() %}
+    <a class="pill {% if f.agent == key %}on{% endif %}" href="{{ url_for('index', client=f.client, status=f.status or '', agent=key) }}">{{ label }}<b>{{ agent_counts[key] }}</b></a>
+  {% endfor %}
+</nav>
+
+{% for d in drafts %}
+<form class="card" id="d{{ d.id }}" method="post" action="{{ url_for('update_draft', draft_id=d.id, client=f.client, agent=f.agent, status=f.status or '') }}">
+  <div class="meta-row">
+    <span class="tag">{{ agents.get(d.agent, d.agent) }}</span>
+    <span>{{ d.kind.replace('_', ' ') }}</span>
+    <span>· <a href="{{ url_for('client', slug=d.client) }}">{{ d.client }}</a></span>
+    <span>· {{ d.created_at.replace('T', ' ')[:16] }}</span>
+    <span class="tag st-{{ d.status }}">{{ d.status }}</span>
+  </div>
+  <input class="title" name="title" value="{{ d.title }}" aria-label="Title">
+  <textarea name="body" class="body {% if d.kind in ('seo_fix', 'google_search_ad') %}code{% endif %}" aria-label="Draft body">{{ d.body }}</textarea>
+  {% if d.meta.claims %}
+    <div class="bad"><b>Fact check: {{ d.meta.claims|length }} claim{{ 's' if d.meta.claims|length != 1 }} not backed by the client's facts</b>
+      <ul>{% for c in d.meta.claims %}<li>{{ c }}</li>{% endfor %}</ul></div>
+  {% elif d.meta.claims_checked %}
+    <div class="ok">Fact check passed</div>
+  {% endif %}
+  {% if d.meta.warnings %}<div class="warn">Style and limits: {{ d.meta.warnings | join(' · ') }}</div>{% endif %}
+  {% for key, label in [('visual', 'Shoot'), ('image_idea', 'Image'), ('suggested_day', 'Post on'), ('send_timing', 'Send'), ('preview_text', 'Preview text'), ('reviewer_notes', 'Before launch')] %}
+    {% if d.meta[key] %}<p class="extra"><b>{{ label }}:</b> {{ d.meta[key] }}</p>{% endif %}
+  {% endfor %}
+  <div class="actions">
+    {% if d.status != 'approved' %}<button class="btn primary" name="action" value="approved">Approve</button>{% endif %}
+    <button class="btn" name="action" value="save">Save edits</button>
+    <button class="btn" type="button" onclick="copyDraft(this)">Copy</button>
+    {% if d.status == 'approved' %}<button class="btn" name="action" value="posted">Mark posted</button>{% endif %}
+    {% if d.status != 'pending' %}<button class="btn" name="action" value="pending">Back to pending</button>{% endif %}
+    {% if d.status != 'rejected' %}<button class="btn danger" name="action" value="rejected">Reject</button>{% endif %}
+  </div>
+</form>
+{% else %}
+<div class="empty">
+  No drafts here.<br>
+  Open a client's Overview and click Run agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.
+</div>
+{% endfor %}
+<script>
+  function copyDraft(btn) {
+    const body = btn.closest("form").querySelector("textarea").value;
+    navigator.clipboard.writeText(body).then(() => {
+      const old = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => (btn.textContent = old), 1200);
+    });
+  }
+</script>
+{% endblock %}

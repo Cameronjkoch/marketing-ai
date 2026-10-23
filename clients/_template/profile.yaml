@@ -1,0 +1,67 @@
+# Copy this folder to clients/<client-slug>/ and fill it in during the client intake call.
+# Every agent reads this file. The more specific it is, the less generic the drafts.
+# Only put facts here that the client confirmed. Agents are told never to invent anything else.
+
+name: Business Name
+owner: Owner First Name
+industry: e.g. residential HVAC
+city: Fort Worth, TX
+website: https://example.com    # leave blank if they have none
+description: One or two sentences on what they do and who for.
+
+services:
+  - Service one
+  - Service two
+service_area:
+  - Neighborhood or suburb
+audience: Who their best customers are, in plain words.
+differentiators:
+  - Something true that sets them apart
+offers:
+  - Current promo, if any
+goals:
+  - e.g. more booked maintenance calls in the slow season
+competitors:
+  - Competitor name
+
+voice:
+  tone: friendly, plain spoken, local
+  use:
+    - phrases the owner actually says
+  avoid:
+    - words the owner hates
+
+style_rules:
+  no_dashes: true
+  no_semicolons: true
+  avoid_ai_words: true
+  extra: []          # any other rule, as a full sentence
+
+# Questions real customers might ask ChatGPT or Perplexity. The GEO agent checks
+# whether this business shows up in the answers.
+geo_queries:
+  - best <service> in <city>
+
+aliases: []        # other names customers use, for detecting mentions in AI answers
+phone:
+hours:
+
+channels:          # which channels the Content agent writes for
+  - email
+  - instagram
+  - linkedin
+
+ads:
+  focus:           # what the ads should push, e.g. the current offer
+
+checks:
+  claim_check: true
+
+posts_per_week:
+  instagram: 3
+  linkedin: 2
+
+email:
+  newsletter_topic: a seasonal tip plus the current offer
+  lead_trigger: asked for a quote but has not booked
+  sequence_length: 3

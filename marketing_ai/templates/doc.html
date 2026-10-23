@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="{{ url_for('client', slug=slug) }}">← Back to overview</a></p>
+<div class="card pre">{{ text }}</div>
+{% endblock %}

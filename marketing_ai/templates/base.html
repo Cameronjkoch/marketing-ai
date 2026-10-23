@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}FDE Marketing AI{% endblock %}</title>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #ffffff; --text: #1d2420; --muted: #66706a; --line: #e1e5df;
+    --accent: #2f7d4f; --accent-soft: #e4f1e8; --warn: #9a5b00; --warn-soft: #fdf1dc;
+    --bad: #a33a3a; --bad-soft: #f8e5e5; --mid: #b7791f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141816; --card: #1c211e; --text: #e6ebe7; --muted: #98a29b; --line: #2c332e;
+      --accent: #5cc285; --accent-soft: #1f3528; --warn: #f0b45a; --warn-soft: #3a2c16;
+      --bad: #ea8a8a; --bad-soft: #3a1f1f; --mid: #e0a64a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  .top { border-bottom: 1px solid var(--line); background: var(--card); }
+  .top-inner { max-width: 1040px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .logo { font-weight: 700; text-decoration: none; color: var(--text); }
+  .logo span { color: var(--accent); }
+  .top nav { display: flex; flex-wrap: wrap; gap: 4px; }
+  .top nav a { text-decoration: none; color: var(--muted); padding: 5px 10px; border-radius: 8px; font-size: 14px; }
+  .top nav a.on, .top nav a:hover { color: var(--text); background: var(--bg); }
+  .top select { margin-left: auto; }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 56px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  select, button, input, textarea { font: inherit; color: inherit; }
+  select, input[type=text], input[type=url] { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .btn { display: inline-block; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+         cursor: pointer; text-decoration: none; color: var(--text); font-size: 14px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { color: var(--bad); }
+  .tag { padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .warn { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; }
+  .bad { background: var(--bad-soft); color: var(--bad); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+  .bad ul { margin: 4px 0 0; padding-left: 18px; }
+  textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--bg); resize: vertical; font-size: 14px; }
+  textarea:focus, input:focus { border-color: var(--accent); outline: none; }
+  code { background: var(--line); padding: 1px 5px; border-radius: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .pre { white-space: pre-wrap; font-size: 14px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="logo" href="{{ url_for('index') }}"><span>FDE</span> Marketing AI</a>
+    <nav>
+      <a href="{{ url_for('index', client=current_client) }}" class="{% if request.endpoint == 'index' %}on{% endif %}">Drafts</a>
+      {% if current_client %}<a href="{{ url_for('client', slug=current_client) }}" class="{% if request.endpoint in ('client', 'doc', 'voice_page') %}on{% endif %}">Overview</a>{% endif %}
+      <a href="{{ url_for('onboard_page') }}" class="{% if request.endpoint == 'onboard_page' %}on{% endif %}">+ New client</a>
+    </nav>
+    <select aria-label="Client" onchange="location.href = this.value">
+      <option value="{{ url_for('index') }}">All clients</option>
+      {% for c in all_clients %}<option value="{{ url_for('client', slug=c) }}" {% if current_client == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+</header>
+<main>
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>

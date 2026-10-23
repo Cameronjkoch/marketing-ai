@@ -1,0 +1,105 @@
+"""Accuracy checks that run on every draft before a human sees it.
+
+1. Number check (free, deterministic): every price, percent, year, or count in a
+   draft must appear somewhere in the client's facts. Anything else is flagged.
+2. Claim check (one Claude call per agent run): a second pass reads each draft
+   against the fact sheet and lists any claim about the business it can't back up,
+   plus risky wording like guarantees or "#1".
+"""
+import re
+
+from . import llm
+from .brand import Brand
+
+NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?\b")
+# Numbers that are almost never a factual claim on their own.
+HARMLESS = {"0", "1", "2", "3", "4", "5"}
+# Reports for the reviewer, not copy that gets published.
+INTERNAL_KINDS = ("seo_audit", "geo_report")
+
+CLAIM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "drafts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "index": {"type": "integer"},
+                    "unsupported_claims": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "quote": {"type": "string", "description": "Exact words from the draft."},
+                                "problem": {"type": "string"},
+                            },
+                            "required": ["quote", "problem"],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": ["index", "unsupported_claims"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["drafts"],
+    "additionalProperties": False,
+}
+
+
+def _norm_number(n: str) -> str:
+    return re.sub(r"[\s,$%]", "", n)
+
+
+def unsupported_numbers(text: str, facts_text: str) -> list[str]:
+    known = {_norm_number(m) for m in NUMBER_RE.findall(facts_text)}
+    found = []
+    for m in NUMBER_RE.findall(text):
+        n = _norm_number(m)
+        if n and n not in known and n not in HARMLESS and m.strip() not in found:
+            found.append(m.strip())
+    return found
+
+
+def check_drafts(brand: Brand, drafts: list[dict]) -> None:
+    """Adds meta.warnings and meta.claims to each draft in place."""
+    facts = brand.brief()
+    for d in drafts:
+        meta = d.setdefault("meta", {})
+        text = f"{d['title']}\n{d['body']}"
+        warnings = brand.lint(text) + meta.get("limit_warnings", [])
+        # Internal reports are full of scores and counts, so only public copy gets the number check.
+        numbers = [] if d["kind"] in INTERNAL_KINDS else unsupported_numbers(text, facts)
+        if numbers:
+            warnings.append("numbers not in the facts: " + ", ".join(numbers))
+        meta["warnings"] = warnings
+        meta.setdefault("claims", [])
+
+    checkable = [d for d in drafts if d["kind"] not in INTERNAL_KINDS]
+    if not checkable or not brand.get("checks", {}).get("claim_check", True):
+        return
+
+    listing = "\n\n".join(f"### Draft {i}\n{d['title']}\n{d['body']}" for i, d in enumerate(checkable))
+    result = llm.structured(
+        "You are a strict fact checker for a marketing agency. You protect the client from "
+        "publishing anything false or risky.",
+        "Below is the client's fact sheet, then some marketing drafts. For each draft, list "
+        "every claim about the business that the fact sheet does not support (services, "
+        "prices, hours, history, awards, reviews, guarantees, response times, comparisons to "
+        "competitors). Also flag risky wording even if it might be true: guarantees, 'best', "
+        "'#1', 'cheapest', health or safety promises, and anything that sounds like a "
+        "testimonial. General helpful tips that are not claims about this business are fine. "
+        "If a draft is clean, return an empty list for it.\n\n"
+        f"# Fact sheet\n{facts}\n\n# Drafts\n{listing}",
+        CLAIM_SCHEMA,
+        effort="low",
+    )
+    for d in checkable:
+        d["meta"]["claims_checked"] = True
+    for item in result["drafts"]:
+        if 0 <= item["index"] < len(checkable):
+            checkable[item["index"]]["meta"]["claims"] = [
+                f"\"{c['quote']}\": {c['problem']}" for c in item["unsupported_claims"]
+            ]

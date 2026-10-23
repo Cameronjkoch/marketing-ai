@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="{{ url_for('client', slug=b.slug) }}">← Back to overview</a></p>
+<h1>Teach the voice for {{ b.name }}</h1>
+<p class="sub">Paste 3 to 10 things the owner actually wrote: Facebook posts, emails to customers, texts, a bio. Not stuff a marketer wrote for them. At least 80 words.</p>
+{% if error %}<div class="bad">{{ error }}</div>{% endif %}
+<form class="card" method="post">
+  <textarea name="samples" rows="14" placeholder="Paste real writing here, one sample after another" aria-label="Writing samples">{{ samples }}</textarea>
+  <p><button class="btn primary">Learn voice</button> <span class="small muted">Takes about 20 seconds.</span></p>
+</form>
+{% endblock %}

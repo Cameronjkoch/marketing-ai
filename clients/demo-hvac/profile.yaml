@@ -1,0 +1,74 @@
+# DEMO CLIENT. A made up business for showing leads what the system produces.
+# Not a real company. Swap in a real prospect's details before a pitch meeting.
+
+name: Demo Comfort Heating & Air
+owner: Mike
+industry: residential HVAC repair and maintenance
+city: Fort Worth, TX
+website:            # add a prospect's site here to run a real SEO audit
+description: Family run HVAC company that repairs, maintains, and replaces home AC and heating systems.
+
+services:
+  - AC repair
+  - furnace repair
+  - seasonal tune ups
+  - system replacement
+  - maintenance plans
+service_area:
+  - Fort Worth
+  - Benbrook
+  - Crowley
+  - Burleson
+audience: Homeowners in southwest Fort Worth with older systems, often busy parents who want it fixed the same day.
+differentiators:
+  - same day service on most calls
+  - upfront pricing before any work starts
+  - owner still answers the phone
+offers:
+  - $79 fall furnace tune up through November 30
+goals:
+  - book more fall tune ups before the first cold snap
+  - sign up more maintenance plan members
+competitors:
+  - larger chain HVAC companies in the metro
+
+voice:
+  tone: friendly, honest, a little funny, sounds like a neighbor not a corporation
+  use:
+    - "we'll tell you straight"
+    - "no surprise bills"
+  avoid:
+    - "HVAC solutions"
+    - "state of the art"
+
+style_rules:
+  no_dashes: true
+  no_semicolons: true
+  avoid_ai_words: true
+  extra:
+    - Never use scare tactics about carbon monoxide or safety to push a sale.
+
+geo_queries:
+  - best HVAC company in southwest Fort Worth
+  - who does same day AC repair in Benbrook TX
+  - how much does a furnace tune up cost in Fort Worth
+
+channels:
+  - email
+  - instagram
+  - linkedin
+
+ads:
+  focus: $79 fall furnace tune up
+
+checks:
+  claim_check: true
+
+posts_per_week:
+  instagram: 3
+  linkedin: 2
+
+email:
+  newsletter_topic: getting your furnace ready before the first Texas cold front
+  lead_trigger: asked for a replacement quote but has not booked
+  sequence_length: 3

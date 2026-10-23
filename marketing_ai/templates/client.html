@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ b.name }} · FDE Marketing AI{% endblock %}
+{% block body %}
+<style>
+  .score { display: flex; align-items: baseline; gap: 10px; }
+  .score b { font-size: 44px; line-height: 1; }
+  .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 4px 0 10px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; }
+  .lo { background: var(--bad); } .md { background: var(--mid); } .hi { background: var(--accent); }
+  .group { margin-bottom: 14px; }
+  .group-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+  .signal { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; }
+  .signal .muted { text-align: right; }
+  .plat { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+  .yes { color: var(--accent); font-weight: 700; } .no { color: var(--bad); font-weight: 700; }
+  .hist { display: flex; align-items: flex-end; gap: 4px; height: 60px; margin-top: 8px; }
+  .hist div { flex: 1; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 3px; }
+  .runform label { margin-right: 12px; font-size: 14px; }
+  .doclist a { display: block; padding: 6px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+  ul.tight { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+</style>
+
+<h1>{{ b.name }}</h1>
+<p class="sub">{{ b.get('industry') }} · {{ b.get('city') }}{% if b.get('website') %} · <a href="{{ b.get('website') }}" target="_blank" rel="noopener">{{ b.get('website') }}</a>{% endif %}
+  · <a href="{{ url_for('index', client=b.slug) }}">{{ pending }} drafts waiting</a></p>
+
+<div class="card">
+  <h2>Run agents</h2>
+  <form class="runform" method="post" action="{{ url_for('run_client', slug=b.slug) }}">
+    {% for key, label in agents.items() %}
+      <label><input type="checkbox" name="agents" value="{{ key }}" checked> {{ label }}</label>
+    {% endfor %}
+    <button class="btn primary">Run agents</button>
+  </form>
+  <p class="small muted" style="margin:8px 0 0">Visibility = SEO audit + GEO score. Content = {{ b.channels()|join(', ') }}. Ads = Google + Meta ad copy.
+  Every draft is fact checked against this client's verified facts before you see it.</p>
+  {% if runs %}
+  <table style="margin-top:12px">
+    <tr><th>Run</th><th>Agents</th><th>Drafts</th><th>Est. cost</th><th></th></tr>
+    {% for r in runs[:5] %}
+    <tr><td>{{ r.created_at.replace('T', ' ')[:16] }}</td><td>{{ r.agents.replace(',', ', ') }}</td><td>{{ r.drafts }}</td>
+        <td>${{ '%.2f'|format(r.cost_usd) }}</td>
+        <td>{% if r.failures %}<span class="no">{{ r.failures|length }} failed</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>GEO score</h2>
+    {% if geo %}
+      {% set cls = 'lo' if geo.score < 40 else ('md' if geo.score < 70 else 'hi') %}
+      <div class="score"><b>{{ geo.score }}</b><span class="muted">out of 100</span></div>
+      <div class="bar"><i class="{{ cls }}" style="width: {{ geo.score }}%"></i></div>
+      {% for name, g in geo.groups.items() %}
+      <div class="group">
+        <div class="group-head"><span>{{ name }}</span><span>{{ g.points }} / {{ g.max }}</span></div>
+        {% for s in g.signals %}
+          <div class="signal"><span>{{ '✓' if s.points >= s.max else ('◐' if s.points > 0 else '✗') }} {{ s.label }}</span><span class="muted">{{ s.measured }}</span></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      {% if history|length > 1 %}
+        <p class="small muted" style="margin:0">Last {{ history|length }} runs</p>
+        <div class="hist">{% for h in history %}<div title="{{ h.created_at[:10] }}: {{ h.score }}" style="height: {{ [h.score, 3]|max }}%"></div>{% endfor %}</div>
+      {% endif %}
+    {% else %}
+      <p class="muted">No GEO data yet. Run the Visibility agent.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>AI answers we checked</h2>
+    {% if geo %}
+      {% for p, v in geo.platforms.items() %}
+        <div class="plat"><span>{{ p }}</span><span class="{{ 'yes' if v == 'measured' else 'muted' }}">{{ v }}</span></div>
+      {% endfor %}
+      <p class="small muted">We only score platforms we actually asked. Nothing here is estimated.</p>
+      <table>
+        <tr><th></th><th>Question</th><th>Recommended instead</th></tr>
+        {% for a in geo.answers %}
+        <tr><td class="{{ 'yes' if a.mentioned else 'no' }}">{{ '✓' if a.mentioned else '✗' }}</td>
+            <td>{{ a.query }}</td><td class="small">{{ a.businesses|join(', ') or '—' }}</td></tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p class="muted">Tracked questions:</p>
+      <ul class="tight">{% for q in b.get('geo_queries', []) %}<li>{{ q }}</li>{% else %}<li>None yet. Add geo_queries to the profile.</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Context docs</h2>
+    {% if docs %}
+      <div class="doclist">{% for name in docs %}<a href="{{ url_for('doc', slug=b.slug, name=name) }}">{{ name.split('_', 1)[-1].replace('_', ' ').title() }}</a>{% endfor %}</div>
+    {% else %}
+      <p class="muted small">No docs yet. Onboard a client from their website to have these written automatically.</p>
+    {% endif %}
+    {% if b.get('needs_confirmation') %}
+      <div class="warn" style="margin-top:12px"><b>Ask the client ({{ b.get('needs_confirmation')|length }})</b>
+        <ul class="tight">{% for q in b.get('needs_confirmation')[:8] %}<li>{{ q }}</li>{% endfor %}</ul></div>
+    {% endif %}
+  </div>
+
+  <div class="card" id="voice">
+    <h2>Voice</h2>
+    {% if voice %}
+      <div class="pre small">{{ voice }}</div>
+      <p><a class="btn" href="{{ url_for('voice_page', slug=b.slug) }}">Relearn from new samples</a></p>
+    {% else %}
+      <p class="muted small">Not trained yet. Paste a few real posts or emails the owner wrote, and every agent will write like them.</p>
+      <p><a class="btn primary" href="{{ url_for('voice_page', slug=b.slug) }}">Teach the voice</a></p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
