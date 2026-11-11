@@ -5,3 +5,5 @@ data/
 exports/
 clients/*/email_list.csv
 clients/*/unsubscribed.txt
+clients/*/tracking.json
+clients/*/email_settings.json

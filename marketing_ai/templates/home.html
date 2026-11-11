@@ -183,6 +183,8 @@
     <div class="cl-foot">{{ icon('clock', 13) }}
       {% if c.last_run %}Last run <span class="mono">{{ c.last_run[:10] }}</span>{% else %}Never run{% endif %}
       {% if not c.website %}<span>· no website</span>{% endif %}
+      {% if c.delta %}<span class="mono" style="color: {{ 'var(--good)' if c.delta > 0 else 'var(--bad)' }}">· GEO {{ '%+d'|format(c.delta) }}</span>{% endif %}
+      {% if c.tracking %}<span title="Weekly GEO tracking is on">· weekly</span>{% endif %}
       <span class="open">Open {{ icon('arrow', 13) }}</span></div>
   </a>
   {% endfor %}

@@ -1,0 +1,85 @@
+"""Weekly GEO tracking: re-ask each client's buyer questions on a set day and hour.
+
+Off by default for every client, since each check costs money. Turning it on starts
+with the NEXT scheduled slot, never an immediate charge. A check that fails waits for
+the following week (or a manual "Check now"), so a broken setting can't spend in a loop.
+Times are the server's local time. On Render, set TZ=America/Chicago.
+"""
+import json
+from datetime import datetime, timedelta
+
+from . import geo, store
+from .brand import Brand
+
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+DEFAULTS = {"enabled": False, "weekday": 0, "hour": 8, "last_attempt": "", "last_error": ""}
+COST_PER_ANSWER_FALLBACK = 0.10  # observed on real runs, used until a client has its own history
+
+
+def _path(brand: Brand):
+    return brand.folder / "tracking.json"
+
+
+def settings(brand: Brand) -> dict:
+    p = _path(brand)
+    saved = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    return {**DEFAULTS, **saved}
+
+
+def save(brand: Brand, **changes) -> dict:
+    s = {**settings(brand), **changes}
+    brand.folder.mkdir(parents=True, exist_ok=True)
+    _path(brand).write_text(json.dumps(s, indent=2), encoding="utf-8")
+    return s
+
+
+def update_from_form(brand: Brand, form) -> dict:
+    was_on = settings(brand)["enabled"]
+    weekday = min(max(int(form.get("weekday", 0)), 0), 6)
+    hour = min(max(int(form.get("hour", 8)), 0), 23)
+    enabled = bool(form.get("enabled"))
+    changes = {"enabled": enabled, "weekday": weekday, "hour": hour}
+    if enabled and not was_on:  # start fresh: first check is the next slot, not right now
+        changes.update(last_attempt=datetime.now().isoformat(timespec="seconds"), last_error="")
+    return save(brand, **changes)
+
+
+def last_slot(weekday: int, hour: int, now: datetime) -> datetime:
+    """The most recent weekday+hour at or before now."""
+    slot = now.replace(hour=hour, minute=0, second=0, microsecond=0) - timedelta(days=(now.weekday() - weekday) % 7)
+    return slot if slot <= now else slot - timedelta(days=7)
+
+
+def next_slot(s: dict, now: datetime | None = None) -> datetime:
+    now = now or datetime.now()
+    return last_slot(s["weekday"], s["hour"], now) + timedelta(days=7)
+
+
+def is_due(brand: Brand, now: datetime | None = None) -> bool:
+    s, now = settings(brand), now or datetime.now()
+    if not s["enabled"] or not brand.get("geo_queries"):
+        return False
+    slot = last_slot(s["weekday"], s["hour"], now)
+    return not s["last_attempt"] or datetime.fromisoformat(s["last_attempt"]) < slot
+
+
+def estimate(brand: Brand) -> float:
+    """Expected cost of one check, from this client's own past checks when we have them."""
+    answers_now = len(brand.get("geo_queries") or []) * len(geo.active_platforms())
+    for h in reversed(store.geo_history(brand.slug)):
+        d = h["detail"]
+        if d.get("cost_usd") and d.get("answers") and d.get("source") in ("weekly", "manual"):
+            return round(d["cost_usd"] / len(d["answers"]) * answers_now, 2)
+    return round(answers_now * COST_PER_ANSWER_FALLBACK, 2)
+
+
+def run_check(brand: Brand, source: str) -> dict:
+    """Measure now and record the attempt either way."""
+    save(brand, last_attempt=datetime.now().isoformat(timespec="seconds"))
+    try:
+        result = geo.measure(brand, source=source)
+    except Exception as e:
+        save(brand, last_error=f"{datetime.now():%b %d %I:%M %p}: {e}")
+        raise
+    save(brand, last_error="")
+    return result

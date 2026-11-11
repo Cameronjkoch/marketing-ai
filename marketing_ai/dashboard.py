@@ -17,7 +17,7 @@ from flask import Flask, Response, abort, flash, redirect, render_template, requ
 
 from . import brand as brands
 from . import onboard as onboarding
-from . import config, llm, mailer, store, voice
+from . import config, geo, llm, mailer, store, tracking, voice
 from . import check as site_check
 from .agents import AGENTS
 from .run import run_agents
@@ -160,6 +160,33 @@ def start_scheduler(every_seconds: int = 30):
 
     threading.Thread(target=loop, daemon=True, name="scheduler").start()
 
+    def track_loop():  # weekly GEO checks; slow, so kept off the email thread
+        while True:
+            try:
+                run_due_tracking()
+            except Exception:
+                traceback.print_exc()
+            time.sleep(300)
+
+    threading.Thread(target=track_loop, daemon=True, name="tracker").start()
+
+
+def run_due_tracking() -> int:
+    ran = 0
+    for slug in brands.list_clients():
+        b = brands.load(slug)
+        if not tracking.is_due(b):
+            continue
+        with _job_lock:  # one paid job at a time, so per-job costs stay accurate
+            if not tracking.is_due(b):
+                continue
+            try:
+                tracking.run_check(b, "weekly")
+                ran += 1
+            except Exception:
+                traceback.print_exc()  # the error is saved on the client and shown in the app
+    return ran
+
 
 def _default_when() -> str:
     t = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
@@ -184,13 +211,23 @@ def home():
     clients, todo = [], []
     for slug in brands.list_clients():
         b = brands.load(slug)
-        geo = store.geo_history(slug)
+        hist = store.geo_history(slug)
         mine = [d for d in pending if d["client"] == slug]
         flagged = sum(1 for d in mine if d["meta"].get("claims"))
         runs = [r for r in all_runs if slug in r["clients"].split(",")]
         asks = b.get("needs_confirmation") or []
+        moved = geo.changes(hist)
+        track = tracking.settings(b)
+        if moved and (moved["delta"] < 0 or moved["lost"]):
+            lost = "; no longer named for " + ", ".join(f"\"{x['query']}\"" for x in moved["lost"][:2]) if moved["lost"] else ""
+            todo.insert(0, ("visibility", "bad", f"{b.name}'s GEO score went {moved['from']} to {moved['to']}",
+                            f"Since {moved['since'][:10]}{lost}", url_for("client", slug=slug) + "#geo", "See why"))
+        if track["last_error"]:
+            todo.insert(0, ("alert", "bad", f"Weekly GEO check failed for {b.name}", track["last_error"][:120],
+                            url_for("client", slug=slug) + "#geo", "Open"))
         c = {"slug": slug, "name": b.name, "city": b.get("city"), "industry": b.get("industry"),
-             "website": b.get("website"), "score": geo[-1]["score"] if geo else None,
+             "delta": moved["delta"] if moved else None, "tracking": track["enabled"],
+             "website": b.get("website"), "score": hist[-1]["score"] if hist else None,
              "pending": len(mine), "flagged": flagged, "asks": len(asks), "has_voice": bool(b.voice()),
              "last_run": runs[0]["created_at"] if runs else None}
         clients.append(c)
@@ -328,6 +365,9 @@ def client(slug: str):
     except FileNotFoundError:
         abort(404)
     history = store.geo_history(slug)
+    if history:  # older snapshots may list the client itself among the "others"
+        for a in history[-1]["detail"].get("answers", []):
+            a["businesses"] = [x for x in a.get("businesses") or [] if not geo._mentioned(b, x, [])]
     return render_template(
         "client.html",
         b=b,
@@ -338,6 +378,9 @@ def client(slug: str):
         runs=store.list_runs(slug),
         pending=len(store.list_drafts(client=slug, status="pending")),
         sender=mailer.sender(b), smtp=mailer.smtp_settings(),
+        track=tracking.settings(b), track_cost=tracking.estimate(b), days=tracking.DAYS,
+        track_next=tracking.next_slot(tracking.settings(b)), track_due=tracking.is_due(b),
+        changed=geo.changes(history),
         contacts_text="\n".join(f"{c['email']}, {c['first_name']}".rstrip(", ") for c in mailer.contacts(b, include_unsubscribed=True)),
         unsub_text="\n".join(sorted(mailer.unsubscribed(b))),
         contact_count=len(mailer.contacts(b)),
@@ -450,6 +493,36 @@ def email_settings(slug: str):
     except ValueError as e:
         flash(str(e), "bad")
     return redirect(url_for("client", slug=slug) + "#email")
+
+
+@app.post("/client/<slug>/tracking")
+def tracking_settings(slug: str):
+    b = brands.load(slug)
+    s = tracking.update_from_form(b, request.form)
+    if s["enabled"]:
+        nxt = tracking.next_slot(s) if not tracking.is_due(b) else datetime.now()
+        flash(f"Weekly tracking is on. Next check {nxt:%a %b %d} at {nxt.hour % 12 or 12} {'AM' if nxt.hour < 12 else 'PM'}, about ${tracking.estimate(b):.2f} each time.")
+    else:
+        flash("Weekly tracking is off. Nothing will run or cost money on its own.")
+    return redirect(url_for("client", slug=slug) + "#geo")
+
+
+@app.post("/client/<slug>/check-now")
+def check_now(slug: str):
+    b = brands.load(slug)
+    if not b.get("geo_queries"):
+        flash("This client has no buyer questions to ask yet.", "bad")
+        return redirect(url_for("client", slug=slug))
+
+    def work(log):
+        n, m = len(b.get("geo_queries")), len(geo.active_platforms())
+        log(f"Asking {n} buyer question{'s' if n != 1 else ''} on {m} AI{'s' if m != 1 else ''}, with live web search")
+        r = tracking.run_check(b, "manual")
+        log(f"GEO score {r['score']}/100. Cost ${r['cost_usd']:.2f}")
+        return slug
+
+    job_id = _start_job(f"GEO check for {b.name}", work, url_for("client", slug=slug) + "#geo")
+    return redirect(url_for("job", job_id=job_id))
 
 
 @app.get("/job/<job_id>")

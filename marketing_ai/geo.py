@@ -36,8 +36,29 @@ MENTIONS_SCHEMA = {
     "additionalProperties": False,
 }
 
-MEASURED_PLATFORMS = {"Claude (web search)": "measured"}
-UNMEASURED_PLATFORMS = ["ChatGPT", "Perplexity", "Gemini", "Copilot"]
+# ---------- AI platforms we can ask ----------
+# Each platform is a function: question -> (answer text, cited URLs). Add a new AI by writing
+# one function and registering it below. Anything not registered is shown as "not measured".
+
+
+def _ask_claude(question: str) -> tuple[str, list[str]]:
+    return llm.research(ASSISTANT_SYSTEM, question, web=True, effort="low")
+
+
+PLATFORMS = {"Claude (web search)": _ask_claude}
+ALL_PLATFORM_NAMES = ["Claude (web search)", "ChatGPT", "Perplexity", "Gemini", "Copilot"]
+
+
+def active_platforms() -> dict:
+    """Platforms that are set up right now (some will need API keys)."""
+    return dict(PLATFORMS)
+
+
+def platform_status() -> dict:
+    active = active_platforms()
+    return {name: ("measured" if name in active else "not measured")
+            for name in list(active) + [n for n in ALL_PLATFORM_NAMES if n not in active and not
+                                        any(n.split()[0] == a.split()[0] for a in active)]}
 
 
 def _norm(s: str) -> str:
@@ -53,10 +74,11 @@ def _mentioned(brand: Brand, text: str, urls: list[str]) -> bool:
 def ask_assistants(brand: Brand) -> list[dict]:
     """Ask each tracked question fresh, with no knowledge of the client, and record the answer."""
     results = []
-    for q in brand.get("geo_queries", []):
-        answer, urls = llm.research(ASSISTANT_SYSTEM, q, web=True, effort="low")
-        results.append({"query": q, "answer": answer, "sources": urls,
-                        "mentioned": _mentioned(brand, answer, urls)})
+    for platform, ask in active_platforms().items():
+        for q in brand.get("geo_queries", []):
+            answer, urls = ask(q)
+            results.append({"platform": platform, "query": q, "answer": answer, "sources": urls,
+                            "mentioned": _mentioned(brand, answer, urls)})
     if not results:
         return results
 
@@ -70,7 +92,8 @@ def ask_assistants(brand: Brand) -> list[dict]:
     for item in named["answers"]:
         if 0 <= item["index"] < len(results):
             r = results[item["index"]]
-            r["businesses"] = [b for b in item["businesses_named"] if _norm(b) in _norm(r["answer"])]
+            r["businesses"] = [b for b in item["businesses_named"]  # only names really in the answer,
+                               if _norm(b) in _norm(r["answer"]) and not _mentioned(brand, b, [])]  # and not the client
     for r in results:
         r.setdefault("businesses", [])
     return results
@@ -100,7 +123,9 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     img_ok = a.get("images", 0) == 0 or a.get("images_missing_alt", 0) / max(a.get("images", 1), 1) <= 0.1
 
     hits = sum(r["mentioned"] for r in answers)
-    visibility = [_signal(f"Recommended in {hits} of {len(answers)} tracked AI questions",
+    n_platforms = len({r.get("platform") for r in answers}) or 1
+    what = "tracked AI questions" if n_platforms == 1 else f"AI answers ({n_platforms} AIs)"
+    visibility = [_signal(f"Recommended in {hits} of {len(answers)} {what}",
                           40 * hits / len(answers) if answers else 0, 40,
                           f"{hits}/{len(answers)} answers" if answers else "no tracked questions")]
 
@@ -138,8 +163,42 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
         "score": round(total),
         "groups": {name: {"points": round(sum(s["points"] for s in g), 1), "max": sum(s["max"] for s in g),
                           "signals": g} for name, g in groups.items()},
-        "platforms": {**MEASURED_PLATFORMS, **{p: "not measured" for p in UNMEASURED_PLATFORMS}},
+        "platforms": platform_status() if answers else {p: "not measured" for p in platform_status()},
         # Keep the full answer so anyone can check why a question counted as a hit or a miss.
-        "answers": [{k: r.get(k) for k in ("query", "mentioned", "businesses", "sources", "answer")} for r in answers],
+        "answers": [{k: r.get(k) for k in ("platform", "query", "mentioned", "businesses", "sources", "answer")}
+                    for r in answers],
         "site": a.get("url", brand.get("website", "")),
     }
+
+
+# ---------- One measurement: audit + ask every AI + score, saved to history ----------
+
+def measure(brand: Brand, source: str = "manual", audit: dict | None = None) -> dict:
+    """Used by the Visibility agent and by weekly tracking. Records what it cost and why it ran."""
+    from . import site_audit, store
+    from datetime import datetime
+    cost_before = llm.usage_summary()["cost_usd"]
+    facts = audit if audit is not None else site_audit.audit(brand.get("website", ""))
+    answers = ask_assistants(brand)
+    result = score(brand, facts, answers)
+    result["source"] = source
+    result["measured_at"] = datetime.now().isoformat(timespec="seconds")
+    result["cost_usd"] = round(llm.usage_summary()["cost_usd"] - cost_before, 4)
+    store.add_geo_snapshot(brand.slug, result)
+    return result
+
+
+def changes(history: list[dict]) -> dict | None:
+    """What moved between the last two measurements: score, plus questions won or lost per AI."""
+    if len(history) < 2:
+        return None
+    prev, cur = history[-2]["detail"], history[-1]["detail"]
+    key = lambda a: (a.get("platform") or "Claude (web search)", a["query"])  # noqa: E731
+    before = {key(a): a["mentioned"] for a in prev.get("answers", [])}
+    gained, lost = [], []
+    for a in cur.get("answers", []):
+        k = key(a)
+        if k in before and before[k] != a["mentioned"]:
+            (gained if a["mentioned"] else lost).append({"platform": k[0], "query": k[1]})
+    return {"from": prev["score"], "to": cur["score"], "delta": cur["score"] - prev["score"],
+            "gained": gained, "lost": lost, "since": history[-2]["created_at"]}

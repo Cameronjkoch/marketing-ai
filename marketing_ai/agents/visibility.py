@@ -7,7 +7,7 @@ score snapshot each run so the dashboard can show the trend.
 """
 import json
 
-from .. import geo, llm, site_audit, store
+from .. import geo, llm, site_audit
 from ..brand import Brand
 
 SEO_SCHEMA = {
@@ -103,9 +103,7 @@ def _seo(brand: Brand, facts: dict) -> list[dict]:
 
 
 def _geo(brand: Brand, facts: dict) -> list[dict]:
-    answers = geo.ask_assistants(brand)
-    result = geo.score(brand, facts, answers)
-    store.add_geo_snapshot(brand.slug, result)
+    result = geo.measure(brand, source="agent", audit=facts)
 
     weak = [s for g in result["groups"].values() for s in g["signals"] if s["points"] < s["max"]]
     plan = llm.structured(
@@ -118,18 +116,19 @@ def _geo(brand: Brand, facts: dict) -> list[dict]:
     )
 
     rows = "\n\n".join(
-        f"{'YES' if r['mentioned'] else 'NO '}  {r['query']}\n"
+        f"{'YES' if r['mentioned'] else 'NO '}  {r['query']}  [{r.get('platform') or 'Claude (web search)'}]\n"
         f"     Recommended instead: {', '.join(r['businesses']) or 'none named'}\n"
         f"     Pages the AI read: {', '.join(r['sources'][:5]) or 'none'}"
         for r in result["answers"]
     )
     actions = "\n".join(f"{n}. {a['action']}\n   (based on: {a['based_on']})"
                         for n, a in enumerate(plan["actions"], 1))
+    measured = ", ".join(p for p, v in result["platforms"].items() if v == "measured")
     not_measured = ", ".join(p for p, v in result["platforms"].items() if v == "not measured")
     return [{
         "kind": "geo_report",
         "title": f"GEO score {result['score']}/100",
-        "body": f"{plan['summary']}\n\nTested with Claude + live web search. Not measured: {not_measured}.\n\n"
+        "body": f"{plan['summary']}\n\nTested with: {measured}. Not measured: {not_measured}.\n\n"
                 f"{rows}\n\nWhat to do next\n{actions}",
         "meta": {"score": result["score"]},
     }]

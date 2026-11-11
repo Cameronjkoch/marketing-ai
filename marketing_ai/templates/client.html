@@ -72,6 +72,19 @@
   .doclist a .go { margin-left: auto; color: var(--soft); }
   .voice-text { font-size: 13px; color: var(--ink-2); max-height: 260px; overflow: auto; padding: 12px 14px; background: var(--wash); border-radius: 10px; border: 1px solid var(--line); }
   ul.tight { margin: 6px 0 0; padding-left: 18px; }
+  .track { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch span { width: 34px; height: 20px; border-radius: 99px; background: var(--line-2); position: relative; transition: background .15s; flex: none; }
+  .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 99px; background: #fff;
+                        box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .15s; }
+  .switch input:checked + span { background: var(--good); }
+  .switch input:checked + span::after { transform: translateX(14px); }
+  .switch input:focus-visible + span { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+  .moved { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--wash); border: 1px solid var(--line); }
+  .mv { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; padding: 2px 0; }
+  .mv.lost .i { color: var(--bad); margin-top: 3px; } .mv.won .i { color: var(--good); margin-top: 3px; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
   .email-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .email-grid .wide { grid-column: 1 / -1; }
   .email-grid input { width: 100%; }
@@ -100,7 +113,7 @@
 </header>
 
 <div class="two">
-  <section class="card rv">
+  <section class="card rv" id="geo">
     <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>GEO score</h2><div class="xs muted">How often AI answers recommend this business</div></div></div>
     {% if geo %}
       {% set cls = 'lo' if geo.score < 40 else ('md' if geo.score < 70 else 'hi') %}
@@ -114,8 +127,11 @@
             <div class="spark" title="Last {{ history|length }} runs">{% for h in history %}<i title="{{ h.created_at[:10] }}: {{ h.score }}" style="height: {{ [h.score, 6]|max }}%"></i>{% endfor %}</div>
           {% else %}
             <div class="small" style="font-weight:600">First measurement</div>
-            <p>Run Visibility again later to see the trend.</p>
+            <p>Turn on weekly tracking to see the trend.</p>
           {% endif %}
+          <p class="mono xs soft">Measured {{ (geo.measured_at or history[-1].created_at).replace('T', ' ')[:16] }}
+            {%- if geo.source %} · {{ {'weekly': 'weekly check', 'manual': 'checked by hand', 'agent': 'Visibility agent'}.get(geo.source, geo.source) }}{% endif %}
+            {%- if geo.cost_usd %} · ${{ '%.2f'|format(geo.cost_usd) }}{% endif %}</p>
           <p>Every point below says where it came from. Nothing is estimated.</p>
         </div>
       </div>
@@ -149,14 +165,46 @@
   </section>
 
   <section class="card rv" style="animation-delay:60ms">
-    <div class="card-head"><span class="tile plain">{{ icon('help') }}</span><div><h2>Buyer questions we asked AI</h2><div class="xs muted">Was this business recommended?</div></div></div>
+    <div class="card-head"><span class="tile plain">{{ icon('clock') }}</span><div><h2>Weekly tracking</h2><div class="xs muted">Re-ask the buyer questions every week and show what moved</div></div>
+      <span class="right pill {{ 'approved' if track.enabled else 'posted' }}">{{ 'On' if track.enabled else 'Off' }}</span></div>
+
+    <form class="track" method="post" action="{{ url_for('tracking_settings', slug=b.slug) }}">
+      <label class="switch"><input type="checkbox" name="enabled" value="1" {{ 'checked' if track.enabled }} onchange="this.form.requestSubmit()"><span></span> Check every week</label>
+      <span class="muted small">on</span>
+      <select name="weekday" aria-label="Day" onchange="this.form.requestSubmit()">{% for d in days %}<option value="{{ loop.index0 }}" {{ 'selected' if track.weekday == loop.index0 }}>{{ d }}</option>{% endfor %}</select>
+      <span class="muted small">at</span>
+      <select name="hour" aria-label="Hour" onchange="this.form.requestSubmit()">{% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if track.hour == h }}>{{ (h % 12) or 12 }} {{ 'AM' if h < 12 else 'PM' }}</option>{% endfor %}</select>
+      <noscript><button class="btn">Save</button></noscript>
+    </form>
+    <p class="xs muted" style="margin:8px 0 0">
+      About <b class="mono">${{ '%.2f'|format(track_cost) }}</b> per check ({{ b.get('geo_queries', [])|length }} questions).
+      {% if track.enabled %}Next: <b>{{ 'any minute now' if track_due else track_next.strftime('%a %b %d, %I %p').replace(' 0', ' ') }}</b>.{% else %}Nothing runs or costs money while it's off.{% endif %}
+    </p>
+    {% if track.last_error %}<div class="note bad" style="margin-top:10px">{{ icon('alert') }}<div><b>Last weekly check failed.</b> {{ track.last_error }} It will try again next week, or check now.</div></div>{% endif %}
+    <form method="post" action="{{ url_for('check_now', slug=b.slug) }}" style="margin-top:10px">
+      <button class="btn" {{ 'disabled' if not b.get('geo_queries') }}>{{ icon('play', 13) }} Check now</button>
+    </form>
+
+    {% if changed %}
+    <div class="moved">
+      <div class="label">Since {{ changed.since[:10] }}</div>
+      <div class="mono small" style="margin:4px 0 6px">{{ changed.from }} → <b>{{ changed.to }}</b>
+        <span style="color: {{ 'var(--good)' if changed.delta > 0 else ('var(--bad)' if changed.delta < 0 else 'var(--soft)') }}">{{ '%+d'|format(changed.delta) }}</span></div>
+      {% for x in changed.lost %}<div class="mv lost">{{ icon('x', 13) }} No longer named for "{{ x.query }}" <span class="soft">· {{ x.platform }}</span></div>{% endfor %}
+      {% for x in changed.gained %}<div class="mv won">{{ icon('check', 13) }} Now named for "{{ x.query }}" <span class="soft">· {{ x.platform }}</span></div>{% endfor %}
+      {% if not changed.lost and not changed.gained %}<div class="xs muted">Same questions won and lost as last time.</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card-head" style="margin:18px 0 10px"><div><h2>Buyer questions we asked AI</h2><div class="xs muted">Was this business recommended?</div></div></div>
     {% if geo %}
+      {% set multi = (geo.answers|map(attribute='platform')|unique|list|length) > 1 %}
       <table>
-        <thead><tr><th style="width:34px"></th><th>Question</th><th>Recommended instead</th></tr></thead>
+        <thead><tr><th style="width:34px"></th><th>Question</th>{% if multi %}<th>AI</th>{% endif %}<th>Others named</th></tr></thead>
         <tbody>
         {% for a in geo.answers %}
         <tr><td><span class="mark {{ 'y' if a.mentioned else 'n' }}">{{ icon('check' if a.mentioned else 'x', 13) }}</span></td>
-            <td class="q">{{ a.query }}</td><td class="rec">{{ a.businesses|join(', ') or '—' }}</td></tr>
+            <td class="q">{{ a.query }}</td>{% if multi %}<td class="rec">{{ a.platform }}</td>{% endif %}<td class="rec">{{ a.businesses|join(', ') or '—' }}</td></tr>
         {% endfor %}
         </tbody>
       </table>
