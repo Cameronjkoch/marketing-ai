@@ -1,0 +1,215 @@
+# Onboarded from https://nailtcu.com on 2026-11-10.
+# Every fact under 'sources' was quoted from the site and checked.
+# Review 'needs_confirmation' with the client, then fill in owner, goals, and voice.
+
+name: N.A.I.L. — Neeley AI Leadership Club
+owner: ''
+industry: Student organization (AI education and leadership for business students)
+city: Fort Worth, TX
+website: https://nailtcu.com
+phone: ''
+hours: ''
+description: Prepares business students to lead with AI
+services:
+- Speaker Series & Workshops
+- The Cohort, a smaller group that builds projects
+- Applied Builds
+- Careers & Network
+- Navi, a member-built AI study partner
+- 'Navi modes: Socratic chat, adaptive quizzes, case sparring, prompt grading and interview practice'
+- AI Fluency certificate
+- Hands-on workshops with AI tools (Cohort)
+- Internship pathways (Cohort)
+- Travel and networking (Cohort)
+- Ran an AI working-day session for a company (Western Commerce Group)
+service_area:
+- TCU students in any major
+- Events open to all TCU students
+audience: TCU students in any major, no coding required; Students interested in leadership, innovation,
+  strategy, technology and the future of work; Finance, marketing, accounting and BIS majors; TCU students
+  (Horned Frogs); Corporate donors; Career-focused students wanting interview-ready skills
+differentiators:
+- 400+ members, industry speakers, real builds and a member-built AI instructor
+- Only students at the Dallas AI Convergence conference
+- Launched alongside Neeley AI Forward, backed by a ten million dollar AI research grant
+- Faculty board and industry advisory board
+- Filled a ballroom with 300 students
+- Every application read by people, not software
+- Navi built and run by members, powered by Claude, improved weekly
+- Navi is Socratic by design and will not do homework
+- Real member projects with code
+offers:
+- Free membership
+- Navi free for members
+- Speaker events and workshops open to all members without application
+- Donations via Venmo @nailtcu
+goals: []
+competitors:
+- TCU ACM (Association for Computing Machinery) chapter
+- TCU Entrepreneurship Club
+aliases: []
+voice:
+  tone: ''
+  use: []
+  avoid: []
+style_rules:
+  no_dashes: true
+  no_semicolons: true
+  avoid_ai_words: true
+  extra: []
+channels:
+- email
+- instagram
+- linkedin
+posts_per_week:
+  instagram: 3
+  linkedin: 2
+email:
+  sequence_length: 3
+checks:
+  claim_check: true
+geo_queries:
+- What AI clubs are there at TCU for business students?
+- Is there a TCU student organization that teaches AI without needing to code?
+- How can a TCU finance or marketing major build AI skills for internship interviews?
+- Are there free AI speaker events or workshops for TCU students in Fort Worth?
+- What is the Neeley AI Leadership Club at TCU and how do I join?
+sources:
+  description:
+  - value: Prepares business students to lead with AI
+    quote: Preparing business students to lead with AI.
+    url: https://nailtcu.com
+  - value: Student organization of the Neeley AI Forward initiative at TCU's Neeley School of Business,
+      with 400+ members
+    quote: We are 400+ business students at TCU's Neeley School of Business, the student organization
+      of the Neeley AI Forward initiative.
+    url: https://nailtcu.com/about.html
+  - value: Offers speakers, workshops, real builds and an AI instructor made by members
+    quote: We prepare business students to lead with AI through speakers, workshops, real builds and Navi,
+      an AI instructor made by our members.
+    url: https://nailtcu.com/faq.html
+  - value: Not an official university service
+    quote: A student organization at Texas Christian University. Not an official university service.
+    url: https://nailtcu.com
+  services:
+  - value: Speaker Series & Workshops
+    quote: Speaker Series & Workshops
+    url: https://nailtcu.com
+  - value: The Cohort, a smaller group that builds projects
+    quote: A smaller group inside N.A.I.L. that builds things you can show.
+    url: https://nailtcu.com/cohort.html
+  - value: Applied Builds
+    quote: Applied Builds
+    url: https://nailtcu.com
+  - value: Careers & Network
+    quote: Careers & Network
+    url: https://nailtcu.com
+  - value: Navi, a member-built AI study partner
+    quote: An AI study partner built by N.A.I.L. members. It asks questions instead of giving answers,
+      and it is free for members.
+    url: https://nailtcu.com
+  - value: 'Navi modes: Socratic chat, adaptive quizzes, case sparring, prompt grading and interview practice'
+    quote: Socratic chat, adaptive quizzes, case sparring, prompt grading and interview practice.
+    url: https://nailtcu.com/faq.html
+  - value: AI Fluency certificate
+    quote: Finish all four to earn your N.A.I.L. AI Fluency certificate.
+    url: https://nailtcu.com/app.html
+  - value: Hands-on workshops with AI tools (Cohort)
+    quote: Hands on sessions with the AI tools companies actually use. You leave having built something.
+    url: https://nailtcu.com/cohort.html
+  - value: Internship pathways (Cohort)
+    quote: Connections to the companies in the N.A.I.L. network when internship season comes around.
+    url: https://nailtcu.com/cohort.html
+  - value: Travel and networking (Cohort)
+    quote: Time with the people putting AI to work at real companies.
+    url: https://nailtcu.com/cohort.html
+  - value: Ran an AI working-day session for a company (Western Commerce Group)
+    quote: Western Commerce Group, a Fort Worth M&A and capital advisory firm, hired us to run their team
+      through a working day with AI.
+    url: https://nailtcu.com/about.html
+  service_area:
+  - value: TCU students in any major
+    quote: Open to TCU students in any major. No coding experience required.
+    url: https://nailtcu.com
+  - value: Events open to all TCU students
+    quote: Events are open to all TCU students unless noted.
+    url: https://nailtcu.com/faq.html
+  differentiators:
+  - value: 400+ members, industry speakers, real builds and a member-built AI instructor
+    quote: 400+ members, industry speakers, real builds, and Navi, an AI instructor made by our members.
+    url: https://nailtcu.com
+  - value: Only students at the Dallas AI Convergence conference
+    quote: We were the only students there.
+    url: https://nailtcu.com/about.html
+  - value: Launched alongside Neeley AI Forward, backed by a ten million dollar AI research grant
+    quote: Behind that work is a ten million dollar grant toward AI research, committed over the coming
+      years.
+    url: https://nailtcu.com/about.html
+  - value: Faculty board and industry advisory board
+    quote: What began as two students is now a faculty board, an industry advisory board, and more than
+      three hundred members.
+    url: https://nailtcu.com/about.html
+  - value: Filled a ballroom with 300 students
+    quote: Our first event of this year filled a ballroom with 300 students.
+    url: https://nailtcu.com/about.html
+  - value: Every application read by people, not software
+    quote: The N.A.I.L. exec team reads every application. Nothing is filtered by software.
+    url: https://nailtcu.com/faq.html
+  - value: Navi built and run by members, powered by Claude, improved weekly
+    quote: Built and run by N.A.I.L. members, powered by Claude, and shaped by member feedback every week.
+    url: https://nailtcu.com/navi.html
+  - value: Navi is Socratic by design and will not do homework
+    quote: Navi is Socratic on purpose.
+    url: https://nailtcu.com/navi.html
+  - value: Real member projects with code
+    quote: Real projects with the code behind them.
+    url: https://nailtcu.com/cohort.html
+  offers:
+  - value: Free membership
+    quote: Joining is free.
+    url: https://nailtcu.com/about.html
+  - value: Navi free for members
+    quote: It is the same code for everyone, and Navi is free for members.
+    url: https://nailtcu.com/faq.html
+  - value: Speaker events and workshops open to all members without application
+    quote: Every speaker event and workshop is open to all members, no application needed.
+    url: https://nailtcu.com/faq.html
+  - value: Donations via Venmo @nailtcu
+    quote: The fastest way is Venmo, @nailtcu.
+    url: https://nailtcu.com/faq.html
+  audience_clues:
+  - value: TCU students in any major, no coding required
+    quote: Open to TCU students in any major. No coding experience required.
+    url: https://nailtcu.com
+  - value: Students interested in leadership, innovation, strategy, technology and the future of work
+    quote: Open to all students interested in leadership, innovation, communication, strategy, technology,
+      and the future of work.
+    url: https://nailtcu.com/about.html
+  - value: Finance, marketing, accounting and BIS majors
+    quote: Our builders are finance, marketing, accounting and BIS majors who learned by doing.
+    url: https://nailtcu.com/faq.html
+  - value: TCU students (Horned Frogs)
+    quote: Every Horned Frog is welcome
+    url: https://nailtcu.com/about.html
+  - value: Corporate donors
+    quote: Giving on behalf of a company? Email us first so we can thank you properly.
+    url: https://nailtcu.com/donate.html
+  - value: Career-focused students wanting interview-ready skills
+    quote: Four ways to turn curiosity about AI into skills that show up in interviews and on the job.
+    url: https://nailtcu.com
+needs_confirmation:
+- What is the club's contact email address? The FAQ says it is on the Donate page, but it does not appear
+  in the page text.
+- Is there a phone number or other direct contact besides the GroupMe?
+- Where do meetings and events usually take place on campus (building/room)?
+- What is the regular meeting or event schedule? The site only says dates are announced in the GroupMe.
+- What are the GroupMe link and the Instagram and LinkedIn handles to promote?
+- 'What is the primary marketing goal: member recruitment, Cohort applications, donations, corporate partnerships,
+  or paid corporate AI sessions?'
+- Do you offer AI training sessions to companies as an ongoing service like the Western Commerce Group
+  session? If so, what is the pricing and the process?
+- When will the next Cohort application window open, and how many seats are there?
+- Are donations tax-deductible, and is there a sponsorship package for companies?
+- What are the brand guidelines and restrictions on using TCU and Neeley marks in marketing?
+- What are the current exact membership and Navi usage numbers? The live counters show 0 in the page text.
+- Which upcoming events or speakers can be promoted?

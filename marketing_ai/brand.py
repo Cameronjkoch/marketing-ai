@@ -40,7 +40,15 @@ class Brand:
 
     def names(self) -> list[str]:
         """Every way the business might be written, for detecting mentions."""
-        out = [self.name] + self.get("aliases", [])
+        out = [self.name] + (self.get("aliases") or [])
+        # "N.A.I.L. — Neeley AI Leadership Club" is often written as just one of its parts.
+        # Never use a place as a name ("Joe's Pizza - Fort Worth" must not match every Fort Worth answer).
+        key = lambda s: re.sub(r"\W+", " ", s.lower()).strip()  # noqa: E731
+        places = {key(p.split(",")[0]) for p in [self.get("city") or ""] + list(self.get("service_area") or [])} - {""}
+        for part in re.split(r"\s+[—–|:-]\s+|[()]", self.name):
+            part = part.strip()
+            if part != self.name and len(re.sub(r"\W", "", part)) >= 4 and key(part) not in places:
+                out.append(part)
         site = (self.get("website") or "").lower()
         domain = re.sub(r"^https?://(www\.)?", "", site).split("/")[0]
         if domain:

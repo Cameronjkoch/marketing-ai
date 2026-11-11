@@ -45,8 +45,9 @@ def _norm(s: str) -> str:
 
 
 def _mentioned(brand: Brand, text: str, urls: list[str]) -> bool:
-    hay = _norm(text + " " + " ".join(urls))
-    return any(_norm(n) and _norm(n) in hay for n in brand.names())
+    hay = f" {_norm(text + ' ' + ' '.join(urls))} "
+    # Whole words only, so "N.A.I.L." (normalized "n a i l") can't match inside "can a i lead".
+    return any(_norm(n) and f" {_norm(n)} " in hay for n in brand.names())
 
 
 def ask_assistants(brand: Brand) -> list[dict]:
@@ -138,6 +139,7 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
         "groups": {name: {"points": round(sum(s["points"] for s in g), 1), "max": sum(s["max"] for s in g),
                           "signals": g} for name, g in groups.items()},
         "platforms": {**MEASURED_PLATFORMS, **{p: "not measured" for p in UNMEASURED_PLATFORMS}},
-        "answers": [{k: r[k] for k in ("query", "mentioned", "businesses", "sources")} for r in answers],
+        # Keep the full answer so anyone can check why a question counted as a hit or a miss.
+        "answers": [{k: r.get(k) for k in ("query", "mentioned", "businesses", "sources", "answer")} for r in answers],
         "site": a.get("url", brand.get("website", "")),
     }
