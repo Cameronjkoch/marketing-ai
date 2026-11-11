@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Site check · FDE Marketing AI{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .chk { max-width: 760px; margin: 24px auto 0; }
+  .chk h1 { font-size: 32px; }
+  .urlbox { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: 14px;
+            background: var(--panel); box-shadow: var(--shadow-hi); margin-top: 22px; transition: border-color .15s, box-shadow .15s; }
+  .urlbox:focus-within { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow-hi); }
+  .urlbox .i { color: var(--soft); }
+  .urlbox input { flex: 1; min-width: 0; border: 0; box-shadow: none !important; height: 40px; font-size: 16px; padding: 0; background: transparent; }
+  @media (max-width: 600px) { .urlbox { flex-wrap: wrap; } .urlbox .btn { width: 100%; justify-content: center; } }
+  .free { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; color: var(--mute); flex-wrap: wrap; }
+  .free .pill { background: var(--good-soft); color: var(--good); }
+  details.ai { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--wash); }
+  details.ai summary { cursor: pointer; padding: 13px 16px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13.5px; list-style: none; }
+  details.ai summary::-webkit-details-marker { display: none; }
+  details.ai summary .pill { margin-left: auto; }
+  details.ai[open] summary { border-bottom: 1px solid var(--line); }
+  .ai-body { padding: 16px; display: grid; gap: 12px; }
+  .ai-body input, .ai-body textarea { width: 100%; background: var(--panel); }
+  .ai-body p { margin: 0; font-size: 12.5px; color: var(--mute); }
+  .recent { margin-top: 36px; }
+  .recent a { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 8px;
+              border-top: 1px solid var(--line); text-decoration: none; }
+  .recent a:first-of-type { border-top: 0; }
+  .recent a:hover { background: var(--wash); }
+  .recent .u { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .recent .sc { font: 600 13px "JetBrains Mono", monospace; width: 44px; height: 30px; border-radius: 8px; display: grid; place-items: center; }
+  .sc.lo { background: var(--bad-soft); color: var(--bad); } .sc.md { background: var(--warn-soft); color: var(--warn); } .sc.hi { background: var(--good-soft); color: var(--good); }
+</style>
+
+<div class="chk">
+  <div class="label">Site check</div>
+  <h1 style="margin-top:8px">Test any website.</h1>
+  <p class="muted" style="margin:10px 0 0">Paste a URL and get a report on how ready the site is to show up in Google and AI answers, with what to fix first. Works on any site, not just clients. Handy before a sales call.</p>
+
+  <form method="post">
+    <div class="urlbox">
+      {{ icon('globe', 18) }}
+      <input type="text" name="url" required placeholder="theirbusiness.com" aria-label="Website to check" autofocus value="{{ request.args.get('url', '') }}">
+      <button class="btn primary lg">Run check {{ icon('arrow', 15) }}</button>
+    </div>
+    <div class="free"><span class="pill">free</span> Reads the homepage, robots.txt, sitemap.xml and llms.txt. Takes about 10 seconds.</div>
+
+    <details class="ai">
+      <summary>{{ icon('visibility') }} Also test AI visibility <span class="pill pending">about $0.10 per question</span></summary>
+      <div class="ai-body">
+        <label class="field">Business name<input type="text" name="name" placeholder="Demo Comfort Heating & Air"></label>
+        <label class="field">Buyer questions, one per line (up to 5)
+          <textarea name="questions" rows="4" placeholder="best HVAC company in Fort Worth&#10;who does same day AC repair near me"></textarea></label>
+        <p>We ask Claude each question with live web search and check whether it names the business. ChatGPT, Perplexity and Gemini aren't asked, so they show as not measured. Leave this blank to skip it.</p>
+      </div>
+    </details>
+  </form>
+
+  {% if recent %}
+  <section class="recent card">
+    <div class="card-head"><h2>Recent checks</h2></div>
+    {% for c in recent %}
+    {% set cls = 'lo' if c.pct < 40 else ('md' if c.pct < 70 else 'hi') %}
+    <a href="{{ url_for('check_report', check_id=c.id) }}">
+      <span class="sc {{ cls }}">{{ c.pct }}</span>
+      <span style="min-width:0"><span class="u">{{ c.name or c.url.replace('https://', '').replace('http://', '').rstrip('/') }}</span>
+        <span class="xs muted">{{ c.issues|length }} to fix{% if c.ai_measured %} · AI tested{% endif %}</span></span>
+      <span class="mono xs soft">{{ c.created_at[5:16].replace('T', ' ') }}</span>
+    </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

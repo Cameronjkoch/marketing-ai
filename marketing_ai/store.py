@@ -5,7 +5,10 @@ from datetime import datetime
 
 from . import config
 
-STATUSES = ("pending", "approved", "rejected", "posted")
+STATUSES = ("pending", "approved", "scheduled", "posted", "rejected")
+# "sending" is only held for the seconds an email is going out, so a send can't run twice.
+_ALL_STATUSES = STATUSES + ("sending",)
+_NEW_COLUMNS = {"scheduled_for": "TEXT", "sent_at": "TEXT", "send_log": "TEXT NOT NULL DEFAULT '{}'"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS drafts (
@@ -47,7 +50,15 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(config.DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(drafts)")}
+    for col, kind in _NEW_COLUMNS.items():  # upgrade databases made before scheduling existed
+        if col not in have:
+            conn.execute(f"ALTER TABLE drafts ADD COLUMN {col} {kind}")
     return conn
+
+
+def _row(r) -> dict:
+    return dict(r, meta=json.loads(r["meta"]), send_log=json.loads(r["send_log"] or "{}"))
 
 
 def _now() -> str:
@@ -75,7 +86,13 @@ def list_drafts(client: str | None = None, agent: str | None = None, status: str
     query += " ORDER BY created_at DESC, id"
     with connect() as conn:
         rows = conn.execute(query, args).fetchall()
-    return [dict(r, meta=json.loads(r["meta"])) for r in rows]
+    return [_row(r) for r in rows]
+
+
+def get(draft_id: int) -> dict | None:
+    with connect() as conn:
+        r = conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
+    return _row(r) if r else None
 
 
 def add_geo_snapshot(client: str, result: dict):
@@ -109,7 +126,7 @@ def list_runs(client: str | None = None, limit: int = 10) -> list[dict]:
 
 
 def update(draft_id: int, *, status: str | None = None, body: str | None = None, title: str | None = None):
-    if status and status not in STATUSES:
+    if status and status not in _ALL_STATUSES:
         raise ValueError(f"Unknown status {status}")
     sets, args = [], []
     for col, val in (("status", status), ("body", body), ("title", title)):
@@ -122,3 +139,51 @@ def update(draft_id: int, *, status: str | None = None, body: str | None = None,
     args += [_now(), draft_id]
     with connect() as conn:
         conn.execute(f"UPDATE drafts SET {', '.join(sets)} WHERE id = ?", args)
+
+
+# ---------- Scheduling ----------
+
+def schedule(draft_id: int, when: str):
+    """Queue an approved draft. `when` is local time, ISO format."""
+    with connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'scheduled', scheduled_for = ?, send_log = '{}', updated_at = ?"
+                     " WHERE id = ? AND status IN ('approved', 'scheduled')", (when, _now(), draft_id))
+
+
+def unschedule(draft_id: int, status: str = "approved", log: dict | None = None):
+    with connect() as conn:
+        conn.execute("UPDATE drafts SET status = ?, scheduled_for = NULL, send_log = ?, updated_at = ? WHERE id = ?",
+                     (status, json.dumps(log or {}), _now(), draft_id))
+
+
+def list_scheduled() -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM drafts WHERE status IN ('scheduled', 'sending')"
+                            " ORDER BY scheduled_for, id").fetchall()
+    return [_row(r) for r in rows]
+
+
+def list_sent(limit: int = 20) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM drafts WHERE sent_at IS NOT NULL ORDER BY sent_at DESC LIMIT ?", (limit,)).fetchall()
+    return [_row(r) for r in rows]
+
+
+def claim_for_send(draft_id: int) -> bool:
+    """Atomically move scheduled -> sending. Returns False if someone else got it first."""
+    with connect() as conn:
+        cur = conn.execute("UPDATE drafts SET status = 'sending', updated_at = ? WHERE id = ? AND status = 'scheduled'",
+                           (_now(), draft_id))
+        return cur.rowcount == 1
+
+
+def finish_send(draft_id: int, log: dict):
+    with connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'posted', sent_at = ?, send_log = ?, updated_at = ? WHERE id = ?",
+                     (_now(), json.dumps(log), _now(), draft_id))
+
+
+def mark_posted(draft_id: int):
+    with connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'posted', sent_at = COALESCE(sent_at, ?), updated_at = ? WHERE id = ?",
+                     (_now(), _now(), draft_id))

@@ -1,0 +1,201 @@
+"""Send approved email drafts to a client's contact list.
+
+Dry run by default: each email is written to data/outbox as a .eml file you can
+open in Outlook or Mail, and nothing leaves the computer. Real sending needs SMTP
+settings in .env and EMAIL_DRY_RUN=0. SMTP works with Gmail, Outlook, Mailchimp
+Transactional, SendGrid, Resend and most others.
+"""
+import csv
+import io
+import json
+import os
+import re
+import smtplib
+import ssl
+from datetime import datetime
+from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
+
+from . import config
+from .brand import Brand
+
+EMAIL_KINDS = ("newsletter", "email_sequence")
+OUTBOX = config.DATA_DIR / "outbox"
+EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
+PLACEHOLDER_RE = re.compile(r"\[CONFIRM[^\]]*\]", re.I)
+
+
+def is_email(draft: dict) -> bool:
+    return draft["kind"] in EMAIL_KINDS
+
+
+def smtp_settings() -> dict:
+    s = {"host": os.getenv("SMTP_HOST", "").strip(), "port": int(os.getenv("SMTP_PORT", "587") or 587),
+         "user": os.getenv("SMTP_USER", "").strip(), "password": os.getenv("SMTP_PASSWORD", ""),
+         "from": os.getenv("SMTP_FROM", "").strip() or os.getenv("SMTP_USER", "").strip()}
+    s["dry_run"] = config.mock_mode() or os.getenv("EMAIL_DRY_RUN", "1") != "0" or not (s["host"] and s["from"])
+    return s
+
+
+# ---------- Per-client sender settings ----------
+
+SENDER_FIELDS = ("from_name", "reply_to", "mailing_address")
+
+
+def sender(brand: Brand) -> dict:
+    p = brand.folder / "email_settings.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def save_sender(brand: Brand, form: dict) -> dict:
+    data = {k: (form.get(k) or "").strip() for k in SENDER_FIELDS}
+    if data["reply_to"] and not EMAIL_RE.match(data["reply_to"]):
+        raise ValueError("Reply-to must be an email address.")
+    brand.folder.mkdir(parents=True, exist_ok=True)
+    (brand.folder / "email_settings.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return data
+
+
+# ---------- Contacts (kept out of git, see .gitignore) ----------
+
+def _list_path(brand: Brand):
+    return brand.folder / "email_list.csv"
+
+
+def _unsub_path(brand: Brand):
+    return brand.folder / "unsubscribed.txt"
+
+
+def unsubscribed(brand: Brand) -> set[str]:
+    p = _unsub_path(brand)
+    return {l.strip().lower() for l in p.read_text(encoding="utf-8").splitlines() if l.strip()} if p.exists() else set()
+
+
+def contacts(brand: Brand, include_unsubscribed: bool = False) -> list[dict]:
+    p = _list_path(brand)
+    if not p.exists():
+        return []
+    out, seen, unsub = [], set(), unsubscribed(brand)
+    for row in csv.reader(io.StringIO(p.read_text(encoding="utf-8"))):
+        if not row or not EMAIL_RE.match(row[0].strip()):
+            continue
+        email = row[0].strip().lower()
+        if email in seen or (email in unsub and not include_unsubscribed):
+            continue
+        seen.add(email)
+        out.append({"email": email, "first_name": (row[1].strip() if len(row) > 1 else "")})
+    return out
+
+
+def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[int, list[str]]:
+    """Each contacts line is 'email, first name' (name optional). Returns (saved, rejected lines)."""
+    rows, bad = [], []
+    for line in contacts_text.splitlines():
+        if not line.strip():
+            continue
+        parts = [p.strip() for p in re.split(r"[,\t;]", line, maxsplit=1)]
+        if EMAIL_RE.match(parts[0]):
+            rows.append([parts[0].lower(), parts[1] if len(parts) > 1 else ""])
+        else:
+            bad.append(line.strip())
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="\n").writerows(rows)
+    brand.folder.mkdir(parents=True, exist_ok=True)
+    _list_path(brand).write_text(buf.getvalue(), encoding="utf-8")
+    unsub = sorted({l.strip().lower() for l in unsub_text.splitlines() if EMAIL_RE.match(l.strip())})
+    _unsub_path(brand).write_text("\n".join(unsub) + ("\n" if unsub else ""), encoding="utf-8")
+    return len(rows), bad
+
+
+# ---------- Rules that must pass before anything is scheduled ----------
+
+def blockers(draft: dict, brand: Brand) -> list[str]:
+    out = []
+    if PLACEHOLDER_RE.search(draft["title"] + draft["body"]):
+        out.append("Fill in the [CONFIRM: ...] placeholders first. For names, use {first_name}.")
+    if is_email(draft):
+        cfg = sender(brand)
+        if not cfg.get("mailing_address"):
+            out.append("Add the client's mailing address in Email settings. US law (CAN-SPAM) requires it in marketing email.")
+        if not cfg.get("reply_to"):
+            out.append("Add a reply-to address in Email settings so unsubscribe replies reach a person.")
+        if not contacts(brand):
+            out.append("Add contacts in Email settings. Only people who opted in.")
+    return out
+
+
+# ---------- Building and sending ----------
+
+def subject_for(draft: dict) -> str:
+    return re.sub(r"^Follow-up \d+:\s*", "", draft["title"]).strip()
+
+
+def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMessage:
+    s, cfg = smtp_settings(), sender(brand)
+    reply_to = cfg.get("reply_to") or s["from"]
+    body = draft["body"].replace("{first_name}", first_name or "there").rstrip()
+    body += f"\n\n--\n{brand.name}\n{cfg.get('mailing_address', '')}\nTo stop these emails, reply with \"unsubscribe\".\n"
+    msg = EmailMessage()
+    msg["Subject"] = subject_for(draft)
+    msg["From"] = formataddr((cfg.get("from_name") or brand.name, s["from"] or "dry-run@example.invalid"))
+    msg["To"] = to
+    if reply_to:
+        msg["Reply-To"] = reply_to
+        msg["List-Unsubscribe"] = f"<mailto:{reply_to}?subject=unsubscribe>"
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=(s["from"].split("@")[-1] if "@" in s["from"] else "localhost"))
+    msg.set_content(body)
+    return msg
+
+
+def _deliver(messages: list[EmailMessage]) -> dict:
+    s = smtp_settings()
+    log = {"mode": "dry run" if s["dry_run"] else "smtp", "sent": 0, "failed": [], "at": datetime.now().isoformat(timespec="seconds")}
+    if s["dry_run"]:
+        OUTBOX.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        for n, m in enumerate(messages, 1):
+            safe_to = re.sub(r"[^\w.@-]", "_", m["To"])
+            (OUTBOX / f"{stamp}-{n:03d}-{safe_to}.eml").write_bytes(bytes(m))
+            log["sent"] += 1
+        log["where"] = str(OUTBOX)
+        return log
+    ctx = ssl.create_default_context()
+    try:
+        import truststore
+        ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except ImportError:
+        pass
+    smtp = smtplib.SMTP_SSL(s["host"], s["port"], context=ctx, timeout=30) if s["port"] == 465 \
+        else smtplib.SMTP(s["host"], s["port"], timeout=30)
+    with smtp:
+        if s["port"] != 465:
+            smtp.starttls(context=ctx)
+        if s["user"]:
+            smtp.login(s["user"], s["password"])
+        for m in messages:
+            try:
+                smtp.send_message(m)
+                log["sent"] += 1
+            except smtplib.SMTPException as e:
+                log["failed"].append(f"{m['To']}: {e}")
+    return log
+
+
+def send_draft(draft: dict, brand: Brand) -> dict:
+    """Send to the whole contact list. Re-checks the rules first, since things may have changed since scheduling."""
+    problems = blockers(draft, brand)
+    if problems:
+        raise ValueError(" ".join(problems))
+    people = contacts(brand)
+    log = _deliver([build(draft, brand, c["email"], c["first_name"]) for c in people])
+    log["recipients"] = len(people)
+    return log
+
+
+def send_test(draft: dict, brand: Brand, to: str) -> dict:
+    if not EMAIL_RE.match(to.strip()):
+        raise ValueError("Enter a valid email address for the test.")
+    msg = build(draft, brand, to.strip(), "Test")
+    msg.replace_header("Subject", "[TEST] " + msg["Subject"])
+    return _deliver([msg])

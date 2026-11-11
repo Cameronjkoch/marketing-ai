@@ -1,119 +1,252 @@
 {% extends "base.html" %}
 {% block title %}{{ b.name }} · FDE Marketing AI{% endblock %}
-{% block body %}
+{% block body %}{% from "_icons.html" import icon %}
 <style>
-  .score { display: flex; align-items: baseline; gap: 10px; }
-  .score b { font-size: 44px; line-height: 1; }
-  .bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 4px 0 10px; }
-  .bar i { display: block; height: 100%; border-radius: 99px; }
-  .lo { background: var(--bad); } .md { background: var(--mid); } .hi { background: var(--accent); }
-  .group { margin-bottom: 14px; }
-  .group-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
-  .signal { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; }
-  .signal .muted { text-align: right; }
-  .plat { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
-  .yes { color: var(--accent); font-weight: 700; } .no { color: var(--bad); font-weight: 700; }
-  .hist { display: flex; align-items: flex-end; gap: 4px; height: 60px; margin-top: 8px; }
-  .hist div { flex: 1; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 3px; }
-  .runform label { margin-right: 12px; font-size: 14px; }
-  .doclist a { display: block; padding: 6px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-  ul.tight { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+  .hero-av { width: 52px; height: 52px; border-radius: 14px; font-size: 20px; }
+  .meta-line { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--mute); font-size: 13px; }
+  .meta-line span, .meta-line a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .meta-line a:hover { color: var(--accent); }
+  .head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .two { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+
+  /* GEO score */
+  .score-row { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .ring { --p: 0; --c: var(--bad); width: 118px; height: 118px; border-radius: 50%; flex: none; display: grid; place-items: center;
+          background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--stripe) 0); position: relative; }
+  .ring::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .ring div { position: relative; text-align: center; line-height: 1; }
+  .ring b { font: 600 38px "JetBrains Mono", monospace; letter-spacing: -.04em; }
+  .ring small { display: block; font-size: 11px; color: var(--soft); margin-top: 4px; }
+  .lo { --c: var(--bad); color: var(--bad); } .md { --c: var(--warn); color: var(--warn); } .hi { --c: var(--good); color: var(--good); }
+  .score-side { flex: 1; min-width: 200px; }
+  .score-side p { margin: 4px 0 0; font-size: 13px; color: var(--mute); }
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 34px; margin-top: 12px; }
+  .spark i { flex: 1; max-width: 14px; min-height: 3px; border-radius: 3px 3px 1px 1px; background: var(--line-2); }
+  .spark i:last-child { background: var(--accent); }
+
+  .plats { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 4px; }
+  .plat { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 500;
+          border: 1px solid var(--good-line); background: var(--good-soft); color: var(--ink); }
+  .plat::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--good); }
+  .plat.off { border: 1px dashed var(--line-2); background: transparent; color: var(--soft); }
+  .plat.off::before { background: transparent; border: 1.5px solid var(--soft); width: 5px; height: 5px; }
+  .plat em { font: normal 500 10.5px "JetBrains Mono", monospace; opacity: .85; }
+
+  .groups { display: grid; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .g-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13.5px; }
+  .g-head .mono { font-size: 12px; color: var(--mute); font-weight: 500; }
+  .bar { height: 5px; border-radius: 99px; background: var(--stripe); overflow: hidden; margin: 7px 0 8px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: currentColor; transition: width .8s cubic-bezier(.2,.7,.2,1); }
+  .sig { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: start; font-size: 12.5px; padding: 3px 0; }
+  .sig .ic { font-size: 12px; font-weight: 700; text-align: center; }
+  .sig .ic.full { color: var(--good); } .sig .ic.part { color: var(--warn); } .sig .ic.none { color: var(--bad); }
+  .sig .src { color: var(--soft); text-align: right; font-size: 11.5px; max-width: 220px; }
+
+  /* Prompt table */
+  .mark { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; }
+  .mark.y { background: var(--good-soft); color: var(--good); } .mark.n { background: var(--bad-soft); color: var(--bad); }
+  td.q { font-weight: 500; color: var(--ink); }
+  td.rec { color: var(--mute); font-size: 12.5px; }
+
+  /* Run agents */
+  .agent-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer;
+         background: var(--wash); transition: all .15s; position: relative; }
+  .opt:hover { border-color: var(--line-2); }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt:has(input:checked) { background: var(--panel); border-color: var(--ink); box-shadow: var(--shadow); }
+  .opt .tick { margin-left: auto; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--line-2); display: grid; place-items: center; color: transparent; flex: none; }
+  .opt:has(input:checked) .tick { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+  .opt:has(input:focus-visible) { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; }
+  .opt b { display: block; font-size: 13.5px; } .opt span.d { font-size: 12px; color: var(--mute); }
+  .run-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 14px; }
+  .run-foot p { margin: 0; flex: 1; min-width: 240px; font-size: 12.5px; color: var(--mute); }
+  .cost { font-weight: 500; }
+
+  .doclist { display: grid; gap: 4px; }
+  .doclist a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; text-decoration: none; font-weight: 500; font-size: 13.5px; }
+  .doclist a:hover { background: var(--wash); }
+  .doclist a .tile { width: 28px; height: 28px; border-radius: 8px; }
+  .doclist a .go { margin-left: auto; color: var(--soft); }
+  .voice-text { font-size: 13px; color: var(--ink-2); max-height: 260px; overflow: auto; padding: 12px 14px; background: var(--wash); border-radius: 10px; border: 1px solid var(--line); }
+  ul.tight { margin: 6px 0 0; padding-left: 18px; }
+  .email-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .email-grid .wide { grid-column: 1 / -1; }
+  .email-grid input { width: 100%; }
+  .email-grid textarea { font: 12.5px/1.6 "JetBrains Mono", monospace; }
+  @media (max-width: 700px) { .email-grid { grid-template-columns: 1fr; } }
 </style>
 
-<h1>{{ b.name }}</h1>
-<p class="sub">{{ b.get('industry') }} · {{ b.get('city') }}{% if b.get('website') %} · <a href="{{ b.get('website') }}" target="_blank" rel="noopener">{{ b.get('website') }}</a>{% endif %}
-  · <a href="{{ url_for('index', client=b.slug) }}">{{ pending }} drafts waiting</a></p>
+<header class="page-head">
+  <div class="lead" style="display:flex;gap:16px;align-items:center">
+    <span class="avatar hero-av">{{ b.name[:1]|upper }}</span>
+    <div>
+      <div class="label">Client overview</div>
+      <h1 style="margin-top:4px">{{ b.name }}</h1>
+      <div class="meta-line">
+        {% if b.get('industry') %}<span>{{ b.get('industry') }}</span>{% endif %}
+        {% if b.get('city') %}<span>{{ b.get('city') }}</span>{% endif %}
+        {% if b.get('website') %}<a href="{{ b.get('website') }}" target="_blank" rel="noopener">{{ icon('globe', 14) }} {{ b.get('website').replace('https://', '').replace('http://', '').rstrip('/') }}</a>
+        {% else %}<span class="soft">{{ icon('globe', 14) }} No website on file</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="head-actions">
+    <a class="btn" href="{{ url_for('voice_page', slug=b.slug) }}">{{ icon('mic', 15) }} {{ 'Relearn voice' if voice else 'Teach voice' }}</a>
+    <a class="btn primary" href="{{ url_for('index', client=b.slug) }}">{{ icon('inbox', 15) }} {{ pending }} waiting for review</a>
+  </div>
+</header>
 
-<div class="card">
-  <h2>Run agents</h2>
-  <form class="runform" method="post" action="{{ url_for('run_client', slug=b.slug) }}">
-    {% for key, label in agents.items() %}
-      <label><input type="checkbox" name="agents" value="{{ key }}" checked> {{ label }}</label>
-    {% endfor %}
-    <button class="btn primary">Run agents</button>
-  </form>
-  <p class="small muted" style="margin:8px 0 0">Visibility = SEO audit + GEO score. Content = {{ b.channels()|join(', ') }}. Ads = Google + Meta ad copy.
-  Every draft is fact checked against this client's verified facts before you see it.</p>
-  {% if runs %}
-  <table style="margin-top:12px">
-    <tr><th>Run</th><th>Agents</th><th>Drafts</th><th>Est. cost</th><th></th></tr>
-    {% for r in runs[:5] %}
-    <tr><td>{{ r.created_at.replace('T', ' ')[:16] }}</td><td>{{ r.agents.replace(',', ', ') }}</td><td>{{ r.drafts }}</td>
-        <td>${{ '%.2f'|format(r.cost_usd) }}</td>
-        <td>{% if r.failures %}<span class="no">{{ r.failures|length }} failed</span>{% endif %}</td></tr>
-    {% endfor %}
-  </table>
-  {% endif %}
-</div>
-
-<div class="grid">
-  <div class="card">
-    <h2>GEO score</h2>
+<div class="two">
+  <section class="card rv">
+    <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>GEO score</h2><div class="xs muted">How often AI answers recommend this business</div></div></div>
     {% if geo %}
       {% set cls = 'lo' if geo.score < 40 else ('md' if geo.score < 70 else 'hi') %}
-      <div class="score"><b>{{ geo.score }}</b><span class="muted">out of 100</span></div>
-      <div class="bar"><i class="{{ cls }}" style="width: {{ geo.score }}%"></i></div>
-      {% for name, g in geo.groups.items() %}
-      <div class="group">
-        <div class="group-head"><span>{{ name }}</span><span>{{ g.points }} / {{ g.max }}</span></div>
-        {% for s in g.signals %}
-          <div class="signal"><span>{{ '✓' if s.points >= s.max else ('◐' if s.points > 0 else '✗') }} {{ s.label }}</span><span class="muted">{{ s.measured }}</span></div>
+      <div class="score-row">
+        <div class="ring {{ cls }}" style="--p: {{ geo.score }}"><div><b>{{ geo.score }}</b><small>out of 100</small></div></div>
+        <div class="score-side">
+          {% if history|length > 1 %}
+            {% set prev = history[-2].score %}{% set delta = geo.score - prev %}
+            <div class="mono small"><span class="muted">{{ prev }}</span> → <b>{{ geo.score }}</b>
+              <span style="color: {{ 'var(--good)' if delta > 0 else ('var(--bad)' if delta < 0 else 'var(--soft)') }}">{{ '%+d'|format(delta) }}</span></div>
+            <div class="spark" title="Last {{ history|length }} runs">{% for h in history %}<i title="{{ h.created_at[:10] }}: {{ h.score }}" style="height: {{ [h.score, 6]|max }}%"></i>{% endfor %}</div>
+          {% else %}
+            <div class="small" style="font-weight:600">First measurement</div>
+            <p>Run Visibility again later to see the trend.</p>
+          {% endif %}
+          <p>Every point below says where it came from. Nothing is estimated.</p>
+        </div>
+      </div>
+
+      <div class="plats">
+        {% for p, v in geo.platforms.items() %}
+          <span class="plat {{ '' if v == 'measured' else 'off' }}" title="{{ 'We asked this platform directly' if v == 'measured' else 'Not asked, so not scored' }}">{{ p }} <em>{{ v }}</em></span>
         {% endfor %}
       </div>
-      {% endfor %}
-      {% if history|length > 1 %}
-        <p class="small muted" style="margin:0">Last {{ history|length }} runs</p>
-        <div class="hist">{% for h in history %}<div title="{{ h.created_at[:10] }}: {{ h.score }}" style="height: {{ [h.score, 3]|max }}%"></div>{% endfor %}</div>
-      {% endif %}
-    {% else %}
-      <p class="muted">No GEO data yet. Run the Visibility agent.</p>
-    {% endif %}
-  </div>
 
-  <div class="card">
-    <h2>AI answers we checked</h2>
-    {% if geo %}
-      {% for p, v in geo.platforms.items() %}
-        <div class="plat"><span>{{ p }}</span><span class="{{ 'yes' if v == 'measured' else 'muted' }}">{{ v }}</span></div>
-      {% endfor %}
-      <p class="small muted">We only score platforms we actually asked. Nothing here is estimated.</p>
-      <table>
-        <tr><th></th><th>Question</th><th>Recommended instead</th></tr>
-        {% for a in geo.answers %}
-        <tr><td class="{{ 'yes' if a.mentioned else 'no' }}">{{ '✓' if a.mentioned else '✗' }}</td>
-            <td>{{ a.query }}</td><td class="small">{{ a.businesses|join(', ') or '—' }}</td></tr>
+      <div class="groups">
+        {% for name, g in geo.groups.items() %}
+        {% set pct = (100 * g.points / g.max)|round|int if g.max else 0 %}
+        {% set gc = 'lo' if pct < 40 else ('md' if pct < 70 else 'hi') %}
+        <div>
+          <div class="g-head"><span>{{ name }}</span><span class="mono">{{ g.points }} / {{ g.max }}</span></div>
+          <div class="bar {{ gc }}"><i style="width: {{ pct }}%"></i></div>
+          {% for s in g.signals %}
+            <div class="sig">
+              <span class="ic {{ 'full' if s.points >= s.max else ('part' if s.points > 0 else 'none') }}">{{ '✓' if s.points >= s.max else ('◐' if s.points > 0 else '✗') }}</span>
+              <span>{{ s.label }}</span><span class="src">{{ s.measured }}</span>
+            </div>
+          {% endfor %}
+        </div>
         {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty" style="padding:36px 10px"><div class="tile plain">{{ icon('visibility', 20) }}</div>
+        <h2>Not measured yet</h2><p class="small" style="margin:0">Run the Visibility agent to get a score.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="card rv" style="animation-delay:60ms">
+    <div class="card-head"><span class="tile plain">{{ icon('help') }}</span><div><h2>Buyer questions we asked AI</h2><div class="xs muted">Was this business recommended?</div></div></div>
+    {% if geo %}
+      <table>
+        <thead><tr><th style="width:34px"></th><th>Question</th><th>Recommended instead</th></tr></thead>
+        <tbody>
+        {% for a in geo.answers %}
+        <tr><td><span class="mark {{ 'y' if a.mentioned else 'n' }}">{{ icon('check' if a.mentioned else 'x', 13) }}</span></td>
+            <td class="q">{{ a.query }}</td><td class="rec">{{ a.businesses|join(', ') or '—' }}</td></tr>
+        {% endfor %}
+        </tbody>
       </table>
     {% else %}
-      <p class="muted">Tracked questions:</p>
-      <ul class="tight">{% for q in b.get('geo_queries', []) %}<li>{{ q }}</li>{% else %}<li>None yet. Add geo_queries to the profile.</li>{% endfor %}</ul>
+      <p class="small muted" style="margin-top:0">Tracked questions</p>
+      <ul class="tight small">{% for q in b.get('geo_queries', []) %}<li>{{ q }}</li>{% else %}<li>None yet. Add geo_queries to the profile.</li>{% endfor %}</ul>
     {% endif %}
-  </div>
+  </section>
 </div>
 
+<section class="card rv" style="margin-top:16px;animation-delay:100ms">
+  <div class="card-head"><span class="tile plain">{{ icon('play') }}</span><div><h2>Run agents</h2><div class="xs muted">Every draft is fact checked against this client's verified facts before you see it</div></div></div>
+  <form method="post" action="{{ url_for('run_client', slug=b.slug) }}">
+    <div class="agent-opts">
+      {% set desc = {'visibility': 'SEO audit and GEO score', 'content': b.channels()|join(', ')|replace('_', ' '), 'ads': 'Google search and Meta ad copy'} %}
+      {% for key, label in agents.items() %}
+      <label class="opt">
+        <input type="checkbox" name="agents" value="{{ key }}" checked>
+        <span class="tile {{ key }}">{{ icon(key) }}</span>
+        <span><b>{{ label }}</b><span class="d">{{ desc[key] }}</span></span>
+        <span class="tick">{{ icon('check', 12) }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="run-foot">
+      <p>Drafts land in the review queue. Nothing posts on its own.</p>
+      <button class="btn primary lg">{{ icon('play', 14) }} Run agents</button>
+    </div>
+  </form>
+  {% if runs %}
+  <table style="margin-top:18px">
+    <thead><tr><th>Run</th><th>Agents</th><th>Drafts</th><th>Est. cost</th><th></th></tr></thead>
+    <tbody>
+    {% for r in runs[:5] %}
+    <tr><td class="mono xs">{{ r.created_at.replace('T', ' ')[:16] }}</td><td>{{ r.agents.replace(',', ', ') }}</td>
+        <td class="mono">{{ r.drafts }}</td><td class="mono cost">${{ '%.2f'|format(r.cost_usd) }}</td>
+        <td>{% if r.failures %}<span class="pill rejected">{{ r.failures|length }} failed</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="card rv" id="email" style="margin-top:16px;animation-delay:120ms">
+  <div class="card-head"><span class="tile content">{{ icon('send') }}</span>
+    <div><h2>Email settings</h2><div class="xs muted">Who scheduled emails come from and who they go to</div></div>
+    <span class="right pill {{ 'pending' if smtp.dry_run else 'approved' }}">{{ 'Dry run' if smtp.dry_run else 'Live sending' }}</span></div>
+  <form method="post" action="{{ url_for('email_settings', slug=b.slug) }}">
+    <div class="email-grid">
+      <label class="field">From name<input type="text" name="from_name" value="{{ sender.from_name or '' }}" placeholder="{{ b.name }}"></label>
+      <label class="field">Reply-to address<input type="text" name="reply_to" value="{{ sender.reply_to or '' }}" placeholder="owner@theirbusiness.com"></label>
+      <label class="field wide">Mailing address <span class="soft" style="font-weight:400">(required by law in marketing email)</span>
+        <input type="text" name="mailing_address" value="{{ sender.mailing_address or '' }}" placeholder="123 Main St, Fort Worth, TX 76109"></label>
+      <label class="field">Contacts <span class="soft" style="font-weight:400">{{ contact_count }} active. One per line: email, first name</span>
+        <textarea name="contacts" rows="6" placeholder="jane@example.com, Jane&#10;sam@example.com, Sam">{{ contacts_text }}</textarea></label>
+      <label class="field">Unsubscribed <span class="soft" style="font-weight:400">Never emailed, even if on the list</span>
+        <textarea name="unsubscribed" rows="6" placeholder="someone@example.com">{{ unsub_text }}</textarea></label>
+    </div>
+    <div class="run-foot">
+      <p>Only add people who agreed to get emails. Write <code>{first_name}</code> in a draft to use each person's name (it says "there" if a name is missing). The list stays on this computer and out of git.</p>
+      <button class="btn primary">{{ icon('save', 15) }} Save email settings</button>
+    </div>
+  </form>
+</section>
+
 <div class="grid">
-  <div class="card">
-    <h2>Context docs</h2>
+  <section class="card rv" style="animation-delay:140ms">
+    <div class="card-head"><span class="tile plain">{{ icon('file') }}</span><div><h2>Context docs</h2><div class="xs muted">Written from the client's own site</div></div></div>
     {% if docs %}
-      <div class="doclist">{% for name in docs %}<a href="{{ url_for('doc', slug=b.slug, name=name) }}">{{ name.split('_', 1)[-1].replace('_', ' ').title() }}</a>{% endfor %}</div>
+      <div class="doclist">{% for name in docs %}
+        <a href="{{ url_for('doc', slug=b.slug, name=name) }}"><span class="tile plain">{{ icon('file', 14) }}</span>{{ name.split('_', 1)[-1].replace('_', ' ').title() }}<span class="go">{{ icon('arrow', 14) }}</span></a>
+      {% endfor %}</div>
     {% else %}
-      <p class="muted small">No docs yet. Onboard a client from their website to have these written automatically.</p>
+      <p class="muted small" style="margin:0">No docs yet. Onboard a client from their website to have these written automatically.</p>
     {% endif %}
     {% if b.get('needs_confirmation') %}
-      <div class="warn" style="margin-top:12px"><b>Ask the client ({{ b.get('needs_confirmation')|length }})</b>
-        <ul class="tight">{% for q in b.get('needs_confirmation')[:8] %}<li>{{ q }}</li>{% endfor %}</ul></div>
+      <div class="note warn" style="margin-top:14px">{{ icon('help') }}<div><b>Ask the client ({{ b.get('needs_confirmation')|length }})</b>
+        <ul>{% for q in b.get('needs_confirmation')[:8] %}<li>{{ q }}</li>{% endfor %}</ul></div></div>
     {% endif %}
-  </div>
+  </section>
 
-  <div class="card" id="voice">
-    <h2>Voice</h2>
+  <section class="card rv" id="voice" style="animation-delay:180ms">
+    <div class="card-head"><span class="tile content">{{ icon('mic') }}</span><div><h2>Voice</h2><div class="xs muted">How the owner actually writes</div></div>
+      {% if voice %}<a class="btn ghost right" href="{{ url_for('voice_page', slug=b.slug) }}">Relearn</a>{% endif %}</div>
     {% if voice %}
-      <div class="pre small">{{ voice }}</div>
-      <p><a class="btn" href="{{ url_for('voice_page', slug=b.slug) }}">Relearn from new samples</a></p>
+      <div class="voice-text pre">{{ voice }}</div>
     {% else %}
-      <p class="muted small">Not trained yet. Paste a few real posts or emails the owner wrote, and every agent will write like them.</p>
-      <p><a class="btn primary" href="{{ url_for('voice_page', slug=b.slug) }}">Teach the voice</a></p>
+      <p class="muted small" style="margin-top:0">Not trained yet. Paste a few real posts or emails the owner wrote, and every agent will write like them.</p>
+      <a class="btn primary" href="{{ url_for('voice_page', slug=b.slug) }}">{{ icon('mic', 15) }} Teach the voice</a>
     {% endif %}
-  </div>
+  </section>
 </div>
 {% endblock %}

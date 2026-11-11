@@ -4,20 +4,25 @@
 """
 import csv
 import io
+import os
 import threading
+import time
 import traceback
 import uuid
 from collections import Counter
+from datetime import datetime, timedelta
 
-from flask import Flask, Response, abort, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, url_for
 
 from . import brand as brands
 from . import onboard as onboarding
-from . import llm, store, voice
+from . import config, llm, mailer, store, voice
+from . import check as site_check
 from .agents import AGENTS
 from .run import run_agents
 
 app = Flask(__name__)
+app.secret_key = os.urandom(24)  # only used for one-off notices after a button press
 
 AGENT_LABELS = {"visibility": "Visibility", "content": "Content", "ads": "Ads"}
 
@@ -52,18 +57,138 @@ def _start_job(title: str, fn, done_url: str) -> str:
 @app.context_processor
 def _globals():
     return {"all_clients": brands.list_clients(), "agents": AGENT_LABELS,
-            "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client")}
+            "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client"),
+            "pending_total": len(store.list_drafts(status="pending")), "mock": config.mock_mode(),
+            "scheduled_total": len(store.list_scheduled())}
+
+
+# ---------- Scheduler: sends due emails while the dashboard is running ----------
+
+def _is_due(d: dict, now: datetime | None = None) -> bool:
+    return bool(d.get("scheduled_for")) and d["scheduled_for"] <= (now or datetime.now()).isoformat(timespec="minutes")
+
+
+def send_due_now() -> int:
+    """Send every email whose time has come. Social posts aren't sent, they just show as due."""
+    sent = 0
+    for d in store.list_scheduled():
+        if d["status"] != "scheduled" or not mailer.is_email(d) or not _is_due(d):
+            continue
+        if not store.claim_for_send(d["id"]):
+            continue
+        try:
+            log = mailer.send_draft(d, brands.load(d["client"]))
+            store.finish_send(d["id"], log)
+            sent += 1
+        except Exception as e:  # back to approved with the reason, never retried on its own
+            store.unschedule(d["id"], "approved", {"error": str(e), "at": datetime.now().isoformat(timespec="seconds")})
+    return sent
+
+
+def start_scheduler(every_seconds: int = 30):
+    # A send that was cut off mid-way (app closed) is not retried, since some emails may have gone out.
+    for d in store.list_scheduled():
+        if d["status"] == "sending":
+            store.unschedule(d["id"], "approved", {"error": "Sending was interrupted when the app closed. Check the outbox "
+                                                   "or your sent mail before scheduling it again."})
+
+    def loop():
+        while True:
+            try:
+                send_due_now()
+            except Exception:
+                traceback.print_exc()
+            time.sleep(every_seconds)
+
+    threading.Thread(target=loop, daemon=True, name="scheduler").start()
+
+
+def _default_when() -> str:
+    t = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+    return t.isoformat(timespec="minutes")
+
+
+def _schedule_info(d: dict, brand_cache: dict) -> dict:
+    if d["client"] not in brand_cache:
+        brand_cache[d["client"]] = brands.load(d["client"])
+    b = brand_cache[d["client"]]
+    email = mailer.is_email(d)
+    return {"email": email, "blockers": mailer.blockers(d, b), "contacts": len(mailer.contacts(b)) if email else 0,
+            "default_when": _default_when(), "due": _is_due(d) and d["status"] == "scheduled"}
 
 
 @app.get("/")
+def home():
+    """Start page: what needs attention, every client at a glance, recent runs."""
+    drafts = store.list_drafts()
+    pending = [d for d in drafts if d["status"] == "pending"]
+    all_runs = store.list_runs(limit=200)
+    clients, todo = [], []
+    for slug in brands.list_clients():
+        b = brands.load(slug)
+        geo = store.geo_history(slug)
+        mine = [d for d in pending if d["client"] == slug]
+        flagged = sum(1 for d in mine if d["meta"].get("claims"))
+        runs = [r for r in all_runs if slug in r["clients"].split(",")]
+        asks = b.get("needs_confirmation") or []
+        c = {"slug": slug, "name": b.name, "city": b.get("city"), "industry": b.get("industry"),
+             "website": b.get("website"), "score": geo[-1]["score"] if geo else None,
+             "pending": len(mine), "flagged": flagged, "asks": len(asks), "has_voice": bool(b.voice()),
+             "last_run": runs[0]["created_at"] if runs else None}
+        clients.append(c)
+        if flagged:
+            todo.append(("alert", "bad", f"Fix {flagged} flagged draft{'s' if flagged != 1 else ''}",
+                         f"{b.name} has claims the fact checker couldn't back up", url_for("index", client=slug, flagged=1), "Fix"))
+        if len(mine) > flagged:
+            n = len(mine) - flagged
+            todo.append(("inbox", "plain", f"Review {n} draft{'s' if n != 1 else ''}", f"{b.name}, ready to approve or reject",
+                         url_for("index", client=slug), "Review"))
+        if asks:
+            todo.append(("help", "warn", f"Ask {b.name} {len(asks)} question{'s' if len(asks) != 1 else ''}",
+                         "Facts we couldn't prove from their site", url_for("client", slug=slug), "View"))
+        if c["score"] is None:
+            todo.append(("visibility", "visibility", f"Measure {b.name}'s GEO score", "Run the Visibility agent",
+                         url_for("client", slug=slug), "Open"))
+        if not c["has_voice"]:
+            todo.append(("mic", "content", f"Teach {b.name}'s voice", "Paste a few real posts so drafts sound like the owner",
+                         url_for("voice_page", slug=slug), "Teach"))
+    failed = [d for d in drafts if d["status"] == "approved" and d["send_log"].get("error")]
+    due = [d for d in store.list_scheduled() if d["status"] == "scheduled" and not mailer.is_email(d) and _is_due(d)]
+    ready = [d for d in drafts if d["status"] == "approved" and not d["send_log"].get("error")]
+    if failed:
+        todo.insert(0, ("alert", "bad", f"{len(failed)} scheduled email{'s' if len(failed) != 1 else ''} didn't go out",
+                        failed[0]["send_log"]["error"][:120], url_for("scheduled_page"), "See why"))
+    if due:
+        todo.insert(0, ("clock", "content", f"Post {len(due)} thing{'s' if len(due) != 1 else ''} now",
+                        "Scheduled social posts are due. Post them, then mark them posted", url_for("scheduled_page"), "Open"))
+    if ready:
+        todo.append(("clock", "plain", f"Schedule {len(ready)} approved draft{'s' if len(ready) != 1 else ''}",
+                     "Approved but no send time yet", url_for("index", status="approved"), "Schedule"))
+    if not clients:
+        todo.append(("plus", "plain", "Onboard your first client", "Paste their website to start", url_for("onboard_page"), "Start"))
+    by_agent = Counter(d["agent"] for d in pending)
+    steps = [("Onboard a client", bool(clients)), ("Run agents", bool(all_runs)),
+             ("Review drafts", bool(drafts) and not pending), ("Export approved", any(d["status"] in ("approved", "posted") for d in drafts))]
+    return render_template(
+        "home.html", clients=clients, todo=todo, by_agent=by_agent, runs=all_runs[:6], steps=steps,
+        spend=sum(r["cost_usd"] for r in all_runs), pending_n=len(pending),
+        flagged_n=sum(c["flagged"] for c in clients), approved_n=sum(1 for d in drafts if d["status"] == "approved"),
+    )
+
+
+@app.get("/drafts")
 def index():
     f = {k: request.args.get(k) or None for k in ("client", "agent", "status")}
     if "status" not in request.args:
         f["status"] = "pending"
     everything = store.list_drafts(client=f["client"])
+    drafts, cache = store.list_drafts(**f), {}
+    for d in drafts:
+        if d["status"] in ("approved", "scheduled"):
+            d["sched"] = _schedule_info(d, cache)
     return render_template(
         "drafts.html",
-        drafts=store.list_drafts(**f),
+        drafts=drafts, smtp=mailer.smtp_settings(),
         statuses=store.STATUSES,
         counts=Counter(d["status"] for d in everything),
         agent_counts=Counter(d["agent"] for d in everything if d["status"] == "pending"),
@@ -74,11 +199,54 @@ def index():
 @app.post("/draft/<int:draft_id>")
 def update_draft(draft_id: int):
     action = request.form["action"]
-    if action == "save":
+    d = store.get(draft_id) or abort(404)
+    back = redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
+    edited = request.form.get("body", d["body"]) != d["body"] or request.form.get("title", d["title"]) != d["title"]
+    if action == "save" or edited:
         store.update(draft_id, body=request.form["body"], title=request.form["title"])
-    else:
-        store.update(draft_id, status=action)
-    return redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
+        if edited and d["status"] in ("approved", "scheduled"):
+            store.unschedule(draft_id, "pending")  # approval covered the old wording, so review it again
+            flash("Edited after approval, so it went back to pending. Approve it again when it looks right.")
+            return back
+        if action == "save":
+            return back
+        d = store.get(draft_id)
+    b = brands.load(d["client"])
+    if action == "schedule":
+        when = request.form.get("when", "")
+        problems = mailer.blockers(d, b)
+        if d["meta"].get("claims") and not request.form.get("claims_ok"):
+            problems.append("Tick the box confirming you fixed or checked the flagged claims.")
+        try:
+            datetime.fromisoformat(when)
+        except ValueError:
+            problems.append("Pick a date and time.")
+        if d["status"] not in ("approved", "scheduled"):
+            problems.append("Approve it before scheduling.")
+        if problems:
+            flash("Not scheduled. " + " ".join(problems), "bad")
+        else:
+            store.schedule(draft_id, when[:16])
+            flash(f"Scheduled for {datetime.fromisoformat(when):%a %b %d at %I:%M %p}." +
+                  ("" if mailer.is_email(d) else " Auto-posting isn't connected for this channel yet, so it will show as due for you to post."))
+    elif action == "unschedule":
+        store.unschedule(draft_id, "approved")
+        flash("Removed from the schedule. It's still approved.")
+    elif action == "test":
+        try:
+            log = mailer.send_test(d, b, request.form.get("test_to", ""))
+            flash(f"Test saved to {log['where']} (dry run, nothing sent)." if log["mode"] == "dry run"
+                  else f"Test sent to {request.form.get('test_to')}.")
+        except Exception as e:
+            flash(f"Test failed: {e}", "bad")
+    elif action == "posted":
+        store.mark_posted(draft_id)
+    elif action in ("approved", "rejected", "pending"):
+        if d["status"] == "scheduled":
+            store.unschedule(draft_id, action)
+        else:
+            store.update(draft_id, status=action)
+    return back
 
 
 @app.get("/export.csv")
@@ -111,6 +279,10 @@ def client(slug: str):
         voice=b.voice(),
         runs=store.list_runs(slug),
         pending=len(store.list_drafts(client=slug, status="pending")),
+        sender=mailer.sender(b), smtp=mailer.smtp_settings(),
+        contacts_text="\n".join(f"{c['email']}, {c['first_name']}".rstrip(", ") for c in mailer.contacts(b, include_unsubscribed=True)),
+        unsub_text="\n".join(sorted(mailer.unsubscribed(b))),
+        contact_count=len(mailer.contacts(b)),
     )
 
 
@@ -167,6 +339,61 @@ def onboard_page():
     return redirect(url_for("job", job_id=job_id))
 
 
+@app.route("/check", methods=["GET", "POST"])
+def check_page():
+    if request.method == "GET":
+        return render_template("check.html", recent=site_check.recent())
+    url = request.form["url"].strip()
+    name = request.form.get("name", "")
+    questions = request.form.get("questions", "").splitlines()
+    job_id = _start_job(f"Check {url}", lambda log: site_check.run(url, name, questions, log=log),
+                        lambda check_id: f"/check/{check_id}")
+    return redirect(url_for("job", job_id=job_id))
+
+
+@app.get("/check/<check_id>")
+def check_report(check_id: str):
+    r = site_check.load(check_id) if check_id.replace("-", "").isalnum() else None
+    return render_template("check_report.html", r=r) if r else abort(404)
+
+
+@app.get("/scheduled")
+def scheduled_page():
+    items, cache = store.list_scheduled(), {}
+    for d in items:
+        d["sched"] = _schedule_info(d, cache)
+    days = {}
+    for d in items:
+        days.setdefault((d["scheduled_for"] or "")[:10], []).append(d)
+    failed = [d for d in store.list_drafts(status="approved") if d["send_log"].get("error")]
+    return render_template("scheduled.html", days=days, failed=failed, sent=store.list_sent(15),
+                           smtp=mailer.smtp_settings(), today=datetime.now().date().isoformat())
+
+
+@app.post("/scheduled/<int:draft_id>")
+def scheduled_action(draft_id: int):
+    action = request.form.get("action")
+    if action == "unschedule":
+        store.unschedule(draft_id, "approved")
+    elif action == "posted":
+        store.mark_posted(draft_id)
+    return redirect(url_for("scheduled_page"))
+
+
+@app.post("/client/<slug>/email")
+def email_settings(slug: str):
+    b = brands.load(slug)
+    try:
+        mailer.save_sender(b, request.form)
+        saved, bad = mailer.save_contacts(b, request.form.get("contacts", ""), request.form.get("unsubscribed", ""))
+        flash(f"Email settings saved. {saved} contact{'s' if saved != 1 else ''}." +
+              (f" Skipped {len(bad)} line{'s' if len(bad) != 1 else ''} that weren't email addresses: {', '.join(bad[:3])}" if bad else ""),
+              "bad" if bad else "")
+    except ValueError as e:
+        flash(str(e), "bad")
+    return redirect(url_for("client", slug=slug) + "#email")
+
+
 @app.get("/job/<job_id>")
 def job(job_id: str):
     j = _jobs.get(job_id) or abort(404)
@@ -174,4 +401,5 @@ def job(job_id: str):
 
 
 if __name__ == "__main__":
+    start_scheduler()
     app.run(debug=False, port=5000)

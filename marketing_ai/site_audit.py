@@ -4,6 +4,7 @@ These are facts we can measure without an LLM. The SEO agent gets them as
 evidence so its recommendations point at real problems on the real site.
 """
 import json
+import ssl
 import urllib.error
 import urllib.request
 from html.parser import HTMLParser
@@ -13,10 +14,27 @@ USER_AGENT = "Mozilla/5.0 (compatible; FDE-MarketingAI/1.0; site audit for a cli
 AI_CRAWLERS = ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "OAI-SearchBot"]
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """Trust the same certificates the OS and browsers do. Python's bundled list misses
+    some intermediate certs on Windows, which made real sites look unreachable."""
+    try:
+        import truststore
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except ImportError:
+        try:
+            import certifi
+            return ssl.create_default_context(cafile=certifi.where())
+        except ImportError:
+            return ssl.create_default_context()
+
+
+_SSL = _ssl_context()
+
+
 def _fetch(url: str, timeout: int = 15) -> tuple[int, str]:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL) as resp:
             return resp.status, resp.read(2_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
         return e.code, ""
@@ -34,6 +52,7 @@ class _PageParser(HTMLParser):
         self.images_missing_alt = 0
         self.json_ld = []
         self.links = []
+        self._dropdown_q, self._heading_q = [], []  # FAQ dropdown titles / headings that end in "?"
         self.text_parts = []
         self._stack = []
 
@@ -75,7 +94,17 @@ class _PageParser(HTMLParser):
         for h in self.headings:  # text inside <h1><a>..</a></h1> still counts as the h1
             if h in open_tags:
                 self.headings[h].append(text)
+        if text.endswith("?"):
+            if open_tags & {"summary", "dt"}:
+                self._dropdown_q.append(text)
+            elif open_tags & {"h2", "h3", "h4", "button"}:
+                self._heading_q.append(text)
         self.text_parts.append(text)
+
+    @property
+    def questions(self) -> list[str]:
+        """FAQ questions. Dropdowns win when a page has them, so a "Still have a question?" heading isn't counted."""
+        return self._dropdown_q or self._heading_q
 
 
 def _schema_types(blocks: list[str]) -> list[str]:
@@ -163,6 +192,18 @@ def audit(url: str) -> dict:
     host = urlparse(url).netloc
     internal = {l for l in p.links if urlparse(urljoin(url, l)).netloc == host}
 
+    # Many sites keep the FAQ on its own page. Follow the first internal link that looks like one.
+    faq_page = None
+    faq_link = next((urljoin(url, l) for l in p.links
+                     if urlparse(urljoin(url, l)).netloc == host
+                     and any(w in urlparse(urljoin(url, l)).path.lower() for w in ("faq", "frequently-asked", "questions"))), None)
+    if faq_link:
+        faq_status, faq_html = _fetch(faq_link)
+        fp = _PageParser()
+        fp.feed(faq_html)
+        faq_page = {"url": faq_link, "found": faq_status == 200, "questions": len(set(fp.questions)),
+                    "faq_schema": "FAQPage" in _schema_types(fp.json_ld)}
+
     robots_status, robots = _fetch(urljoin(url, "/robots.txt"))
     sitemap_status, _ = _fetch(urljoin(url, "/sitemap.xml"))
     llms_status, _ = _fetch(urljoin(url, "/llms.txt"))
@@ -185,6 +226,8 @@ def audit(url: str) -> dict:
         "images_missing_alt": p.images_missing_alt,
         "internal_links": len(internal),
         "schema_types": _schema_types(p.json_ld),
+        "homepage_questions": len(set(p.questions)),
+        "faq_page": faq_page,
         "robots_txt_found": robots_status == 200,
         "ai_crawlers_blocked": _blocked_ai_crawlers(robots) if robots_status == 200 else [],
         "sitemap_found": sitemap_status == 200,

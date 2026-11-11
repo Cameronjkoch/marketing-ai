@@ -1,95 +1,252 @@
 {% extends "base.html" %}
-{% block body %}
+{% block title %}Review queue · FDE Marketing AI{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
 <style>
-  form.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
-  .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-  .pill { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
-          text-decoration: none; color: var(--text); font-size: 14px; }
-  .pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .pill b { font-weight: 600; margin-left: 4px; opacity: .75; }
-  .meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
-  .st-approved { background: var(--accent); color: #fff; }
-  .st-rejected { background: var(--bad-soft); color: var(--bad); }
-  .st-posted { background: var(--line); color: var(--text); }
-  input.title { width: 100%; font-weight: 600; font-size: 16px; border: 1px solid transparent; border-radius: 6px;
-                padding: 4px 6px; margin: 0 -6px 6px; background: transparent; }
-  textarea.body { min-height: 160px; }
-  textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
-  .extra { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
-  .extra b { color: var(--text); font-weight: 600; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .ok { color: var(--accent); font-size: 13px; margin: 8px 0; }
-  .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
-  a.export { margin-left: auto; font-size: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { display: block; text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+          box-shadow: var(--shadow); transition: box-shadow .15s, border-color .15s; position: relative; }
+  .stat:hover { box-shadow: var(--shadow-hi); }
+  .stat.on { border-color: var(--ink); }
+  .stat .num { display: block; font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; margin-top: 6px; }
+  .stat .dot { position: absolute; right: 14px; top: 16px; width: 8px; height: 8px; border-radius: 99px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--line); }
+  .toolbar .grow { flex: 1; }
+  .keys { font-size: 12px; color: var(--soft); display: flex; gap: 10px; flex-wrap: wrap; }
+  kbd { font: 500 11px "JetBrains Mono", monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px;
+        background: var(--panel); color: var(--ink-2); }
+
+  .draft { position: relative; padding: 18px 20px 16px 24px; overflow: hidden; scroll-margin-top: 20px; transition: box-shadow .15s, border-color .15s; }
+  .draft::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--line-2); }
+  .draft.s-flag::before { background: var(--bad); }
+  .draft.s-warn::before { background: var(--warn); }
+  .draft.s-ok::before { background: var(--good); }
+  .draft.current { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow-hi); }
+  .d-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+  .d-head .grow { flex: 1; min-width: 0; }
+  .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--mute); }
+  .kicker a { color: var(--ink-2); text-decoration: none; font-weight: 500; } .kicker a:hover { color: var(--accent); }
+  .kicker .dotsep { color: var(--soft); }
+  input.title { width: 100%; height: auto; font: 600 16px/1.35 "Sora", sans-serif; letter-spacing: -.02em; border: 1px solid transparent; border-radius: 7px;
+                padding: 3px 6px; margin: 2px 0 0 -7px; background: transparent; }
+  input.title:hover { border-color: var(--line); }
+  textarea.body { min-height: 120px; }
+  textarea.code { font: 12.5px/1.65 "JetBrains Mono", monospace; }
+  .checks { display: grid; gap: 8px; margin-top: 12px; }
+  .passed { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--good); }
+  .claim q { font-weight: 600; quotes: "\201C" "\201D"; }
+  .claim span { color: var(--mute); }
+  .extras { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 14px 0 0; padding: 12px 14px; border-radius: 10px;
+            background: var(--wash); border: 1px dashed var(--line); font-size: 13px; }
+  .extras dt { color: var(--soft); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding-top: 2px; }
+  .extras dd { margin: 0; color: var(--ink-2); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; align-items: center; }
+  .actions .grow { flex: 1; }
+  .split { display: inline-flex; }
+  .split .btn:first-child { border-radius: 8px 0 0 8px; border-right-width: 0; }
+  .split .btn:last-child { border-radius: 0 8px 8px 0; }
+  .draft + .draft { margin-top: 14px; }
+  .sched { margin-top: 14px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--wash); display: grid; gap: 10px; }
+  .sched.on { border-color: color-mix(in srgb, var(--violet) 40%, var(--line)); background: var(--violet-soft); }
+  .sched-head { display: flex; gap: 10px; align-items: flex-start; }
+  .sched-head .grow { flex: 1; min-width: 0; } .sched-head b { font-size: 13.5px; margin-right: 6px; }
+  .sched-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sched-row input[type=datetime-local], .sched-row input[type=email] { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
+         background: var(--panel); color: var(--ink); font: 500 13px "DM Sans", sans-serif; }
+  .sched-row input[type=email] { min-width: 220px; }
+  .sched .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .ack { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--bad); font-weight: 500; }
+  .blockers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+  .blockers li { display: flex; gap: 6px; align-items: flex-start; } .blockers .i { color: var(--bad); margin-top: 3px; }
+  @media (max-width: 600px) { .stats { grid-template-columns: 1fr 1fr; } .toolbar .sep, .toolbar .grow { display: none; } .extras { grid-template-columns: 1fr; } .actions .grow { flex-basis: 100%; height: 0; } }
 </style>
 
-<h1>Drafts</h1>
-<p class="sub">Every draft waits here for a human. Red boxes are claims the fact checker couldn't back up. Fix or delete them before approving.</p>
+{% set flagged = drafts|selectattr('meta.claims')|list %}
+{% set show_flagged = request.args.get('flagged') %}
+{% set shown = flagged if show_flagged else drafts %}
+{% set base_args = {'client': f.client, 'agent': f.agent, 'status': f.status or ''} %}
 
-<form class="filters" method="get">
+<header class="page-head">
+  <div class="lead">
+    <div class="label">Human review</div>
+    <h1 style="margin-top:6px">Review queue</h1>
+    <p>Every draft waits here for a person. Red marks claims the fact checker couldn't back up with the client's own facts. Fix or cut them before you approve.</p>
+  </div>
+  <a class="btn" href="{{ url_for('export', client=f.client, agent=f.agent) }}">{{ icon('download', 15) }} Export approved</a>
+</header>
+
+<div class="stats">
+  {% for s, color in [('pending', 'var(--warn)'), ('approved', 'var(--good)'), ('scheduled', 'var(--violet)'), ('posted', 'var(--soft)'), ('rejected', 'var(--bad)')] %}
+  <a class="stat rv {% if f.status == s and not show_flagged %}on{% endif %}" style="animation-delay: {{ loop.index0 * 40 }}ms"
+     href="{{ url_for('index', client=f.client, agent=f.agent, status=s) }}">
+    <span class="label">{{ s }}</span><span class="num mono">{{ counts[s] }}</span><span class="dot" style="background: {{ color }}"></span>
+  </a>
+  {% endfor %}
+</div>
+
+<form class="toolbar" method="get">
+  <nav class="chips" aria-label="Filter by agent">
+    <a class="chip {% if not f.agent %}on{% endif %}" href="{{ url_for('index', client=f.client, status=f.status or '') }}">All agents</a>
+    {% for key, label in agents.items() %}
+      <a class="chip {% if f.agent == key %}on{% endif %}" href="{{ url_for('index', client=f.client, status=f.status or '', agent=key) }}">
+        {{ icon(key, 14) }} {{ label }} <span class="n">{{ agent_counts[key] }}</span></a>
+    {% endfor %}
+  </nav>
+  <span class="sep"></span>
+  <a class="chip flag {% if show_flagged %}on{% endif %}" href="{{ url_for('index', flagged=None if show_flagged else 1, **base_args) }}">
+    {{ icon('alert', 14) }} Flagged <span class="n">{{ flagged|length }}</span></a>
+  <span class="grow"></span>
   <select name="client" onchange="this.form.submit()" aria-label="Filter by client">
     <option value="">All clients</option>
     {% for c in all_clients %}<option value="{{ c }}" {% if f.client == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
   </select>
   <select name="status" onchange="this.form.submit()" aria-label="Filter by status">
     <option value="" {% if not f.status %}selected{% endif %}>All statuses</option>
-    {% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s }} ({{ counts[s] }})</option>{% endfor %}
+    {% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
   </select>
   {% if f.agent %}<input type="hidden" name="agent" value="{{ f.agent }}">{% endif %}
-  <a class="export" href="{{ url_for('export', client=f.client, agent=f.agent) }}">Export approved to CSV</a>
 </form>
 
-<nav class="pills">
-  <a class="pill {% if not f.agent %}on{% endif %}" href="{{ url_for('index', client=f.client, status=f.status or '') }}">All agents</a>
-  {% for key, label in agents.items() %}
-    <a class="pill {% if f.agent == key %}on{% endif %}" href="{{ url_for('index', client=f.client, status=f.status or '', agent=key) }}">{{ label }}<b>{{ agent_counts[key] }}</b></a>
-  {% endfor %}
-</nav>
+{% if shown %}
+<div class="keys" style="margin:-6px 0 14px"><span><kbd>J</kbd> <kbd>K</kbd> move</span><span><kbd>A</kbd> approve</span><span><kbd>R</kbd> reject</span><span><kbd>C</kbd> copy</span></div>
+{% endif %}
 
-{% for d in drafts %}
-<form class="card" id="d{{ d.id }}" method="post" action="{{ url_for('update_draft', draft_id=d.id, client=f.client, agent=f.agent, status=f.status or '') }}">
-  <div class="meta-row">
-    <span class="tag">{{ agents.get(d.agent, d.agent) }}</span>
-    <span>{{ d.kind.replace('_', ' ') }}</span>
-    <span>· <a href="{{ url_for('client', slug=d.client) }}">{{ d.client }}</a></span>
-    <span>· {{ d.created_at.replace('T', ' ')[:16] }}</span>
-    <span class="tag st-{{ d.status }}">{{ d.status }}</span>
+{% for d in shown %}
+{% set state = 's-flag' if d.meta.claims else ('s-warn' if d.meta.warnings else ('s-ok' if d.meta.claims_checked else '')) %}
+<form class="card draft rv {{ state }}" style="animation-delay: {{ [loop.index0, 8]|min * 35 }}ms" id="d{{ d.id }}" method="post"
+      action="{{ url_for('update_draft', draft_id=d.id, flagged=show_flagged, **base_args) }}">
+  <div class="d-head">
+    <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
+    <div class="grow">
+      <div class="kicker">
+        <b style="color:var(--ink-2);font-weight:600">{{ agents.get(d.agent, d.agent) }}</b><span class="dotsep">/</span>
+        <span>{{ d.kind.replace('_', ' ')|capitalize }}</span><span class="dotsep">·</span>
+        <a href="{{ url_for('client', slug=d.client) }}">{{ d.client }}</a><span class="dotsep">·</span>
+        <span class="mono xs soft">{{ d.created_at.replace('T', ' ')[:16] }}</span>
+      </div>
+      <input class="title" name="title" value="{{ d.title }}" aria-label="Title">
+    </div>
+    <span class="pill {{ d.status }}">{{ d.status|capitalize }}</span>
   </div>
-  <input class="title" name="title" value="{{ d.title }}" aria-label="Title">
+
   <textarea name="body" class="body {% if d.kind in ('seo_fix', 'google_search_ad') %}code{% endif %}" aria-label="Draft body">{{ d.body }}</textarea>
-  {% if d.meta.claims %}
-    <div class="bad"><b>Fact check: {{ d.meta.claims|length }} claim{{ 's' if d.meta.claims|length != 1 }} not backed by the client's facts</b>
-      <ul>{% for c in d.meta.claims %}<li>{{ c }}</li>{% endfor %}</ul></div>
-  {% elif d.meta.claims_checked %}
-    <div class="ok">Fact check passed</div>
+
+  {% if d.meta.claims or d.meta.claims_checked or d.meta.warnings %}
+  <div class="checks">
+    {% if d.meta.claims %}
+      <div class="note bad">{{ icon('alert') }}<div><b>{{ d.meta.claims|length }} claim{{ 's' if d.meta.claims|length != 1 }} not backed by the client's facts</b>
+        <ul>{% for c in d.meta.claims %}
+          {% set parts = c.split('": ', 1) if c.startswith('"') else [] %}
+          <li class="claim">{% if parts|length == 2 %}<q>{{ parts[0][1:] }}</q> <span>{{ parts[1] }}</span>{% else %}{{ c }}{% endif %}</li>
+        {% endfor %}</ul></div></div>
+    {% elif d.meta.claims_checked %}
+      <span class="passed">{{ icon('shield', 15) }} Fact check passed</span>
+    {% endif %}
+    {% if d.meta.warnings %}<div class="note warn">{{ icon('alert') }}<div><b>Style and limits.</b> {{ d.meta.warnings | join(' · ') }}</div></div>{% endif %}
+  </div>
   {% endif %}
-  {% if d.meta.warnings %}<div class="warn">Style and limits: {{ d.meta.warnings | join(' · ') }}</div>{% endif %}
-  {% for key, label in [('visual', 'Shoot'), ('image_idea', 'Image'), ('suggested_day', 'Post on'), ('send_timing', 'Send'), ('preview_text', 'Preview text'), ('reviewer_notes', 'Before launch')] %}
-    {% if d.meta[key] %}<p class="extra"><b>{{ label }}:</b> {{ d.meta[key] }}</p>{% endif %}
+
+  {% set extras = [] %}
+  {% for key, label in [('visual', 'Shoot'), ('image_idea', 'Image'), ('suggested_day', 'Post on'), ('send_timing', 'Send'), ('preview_text', 'Preview'), ('reviewer_notes', 'Before launch')] %}
+    {% if d.meta[key] %}{% set _ = extras.append((label, d.meta[key])) %}{% endif %}
   {% endfor %}
+  {% if extras %}
+  <dl class="extras">{% for label, val in extras %}<dt>{{ label }}</dt><dd>{{ val }}</dd>{% endfor %}</dl>
+  {% endif %}
+
+  {% if d.status == 'posted' and d.send_log.mode %}
+    <div class="note good" style="margin-top:12px">{{ icon('send') }}<div>
+      <b>{{ 'Saved (dry run)' if d.send_log.mode == 'dry run' else 'Sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }} contacts</b>
+      <span class="mono xs soft">{{ (d.sent_at or '').replace('T', ' ')[:16] }}</span>
+      {% if d.send_log.failed %}<ul>{% for f in d.send_log.failed[:5] %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+      {% if d.send_log.where %}<div class="xs muted">Files are in {{ d.send_log.where }}</div>{% endif %}</div></div>
+  {% endif %}
+
+  {% if d.sched %}
+  {% set sc = d.sched %}
+  <div class="sched {{ 'on' if d.status == 'scheduled' }}">
+    <div class="sched-head">
+      <span class="tile {{ 'content' if sc.email else 'plain' }}" style="width:28px;height:28px">{{ icon('clock', 15) }}</span>
+      <div class="grow">
+        {% if d.status == 'scheduled' %}<b>Scheduled for <span class="mono">{{ d.scheduled_for.replace('T', ' ') }}</span></b>
+          {% if sc.due and not sc.email %}<span class="pill due">Due now, post it yourself</span>{% endif %}
+        {% else %}<b>Schedule it</b>{% endif %}
+        <div class="xs muted">{% if sc.email %}Emails all {{ sc.contacts }} contact{{ 's' if sc.contacts != 1 }} on {{ d.client }}'s list. {{ 'Dry run: saved to data/outbox, nothing actually sent.' if smtp.dry_run else 'Sends for real.' }}
+          {% else %}Auto-posting isn't connected for this channel yet. At this time it shows as due, and you post it yourself.{% endif %}</div>
+      </div>
+    </div>
+    {% if d.send_log.error %}<div class="note bad">{{ icon('alert') }}<div><b>Last send didn't go out.</b> {{ d.send_log.error }}</div></div>{% endif %}
+    {% if sc.blockers %}
+      <ul class="blockers">{% for x in sc.blockers %}<li>{{ icon('x', 13) }} {{ x }}</li>{% endfor %}</ul>
+    {% endif %}
+    <div class="sched-row">
+      <input type="datetime-local" name="when" value="{{ d.scheduled_for or sc.default_when }}" aria-label="Send time">
+      {% if d.meta.claims %}<label class="ack"><input type="checkbox" name="claims_ok" value="1"> I fixed or checked the {{ d.meta.claims|length }} flagged claim{{ 's' if d.meta.claims|length != 1 }}</label>{% endif %}
+      <button class="btn primary" name="action" value="schedule" {% if sc.blockers %}disabled title="Fix the items above first"{% endif %}>{{ icon('clock', 15) }} {{ 'Reschedule' if d.status == 'scheduled' else 'Schedule' }}</button>
+      {% if d.status == 'scheduled' %}<button class="btn ghost" name="action" value="unschedule">Cancel schedule</button>{% endif %}
+    </div>
+    {% if sc.email %}
+    <div class="sched-row">
+      <input type="email" name="test_to" placeholder="your@email.com" aria-label="Test email address">
+      <button class="btn" name="action" value="test" formnovalidate>{{ icon('send', 14) }} Send me a test</button>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="actions">
-    {% if d.status != 'approved' %}<button class="btn primary" name="action" value="approved">Approve</button>{% endif %}
-    <button class="btn" name="action" value="save">Save edits</button>
-    <button class="btn" type="button" onclick="copyDraft(this)">Copy</button>
-    {% if d.status == 'approved' %}<button class="btn" name="action" value="posted">Mark posted</button>{% endif %}
-    {% if d.status != 'pending' %}<button class="btn" name="action" value="pending">Back to pending</button>{% endif %}
-    {% if d.status != 'rejected' %}<button class="btn danger" name="action" value="rejected">Reject</button>{% endif %}
+    <button class="btn ghost" name="action" value="save">{{ icon('save', 15) }} Save edits</button>
+    <button class="btn ghost" type="button" data-copy onclick="copyDraft(this)">{{ icon('copy', 15) }} Copy</button>
+    {% if d.status != 'pending' %}<button class="btn ghost" name="action" value="pending">{{ icon('undo', 15) }} Back to pending</button>{% endif %}
+    <span class="grow"></span>
+    {% if d.status in ('approved', 'scheduled') %}<button class="btn" name="action" value="posted">{{ icon('send', 15) }} Mark posted</button>{% endif %}
+    <span class="split">
+      {% if d.status != 'rejected' %}<button class="btn reject" name="action" value="rejected" data-reject>{{ icon('x', 15) }} Reject</button>{% endif %}
+      {% if d.status in ('pending', 'rejected') %}<button class="btn approve" name="action" value="approved" data-approve>{{ icon('check', 15) }} Approve</button>{% endif %}
+    </span>
   </div>
 </form>
 {% else %}
-<div class="empty">
-  No drafts here.<br>
-  Open a client's Overview and click Run agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.
+<div class="card empty">
+  <div class="tile plain">{{ icon('inbox', 20) }}</div>
+  <h2>{{ 'No flagged drafts here' if show_flagged else 'Nothing to review' }}</h2>
+  <p class="small" style="margin:0">Open a client's Overview and run the agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.</p>
 </div>
 {% endfor %}
+
 <script>
   function copyDraft(btn) {
     const body = btn.closest("form").querySelector("textarea").value;
     navigator.clipboard.writeText(body).then(() => {
-      const old = btn.textContent;
+      const old = btn.innerHTML;
       btn.textContent = "Copied";
-      setTimeout(() => (btn.textContent = old), 1200);
+      setTimeout(() => (btn.innerHTML = old), 1200);
     });
   }
+  // Grow each textarea to fit its draft, up to a cap.
+  for (const t of document.querySelectorAll("textarea.body")) {
+    const fit = () => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 440) + "px"; };
+    fit(); t.addEventListener("input", fit);
+  }
+  // Keyboard review: J/K move, A approve, R reject, C copy. Ignored while typing.
+  const cards = [...document.querySelectorAll(".draft")];
+  let cur = -1;
+  const target = location.hash && document.querySelector(location.hash);
+  function focusCard(i, scroll = true) {
+    if (!cards.length) return;
+    cur = Math.max(0, Math.min(cards.length - 1, i));
+    cards.forEach((c, n) => c.classList.toggle("current", n === cur));
+    if (scroll) cards[cur].scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  if (target && cards.includes(target)) focusCard(cards.indexOf(target), false);
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select")) return;
+    const k = e.key.toLowerCase();
+    if (k === "j") focusCard(cur + 1);
+    else if (k === "k") focusCard(cur - 1);
+    else if (cur >= 0 && k === "a") cards[cur].querySelector("[data-approve]")?.click();
+    else if (cur >= 0 && k === "r") cards[cur].querySelector("[data-reject]")?.click();
+    else if (cur >= 0 && k === "c") cards[cur].querySelector("[data-copy]")?.click();
+  });
 </script>
 {% endblock %}

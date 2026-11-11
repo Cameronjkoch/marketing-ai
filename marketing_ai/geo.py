@@ -5,6 +5,7 @@ says what. We only report AI platforms we actually queried. Platforms we can't
 query are shown as "not measured" instead of a made up number.
 """
 import re
+from urllib.parse import urlparse
 
 from . import llm
 from .brand import Brand
@@ -84,7 +85,17 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     schema = [t.lower() for t in a.get("schema_types", [])]
     local_schema = any(t in schema for t in ("localbusiness", "organization", "homeandconstructionbusiness",
                                              "hvacbusiness", "plumber", "dentist", "restaurant"))
-    faq = "faqpage" in schema or any("faq" in h.lower() or "question" in h.lower() for h in a.get("h2", []))
+    fp = a.get("faq_page") or {}
+    fp_path = urlparse(fp.get("url", "")).path or "FAQ page"
+    if "faqpage" in schema or any("faq" in h.lower() or "question" in h.lower() for h in a.get("h2", [])) \
+            or a.get("homepage_questions", 0) >= 3:
+        faq, faq_found = True, "on the homepage"
+    elif fp.get("found") and (fp.get("questions", 0) >= 3 or fp.get("faq_schema")):
+        faq, faq_found = True, f"{fp['questions']} questions on {fp_path}"
+    elif fp:
+        faq, faq_found = False, f"{fp_path} linked but {'no questions found on it' if fp.get('found') else 'it did not load'}"
+    else:
+        faq, faq_found = False, "none on the homepage or a linked FAQ page"
     img_ok = a.get("images", 0) == 0 or a.get("images_missing_alt", 0) / max(a.get("images", 1), 1) <= 0.1
 
     hits = sum(r["mentioned"] for r in answers)
@@ -110,7 +121,7 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
         _signal("Clear H1 heading", 4 if a.get("h1") else 0, 4, (a.get("h1") or ["none"])[0][:60]),
         _signal("Enough text for AI to quote (500+ words)", min(6, 6 * a.get("word_count", 0) / 500), 6,
                 f"{a.get('word_count', 0)} words"),
-        _signal("FAQ content", 7 if faq else 0, 7, "found" if faq else "none found"),
+        _signal("FAQ content", 7 if faq else 0, 7, faq_found),
         _signal("Image alt text", 4 if has_site and img_ok else 0, 4,
                 f"{a.get('images_missing_alt', 0)} of {a.get('images', 0)} missing"),
         _signal("Internal links (10+)", min(3, 3 * a.get("internal_links", 0) / 10), 3, f"{a.get('internal_links', 0)} links"),

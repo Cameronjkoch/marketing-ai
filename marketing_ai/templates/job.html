@@ -1,12 +1,42 @@
 {% extends "base.html" %}
 {% block title %}{{ j.title }}{% endblock %}
-{% block body %}
+{% block body %}{% from "_icons.html" import icon %}
 {% if j.status == 'running' %}<meta http-equiv="refresh" content="2">{% endif %}
-<h1>{{ j.title }}</h1>
-<p class="sub">
-  {% if j.status == 'running' %}Working… this page refreshes itself.
-  {% elif j.status == 'done' %}Finished. <a class="btn primary" href="{{ j.done_url }}">See results</a>
-  {% else %}Failed: {{ j.error }}{% endif %}
-</p>
-<div class="card pre small">{{ j.log|join('\n') or 'Starting…' }}</div>
+{% if j.status == 'done' and j.done_url.startswith('/check/') %}<meta http-equiv="refresh" content="0; url={{ j.done_url }}">{% endif %}
+<style>
+  .job { max-width: 820px; margin: 12px auto 0; }
+  .status { display: flex; align-items: center; gap: 14px; margin: 18px 0; }
+  .status .tile { width: 40px; height: 40px; border-radius: 11px; }
+  .tile.run { background: var(--accent-soft); color: var(--accent); }
+  .tile.ok { background: var(--good-soft); color: var(--good); }
+  .tile.fail { background: var(--bad-soft); color: var(--bad); }
+  .spin { animation: spin 1.2s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+  .track { height: 4px; border-radius: 99px; background: var(--stripe); overflow: hidden; margin-bottom: 16px; }
+  .track i { display: block; height: 100%; width: 40%; border-radius: 99px; background: linear-gradient(90deg, transparent, var(--accent), transparent);
+             animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .console { background: #16171a; color: #e7e3dc; border-radius: 14px; padding: 18px 20px; font: 12.5px/1.75 "JetBrains Mono", monospace;
+             white-space: pre-wrap; max-height: 60vh; overflow: auto; box-shadow: var(--shadow-hi); }
+  .console .dots { display: flex; gap: 6px; margin-bottom: 12px; }
+  .console .dots i { width: 10px; height: 10px; border-radius: 99px; background: #3b3e44; }
+</style>
+<div class="job">
+  <div class="label">Background job</div>
+  <h1 style="margin-top:6px">{{ j.title }}</h1>
+  <div class="status">
+    {% if j.status == 'running' %}
+      <span class="tile run"><span class="spin" style="display:grid">{{ icon('undo', 18) }}</span></span>
+      <div><b>Working</b><div class="small muted">This page refreshes itself every 2 seconds.</div></div>
+    {% elif j.status == 'done' %}
+      <span class="tile ok">{{ icon('check', 18) }}</span>
+      <div style="flex:1"><b>Finished</b><div class="small muted">Your results are ready.</div></div>
+      <a class="btn primary lg" href="{{ j.done_url }}">See results {{ icon('arrow', 15) }}</a>
+    {% else %}
+      <span class="tile fail">{{ icon('alert', 18) }}</span>
+      <div><b>Failed</b><div class="small muted">{{ j.error }}</div></div>
+    {% endif %}
+  </div>
+  {% if j.status == 'running' %}<div class="track"><i></i></div>{% endif %}
+  <div class="console"><div class="dots"><i></i><i></i><i></i></div>{{ j.log|join('\n') or 'Starting…' }}</div>
+</div>
 {% endblock %}

@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name or r.url }} · Site check{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+{% set domain = r.url.replace('https://', '').replace('http://', '').rstrip('/') %}
+{% set cls = 'lo' if r.pct < 40 else ('md' if r.pct < 70 else 'hi') %}
+{% set a = r.audit %}
+<style>
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: start; }
+  .two > .card { margin: 0; }
+  @media (max-width: 1000px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  .meta-line { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--mute); font-size: 13px; }
+  .meta-line a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+  .meta-line a:hover { color: var(--accent); }
+
+  .ring { --p: 0; --c: var(--bad); width: 132px; height: 132px; border-radius: 50%; flex: none; display: grid; place-items: center;
+          background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--stripe) 0); position: relative; }
+  .ring::before { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .ring div { position: relative; text-align: center; line-height: 1; }
+  .ring b { font: 600 40px "JetBrains Mono", monospace; letter-spacing: -.04em; }
+  .ring small { display: block; font-size: 11px; color: var(--soft); margin-top: 5px; }
+  .lo { --c: var(--bad); color: var(--bad); } .md { --c: var(--warn); color: var(--warn); } .hi { --c: var(--good); color: var(--good); }
+  .score-top { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .score-top .t { flex: 1; min-width: 180px; }
+  .score-top .t b { font: 600 17px "Sora", sans-serif; letter-spacing: -.02em; color: var(--ink); display: block; }
+  .score-top .t p { margin: 6px 0 0; font-size: 13px; color: var(--mute); }
+  .plats { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; }
+  .plat { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 500;
+          border: 1px solid var(--good-line); background: var(--good-soft); color: var(--ink); }
+  .plat::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--good); }
+  .plat.off { border: 1px dashed var(--line-2); background: transparent; color: var(--soft); }
+  .plat.off::before { background: transparent; border: 1.5px solid var(--soft); width: 5px; height: 5px; }
+  .plat em { font: normal 500 10.5px "JetBrains Mono", monospace; opacity: .85; }
+  .groups { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .g-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 13.5px; }
+  .g-head .mono { font-size: 12px; color: var(--mute); font-weight: 500; }
+  .bar { height: 6px; border-radius: 99px; background: var(--stripe); overflow: hidden; margin-top: 7px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: currentColor; }
+
+  .fixes { list-style: none; margin: 0; padding: 0; counter-reset: fix; }
+  .fixes li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); counter-increment: fix; }
+  .fixes li:first-child { border-top: 0; padding-top: 2px; }
+  .fixes li::before { content: counter(fix); width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+                      font: 600 12px "JetBrains Mono", monospace; background: var(--stripe); color: var(--ink-2); }
+  .fixes li:nth-child(-n+3)::before { background: var(--accent-soft); color: var(--accent); }
+  .fx-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .fx-head b { font-size: 14px; }
+  .lost { margin-left: auto; font: 600 11.5px "JetBrains Mono", monospace; color: var(--bad); background: var(--bad-soft); padding: 2px 8px; border-radius: 99px; }
+  .found { font-size: 12px; color: var(--soft); }
+  .fixes p { margin: 5px 0 0; font-size: 13px; color: var(--ink-2); }
+  .passed { display: flex; flex-wrap: wrap; gap: 6px; }
+  .passed span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 12.5px;
+                 background: var(--good-soft); color: var(--ink); }
+  .passed .i { color: var(--good); }
+
+  .facts { display: grid; grid-template-columns: 170px minmax(0, 1fr); font-size: 13px; }
+  .facts dt, .facts dd { padding: 9px 0; border-top: 1px solid var(--line); margin: 0; }
+  .facts dt { color: var(--soft); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding-top: 11px; }
+  .facts dd { color: var(--ink-2); overflow-wrap: anywhere; }
+  .facts dt:first-of-type, .facts dd:first-of-type { border-top: 0; }
+  .yes { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
+  .mark { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; }
+  .mark.y { background: var(--good-soft); color: var(--good); } .mark.n { background: var(--bad-soft); color: var(--bad); }
+  @media (max-width: 600px) { .facts { grid-template-columns: 1fr; } .facts dd { border-top: 0; padding-top: 0; } }
+
+  @media print {
+    .side, .no-print { display: none !important; }
+    .shell { display: block; } main { padding: 0; }
+    .card { box-shadow: none; break-inside: avoid; }
+    .rv { animation: none; }
+  }
+</style>
+
+<a class="crumb no-print" href="{{ url_for('check_page') }}">{{ icon('back', 14) }} Site check</a>
+<header class="page-head">
+  <div class="lead">
+    <div class="label">Site check report</div>
+    <h1 style="margin-top:6px">{{ r.name or domain }}</h1>
+    <div class="meta-line">
+      <a href="{{ r.url }}" target="_blank" rel="noopener">{{ icon('globe', 14) }} {{ domain }}</a>
+      <span class="mono">Checked {{ r.created_at.replace('T', ' ')[:16] }}</span>
+      <span>HTTP {{ a.status }}</span>
+      {% if r.cost_usd %}<span class="mono">Cost ${{ '%.2f'|format(r.cost_usd) }}</span>{% else %}<span>Free check</span>{% endif %}
+    </div>
+  </div>
+  <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" type="button" onclick="window.print()">{{ icon('download', 15) }} Save as PDF</button>
+    <a class="btn" href="{{ url_for('check_page', url=r.url) }}">{{ icon('undo', 15) }} Check again</a>
+    <a class="btn primary" href="{{ url_for('onboard_page', url=r.url) }}">{{ icon('plus', 15) }} Make them a client</a>
+  </div>
+</header>
+
+<div class="two">
+  <section class="card rv">
+    <div class="score-top">
+      <div class="ring {{ cls }}" style="--p: {{ r.pct }}"><div><b>{{ r.pct }}</b><small>out of 100</small></div></div>
+      <div class="t">
+        <b>{{ 'GEO score' if r.ai_measured else 'Site readiness' }}</b>
+        <span class="mono small muted">{{ r.points }} of {{ r.max_points }} points</span>
+        <p>{% if r.ai_measured %}Includes whether Claude recommended the business for {{ r.questions|length }} buyer question{{ 's' if r.questions|length != 1 }}.
+           {% else %}How ready the site is for Google and AI answers. AI visibility wasn't tested, so it isn't in the score.{% endif %}</p>
+      </div>
+    </div>
+    <div class="plats">
+      {% for p, v in r.platforms.items() %}
+        <span class="plat {{ '' if v == 'measured' else 'off' }}">{{ p }} <em>{{ v }}</em></span>
+      {% endfor %}
+    </div>
+    <div class="groups">
+      {% for name, g in r.groups.items() %}
+      {% set pct = (100 * g.points / g.max)|round|int if g.max else 0 %}
+      <div>
+        <div class="g-head"><span>{{ name }}</span><span class="mono">{{ g.points }} / {{ g.max }}</span></div>
+        <div class="bar {{ 'lo' if pct < 40 else ('md' if pct < 70 else 'hi') }}"><i style="width: {{ pct }}%"></i></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card rv" style="animation-delay:60ms">
+    <div class="card-head"><span class="tile content">{{ icon('spark') }}</span>
+      <div><h2>Fix these first</h2><div class="xs muted">Biggest point gains at the top</div></div>
+      <span class="right mono xs muted">{{ r.issues|length }} item{{ 's' if r.issues|length != 1 }}</span></div>
+    {% if r.issues %}
+    <ol class="fixes">
+      {% for s in r.issues %}
+      <li><div>
+        <div class="fx-head"><b>{{ s.label }}</b><span class="lost">+{{ s.lost }} pts</span></div>
+        <div class="found">Found: {{ s.measured }}</div>
+        {% if s.fix %}<p>{{ s.fix }}</p>{% endif %}
+      </div></li>
+      {% endfor %}
+    </ol>
+    {% else %}
+      <p class="small muted" style="margin:0">Nothing to fix. Every check passed.</p>
+    {% endif %}
+    {% if r.passed %}
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <div class="label" style="margin-bottom:8px">Already good</div>
+      <div class="passed">{% for s in r.passed %}<span>{{ icon('check', 13) }} {{ s.label }}</span>{% endfor %}</div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if r.ai_measured %}
+<section class="card rv" style="margin-top:16px">
+  <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>What AI said</h2><div class="xs muted">Claude with live web search, asked fresh with no hints</div></div></div>
+  <table>
+    <thead><tr><th style="width:34px"></th><th>Question</th><th>Named instead</th></tr></thead>
+    <tbody>
+    {% for ans in r.answers %}
+    <tr><td><span class="mark {{ 'y' if ans.mentioned else 'n' }}">{{ icon('check' if ans.mentioned else 'x', 13) }}</span></td>
+        <td style="font-weight:500">{{ ans.query }}</td><td class="small muted">{{ ans.businesses|join(', ') or '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card rv" style="margin-top:16px">
+  <div class="card-head"><span class="tile plain">{{ icon('file') }}</span><div><h2>What we found on the page</h2><div class="xs muted">Raw facts from the homepage, nothing guessed</div></div></div>
+  <dl class="facts">
+    <dt>Title</dt><dd>{{ a.title or '—' }} <span class="mono xs soft">({{ a.title_length }} chars)</span></dd>
+    <dt>Meta description</dt><dd>{{ a.meta_description or '—' }} <span class="mono xs soft">({{ a.meta_description_length }} chars)</span></dd>
+    <dt>H1</dt><dd>{{ a.h1|join(' / ') or '—' }}</dd>
+    <dt>H2s</dt><dd>{{ a.h2[:8]|join(' · ') or '—' }}{% if a.h2|length > 8 %} <span class="soft">+{{ a.h2|length - 8 }} more</span>{% endif %}</dd>
+    <dt>FAQ</dt><dd>{% if a.faq_page %}<a href="{{ a.faq_page.url }}" target="_blank" rel="noopener">{{ a.faq_page.url }}</a>
+      <span class="mono xs soft">({{ a.faq_page.questions }} questions{{ ', FAQPage schema' if a.faq_page.faq_schema }})</span>
+      {% elif a.homepage_questions %}<span class="mono">{{ a.homepage_questions }}</span> questions on the homepage{% else %}—{% endif %}</dd>
+    <dt>Words on page</dt><dd class="mono">{{ a.word_count }}</dd>
+    <dt>Schema</dt><dd>{{ a.schema_types|join(', ') or '—' }}</dd>
+    <dt>Images</dt><dd class="mono">{{ a.images }} total, {{ a.images_missing_alt }} missing alt text</dd>
+    <dt>Internal links</dt><dd class="mono">{{ a.internal_links }}</dd>
+    <dt>Mobile viewport</dt><dd class="{{ 'yes' if a.has_viewport_meta else 'no' }}">{{ 'Yes' if a.has_viewport_meta else 'No' }}</dd>
+    <dt>Canonical</dt><dd>{{ a.canonical or '—' }}</dd>
+    <dt>Social preview</dt><dd>{{ a.open_graph_title or '—' }}</dd>
+    <dt>robots.txt</dt><dd class="{{ 'yes' if a.robots_txt_found else 'no' }}">{{ 'Found' if a.robots_txt_found else 'Not found' }}</dd>
+    <dt>AI crawlers</dt><dd class="{{ 'no' if a.ai_crawlers_blocked else 'yes' }}">{{ ('Blocked: ' ~ a.ai_crawlers_blocked|join(', ')) if a.ai_crawlers_blocked else 'Not blocked' }}</dd>
+    <dt>sitemap.xml</dt><dd class="{{ 'yes' if a.sitemap_found else 'no' }}">{{ 'Found' if a.sitemap_found else 'Not found at /sitemap.xml' }}</dd>
+    <dt>llms.txt</dt><dd class="{{ 'yes' if a.llms_txt_found else 'no' }}">{{ 'Found' if a.llms_txt_found else 'Not found' }}</dd>
+  </dl>
+</section>
+{% endblock %}

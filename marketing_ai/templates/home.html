@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Home · FDE Marketing AI{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; color: var(--mute); }
+  .summary b { color: var(--ink); font-weight: 600; }
+  .summary .bad b { color: var(--bad); }
+
+  /* How it works strip */
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 6px; margin-bottom: 18px; }
+  .flow-step { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; position: relative; min-width: 0; }
+  .flow-step + .flow-step::before { content: ""; position: absolute; left: -6px; top: 50%; width: 12px; height: 1px; background: var(--line-2); }
+  .flow-step .n { width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; flex: none;
+                  font: 600 11px "JetBrains Mono", monospace; border: 1px solid var(--line-2); color: var(--mute); background: var(--panel); }
+  .flow-step.done .n { background: var(--good-soft); border-color: var(--good-line); color: var(--good); }
+  .flow-step.now { background: var(--accent-soft); }
+  .flow-step.now .n { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .flow-step b { font-size: 13px; font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flow-step small { font-size: 11.5px; color: var(--mute); }
+  .flow-step.now small { color: var(--accent); font-weight: 500; }
+
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .home-grid .stack { display: grid; gap: 16px; }
+  .home-grid .card { margin: 0; }
+  @media (max-width: 1000px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+  .clients > .card { margin-top: 0; }
+
+  .todo { display: grid; }
+  .todo a { display: flex; align-items: center; gap: 12px; padding: 12px 8px; border-top: 1px solid var(--line); text-decoration: none; border-radius: 0; }
+  .todo a:first-child { border-top: 0; }
+  .todo a:hover { background: var(--wash); }
+  .todo .t { flex: 1; min-width: 0; }
+  .todo .t b { display: block; font-size: 13.5px; font-weight: 600; }
+  .todo .t span { font-size: 12.5px; color: var(--mute); }
+  .todo .go { font-size: 12.5px; font-weight: 500; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px;
+              border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+  .todo a:hover .go { border-color: var(--ink); color: var(--ink); }
+  .tile.bad { background: var(--bad-soft); color: var(--bad); }
+  .tile.warn { background: var(--warn-soft); color: var(--warn); }
+  .allclear { display: flex; align-items: center; gap: 12px; padding: 18px 8px; color: var(--mute); }
+  .allclear .tile { background: var(--good-soft); color: var(--good); }
+
+  .agent-row { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-top: 1px solid var(--line); text-decoration: none; }
+  .agent-row:first-of-type { border-top: 0; }
+  .agent-row:hover { background: var(--wash); }
+  .agent-row .t { flex: 1; } .agent-row b { font-size: 13.5px; display: block; } .agent-row span.d { font-size: 12px; color: var(--mute); }
+  .agent-row .num { font-size: 18px; font-weight: 600; }
+  .runs-mini { display: grid; gap: 2px; }
+  .runs-mini div { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; padding: 8px 6px; border-top: 1px solid var(--line); font-size: 12.5px; align-items: baseline; }
+  .runs-mini div:first-child { border-top: 0; }
+  .spend { display: flex; align-items: baseline; gap: 8px; margin: -4px 0 12px; }
+  .spend .num { font-size: 26px; font-weight: 600; letter-spacing: -.03em; }
+
+  .sec-head { display: flex; align-items: center; gap: 10px; margin: 28px 0 12px; }
+  .sec-head h2 { font-size: 17px; }
+  .sec-head .right { margin-left: auto; }
+  .clients { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; }
+  .cl { display: flex; flex-direction: column; gap: 14px; text-decoration: none; transition: box-shadow .15s, transform .15s; padding: 18px; }
+  .cl:hover { box-shadow: var(--shadow-hi); transform: translateY(-1px); }
+  .cl-top { display: flex; gap: 12px; align-items: center; }
+  .cl-top .avatar { width: 40px; height: 40px; border-radius: 11px; font-size: 16px; }
+  .cl-top .t { flex: 1; min-width: 0; }
+  .cl-top b { display: block; font: 600 14.5px "Sora", sans-serif; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cl-top span { font-size: 12px; color: var(--mute); }
+  .mini-ring { --p: 0; --c: var(--bad); width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center;
+               background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--stripe) 0); position: relative; }
+  .mini-ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--panel); }
+  .mini-ring b { position: relative; font: 600 13px "JetBrains Mono", monospace; }
+  .mini-ring.lo { --c: var(--bad); } .mini-ring.md { --c: var(--warn); } .mini-ring.hi { --c: var(--good); }
+  .mini-ring.none { background: none; border: 1.5px dashed var(--line-2); } .mini-ring.none::before { display: none; }
+  .mini-ring.none b { font-size: 9px; color: var(--soft); text-align: center; line-height: 1.1; }
+  .cl-stats { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .cl-stats div { padding: 8px 10px; background: var(--wash); }
+  .cl-stats div + div { border-left: 1px solid var(--line); }
+  .cl-stats .num { display: block; font-size: 16px; font-weight: 600; }
+  .cl-stats .bad .num { color: var(--bad); } .cl-stats .warn .num { color: var(--warn); }
+  .cl-stats small { font-size: 11px; color: var(--mute); }
+  .cl-foot { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--soft); }
+  .cl-foot .open { margin-left: auto; color: var(--ink-2); font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .cl.add { border: 1.5px dashed var(--line-2); background: transparent; box-shadow: none; align-items: center; justify-content: center; text-align: center;
+            color: var(--mute); min-height: 200px; }
+  .cl.add:hover { border-color: var(--ink); color: var(--ink); }
+  .cl.add .tile { width: 40px; height: 40px; border-radius: 11px; }
+
+  @media (max-width: 760px) {
+    .flow { grid-template-columns: 1fr 1fr; }
+    .flow-step + .flow-step::before { display: none; }
+  }
+</style>
+
+<header class="page-head">
+  <div class="lead">
+    <div class="label" id="today">Home</div>
+    <h1 style="margin-top:6px" id="greet">Welcome back</h1>
+    <div class="summary">
+      <span><b class="mono">{{ pending_n }}</b> waiting for review</span>
+      {% if flagged_n %}<span class="bad"><b class="mono">{{ flagged_n }}</b> flagged</span>{% endif %}
+      <span><b class="mono">{{ approved_n }}</b> approved</span>
+      <span><b class="mono">{{ clients|length }}</b> client{{ 's' if clients|length != 1 }}</span>
+      <span><b class="mono">${{ '%.2f'|format(spend) }}</b> spent on runs</span>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn" href="{{ url_for('check_page') }}">{{ icon('globe', 15) }} Check a site</a>
+    <a class="btn" href="{{ url_for('onboard_page') }}">{{ icon('plus', 15) }} New client</a>
+    <a class="btn primary" href="{{ url_for('index') }}">{{ icon('inbox', 15) }} Open review queue</a>
+  </div>
+</header>
+
+{% set ns = namespace(now_set=false) %}
+<div class="card flow rv" aria-label="How it works">
+  {% for label, done in steps %}
+    {% set is_now = not done and not ns.now_set %}
+    {% if is_now %}{% set ns.now_set = true %}{% endif %}
+    <div class="flow-step {{ 'done' if done else ('now' if is_now else '') }}">
+      <span class="n">{% if done %}{{ icon('check', 13) }}{% else %}{{ loop.index }}{% endif %}</span>
+      <div style="min-width:0"><b>{{ label }}</b><small>{{ 'Done' if done else ('You are here' if is_now else 'Next') }}</small></div>
+    </div>
+  {% endfor %}
+</div>
+
+<div class="home-grid">
+  <section class="card rv" style="animation-delay:40ms">
+    <div class="card-head"><span class="tile plain">{{ icon('spark') }}</span>
+      <div><h2>Needs your attention</h2><div class="xs muted">Work from the top down</div></div>
+      {% if todo %}<span class="right mono xs muted">{{ todo|length }} item{{ 's' if todo|length != 1 }}</span>{% endif %}</div>
+    {% if todo %}
+    <div class="todo">
+      {% for ic, tone, title, sub, href, cta in todo %}
+      <a href="{{ href }}"><span class="tile {{ tone }}">{{ icon(ic) }}</span>
+        <span class="t"><b>{{ title }}</b><span>{{ sub }}</span></span>
+        <span class="go">{{ cta }} {{ icon('arrow', 13) }}</span></a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="allclear"><span class="tile">{{ icon('check') }}</span><div><b style="color:var(--ink)">All caught up</b><br><span class="small">Nothing needs you right now.</span></div></div>
+    {% endif %}
+  </section>
+
+  <div class="stack">
+    <section class="card rv" style="animation-delay:80ms">
+      <div class="card-head"><h2>Agents</h2><span class="right xs muted">Pending drafts</span></div>
+      {% set desc = {'visibility': 'SEO audit and GEO score', 'content': 'Email, Instagram, LinkedIn', 'ads': 'Google and Meta ad copy'} %}
+      {% for key, label in agents.items() %}
+      <a class="agent-row" href="{{ url_for('index', agent=key) }}"><span class="tile {{ key }}">{{ icon(key) }}</span>
+        <span class="t"><b>{{ label }}</b><span class="d">{{ desc[key] }}</span></span>
+        <span class="num mono">{{ by_agent[key] }}</span></a>
+      {% endfor %}
+    </section>
+
+    <section class="card rv" style="animation-delay:120ms">
+      <div class="card-head"><h2>Recent runs</h2><span class="right xs muted">Est. cost</span></div>
+      <div class="spend"><span class="num mono">${{ '%.2f'|format(spend) }}</span><span class="small muted">total across {{ runs|length }} recent run{{ 's' if runs|length != 1 }}</span></div>
+      {% if runs %}
+      <div class="runs-mini">
+        {% for r in runs %}
+        <div><span><b style="font-weight:600">{{ r.clients.replace(',', ', ') }}</b> <span class="muted">· {{ r.agents.replace(',', ', ') }}</span></span>
+          <span class="mono xs soft">{{ r.created_at[5:16].replace('T', ' ') }}</span><span class="mono">${{ '%.2f'|format(r.cost_usd) }}</span></div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="small muted" style="margin:0">No runs yet.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+<div class="sec-head"><h2>Clients</h2><span class="mono xs muted">{{ clients|length }}</span>
+  <a class="btn ghost right" href="{{ url_for('onboard_page') }}">{{ icon('plus', 14) }} Add</a></div>
+<div class="clients">
+  {% for c in clients %}
+  {% set cls = 'none' if c.score is none else ('lo' if c.score < 40 else ('md' if c.score < 70 else 'hi')) %}
+  <a class="card cl rv" style="animation-delay: {{ 160 + loop.index0 * 40 }}ms" href="{{ url_for('client', slug=c.slug) }}">
+    <div class="cl-top">
+      <span class="avatar">{{ c.name[:1]|upper }}</span>
+      <div class="t"><b>{{ c.name }}</b><span>{{ c.city or c.industry or c.slug }}</span></div>
+      <span class="mini-ring {{ cls }}" style="--p: {{ c.score or 0 }}" title="GEO score">
+        <b>{{ c.score if c.score is not none else 'not measured' }}</b></span>
+    </div>
+    <div class="cl-stats">
+      <div><span class="num mono">{{ c.pending }}</span><small>to review</small></div>
+      <div class="{{ 'bad' if c.flagged }}"><span class="num mono">{{ c.flagged }}</span><small>flagged</small></div>
+      <div class="{{ 'warn' if c.asks }}"><span class="num mono">{{ c.asks }}</span><small>questions</small></div>
+    </div>
+    <div class="cl-foot">{{ icon('clock', 13) }}
+      {% if c.last_run %}Last run <span class="mono">{{ c.last_run[:10] }}</span>{% else %}Never run{% endif %}
+      {% if not c.website %}<span>· no website</span>{% endif %}
+      <span class="open">Open {{ icon('arrow', 13) }}</span></div>
+  </a>
+  {% endfor %}
+  <a class="card cl add" href="{{ url_for('onboard_page') }}">
+    <span class="tile plain">{{ icon('plus', 18) }}</span>
+    <div><b style="color:inherit">Add a client</b><br><span class="small">Paste their website to start</span></div>
+  </a>
+</div>
+
+<script>
+  const h = new Date().getHours();
+  document.getElementById("greet").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  document.getElementById("today").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Scheduled · FDE Marketing AI{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .mode-banner { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px;
+                 background: var(--warn-soft); border: 1px solid var(--warn-line); }
+  .mode-banner.live { background: var(--good-soft); border-color: var(--good-line); }
+  .mode-banner b { font-weight: 600; }
+  .day { margin-top: 18px; }
+  .day-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px 2px; }
+  .day-head h2 { font-size: 14px; }
+  .day-head .today { font-size: 11px; font-weight: 600; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
+  .row { display: grid; grid-template-columns: 64px 32px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 13px 16px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .time { font: 600 13px "JetBrains Mono", monospace; }
+  .row .t b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .t span { font-size: 12px; color: var(--mute); }
+  .row form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .list { padding: 0; overflow: hidden; }
+  @media (max-width: 640px) { .row { grid-template-columns: 52px minmax(0, 1fr); } .row .tile { display: none; } .row form { grid-column: 1 / -1; justify-content: flex-start; } }
+</style>
+
+<header class="page-head">
+  <div class="lead">
+    <div class="label">Publishing</div>
+    <h1 style="margin-top:6px">Scheduled</h1>
+    <p>Approved drafts with a send time. Emails go out on their own while the dashboard is running. Social posts show as due, and you post them yourself until auto-posting is connected.</p>
+  </div>
+  <a class="btn" href="{{ url_for('index', status='approved') }}">{{ icon('inbox', 15) }} Approved, not scheduled</a>
+</header>
+
+{% if smtp.dry_run %}
+<div class="mode-banner">{{ icon('alert') }}<div><b>Dry run is on.</b> Emails are saved as files in <code>data/outbox</code> instead of sent, so you can open and check them.
+  To send for real, add your SMTP details to <code>.env</code> and set <code>EMAIL_DRY_RUN=0</code>, then restart.</div></div>
+{% else %}
+<div class="mode-banner live">{{ icon('send') }}<div><b>Live sending is on</b> from <code>{{ smtp.from }}</code> through {{ smtp.host }}.</div></div>
+{% endif %}
+
+{% if failed %}
+<section class="card list" style="border-color:var(--bad-line)">
+  <div class="card-head" style="padding:16px 16px 0"><span class="tile bad" style="background:var(--bad-soft);color:var(--bad)">{{ icon('alert') }}</span>
+    <div><h2>Didn't go out</h2><div class="xs muted">Fix the reason, then schedule again from the review queue</div></div></div>
+  {% for d in failed %}
+  <div class="row">
+    <span class="time soft">—</span><span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
+    <div class="t"><b>{{ d.title }}</b><span>{{ d.client }} · {{ d.send_log.error }}</span></div>
+    <a class="btn" href="{{ url_for('index', client=d.client, status='approved') }}#d{{ d.id }}">Open</a>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if days %}
+  {% for day, items in days.items() %}
+  <div class="day">
+    <div class="day-head"><h2>{{ day }}</h2>{% if day == today %}<span class="today">Today</span>{% elif day < today %}<span class="today">Overdue</span>{% endif %}
+      <span class="mono xs muted">{{ items|length }}</span></div>
+    <section class="card list">
+      {% for d in items %}
+      <div class="row">
+        <span class="time">{{ d.scheduled_for[11:16] }}</span>
+        <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
+        <div class="t"><b>{{ d.title }}</b>
+          <span>{{ d.client }} · {{ d.kind.replace('_', ' ') }} · {% if d.sched.email %}email to {{ d.sched.contacts }}{% else %}post manually{% endif %}</span></div>
+        <form method="post" action="{{ url_for('scheduled_action', draft_id=d.id) }}">
+          {% if d.status == 'sending' %}<span class="pill sending">Sending</span>
+          {% elif d.sched.due and not d.sched.email %}<span class="pill due">Due, post it now</span>
+            <button class="btn approve" name="action" value="posted">{{ icon('check', 14) }} I posted it</button>
+          {% elif d.sched.blockers %}<span class="pill rejected" title="{{ d.sched.blockers|join(' ') }}">Won't send: needs fixing</span>
+          {% else %}<span class="pill scheduled">Scheduled</span>{% endif %}
+          <a class="btn ghost" href="{{ url_for('index', client=d.client, status='scheduled') }}#d{{ d.id }}">Edit</a>
+          {% if d.status == 'scheduled' %}<button class="btn ghost" name="action" value="unschedule">Cancel</button>{% endif %}
+        </form>
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="card empty">
+  <div class="tile plain">{{ icon('clock', 20) }}</div>
+  <h2>Nothing scheduled</h2>
+  <p class="small" style="margin:0">Approve a draft in the review queue, then pick a time in its Schedule box.</p>
+</div>
+{% endif %}
+
+{% if sent %}
+<div class="day" style="margin-top:30px">
+  <div class="day-head"><h2>Recently sent or posted</h2></div>
+  <section class="card list">
+    {% for d in sent %}
+    <div class="row">
+      <span class="time soft">{{ (d.sent_at or '')[5:10] }}</span>
+      <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
+      <div class="t"><b>{{ d.title }}</b>
+        <span>{{ d.client }} ·
+          {% if d.send_log.mode %}{{ 'dry run, saved' if d.send_log.mode == 'dry run' else 'sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }}{% if d.send_log.failed %}, {{ d.send_log.failed|length }} failed{% endif %}
+          {% else %}marked posted by hand{% endif %}</span></div>
+      <span class="pill posted">Done</span>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
