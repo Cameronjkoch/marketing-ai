@@ -43,7 +43,8 @@ def run(url: str, name: str = "", questions: list[str] | None = None, log=print)
     log(f"Loading {url} plus robots.txt, sitemap.xml and llms.txt")
     audit = site_audit.audit(url)
     if "error" in audit:
-        raise ValueError(audit["error"] + " The site may be down or blocking automated requests.")
+        hint = "" if "public website" in audit["error"] else " The site may be down or blocking automated requests."
+        raise ValueError(audit["error"] + hint)
     log(f"Read the homepage: {audit['word_count']} words, {audit['internal_links']} internal links")
 
     brand = Brand("site-check", {"name": name.strip() or audit["url"], "website": audit["url"], "geo_queries": questions})

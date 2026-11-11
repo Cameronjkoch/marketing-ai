@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Marketing AI{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .login { max-width: 380px; margin: 12vh auto 0; }
+  .login .brand { padding: 0; margin-bottom: 26px; }
+  .login form { display: grid; gap: 14px; }
+  .login input { width: 100%; height: 42px; font-size: 15px; }
+  .login .btn { justify-content: center; }
+</style>
+<div class="login">
+  <div class="brand"><span class="brand-mark">FDE</span><span><b>Marketing AI</b><small>Sign in to continue</small></span></div>
+  <div class="card">
+    <h1 style="font-size:22px;margin-bottom:16px">Sign in</h1>
+    {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
+    <form method="post">
+      <label class="field">Password<input type="password" name="password" autocomplete="current-password" autofocus required></label>
+      <button class="btn primary lg">Sign in {{ icon('arrow', 15) }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

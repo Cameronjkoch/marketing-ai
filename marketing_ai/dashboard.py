@@ -3,6 +3,7 @@
     python serve.py   ->  http://127.0.0.1:5000
 """
 import csv
+import hmac
 import io
 import os
 import threading
@@ -12,7 +13,7 @@ import uuid
 from collections import Counter
 from datetime import datetime, timedelta
 
-from flask import Flask, Response, abort, flash, redirect, render_template, request, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
 
 from . import brand as brands
 from . import onboard as onboarding
@@ -21,8 +22,65 @@ from . import check as site_check
 from .agents import AGENTS
 from .run import run_agents
 
+if config.PRODUCTION and (not config.APP_PASSWORD or len(config.APP_PASSWORD) < 12 or not config.SECRET_KEY):
+    raise SystemExit("Refusing to start in production without APP_PASSWORD (12+ characters) and SECRET_KEY. "
+                     "Otherwise anyone with the link could see client data and send email.")
+config.seed_storage()
+
 app = Flask(__name__)
-app.secret_key = os.urandom(24)  # only used for one-off notices after a button press
+if config.PRODUCTION:  # behind Render's proxy: trust exactly one hop for the client IP and https
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+app.secret_key = config.SECRET_KEY or os.urandom(24)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=config.PRODUCTION, PERMANENT_SESSION_LIFETIME=timedelta(days=30))
+
+# ---------- Login: one shared password for now (Phase 3 adds real accounts) ----------
+_failed: dict[str, list[float]] = {}  # ip -> recent failed attempt times
+
+
+@app.before_request
+def _require_login():
+    if not config.APP_PASSWORD or request.endpoint in ("login", "healthz", "static"):
+        return None
+    if session.get("ok"):
+        return None
+    return redirect(url_for("login", next=request.full_path if request.method == "GET" else None))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not config.APP_PASSWORD:
+        return redirect(url_for("home"))
+    error = ""
+    if request.method == "POST":
+        ip = request.remote_addr or "?"
+        recent = [t for t in _failed.get(ip, []) if time.time() - t < 300]
+        everyone = sum(1 for ts in _failed.values() for t in ts if time.time() - t < 300)
+        if len(recent) >= 5 or everyone >= 30:  # per person, plus a cap across everyone
+            error = "Too many tries. Wait 5 minutes and try again."
+        elif hmac.compare_digest(request.form.get("password", "").encode(), config.APP_PASSWORD.encode()):
+            _failed.pop(ip, None)
+            session.clear()
+            session.permanent = True
+            session["ok"] = True
+            nxt = request.args.get("next") or ""
+            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("home"))
+        else:
+            _failed[ip] = recent + [time.time()]
+            error = "Wrong password."
+    return render_template("login.html", error=error, bare=True)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
 
 AGENT_LABELS = {"visibility": "Visibility", "content": "Content", "ads": "Ads"}
 
@@ -59,7 +117,7 @@ def _globals():
     return {"all_clients": brands.list_clients(), "agents": AGENT_LABELS,
             "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client"),
             "pending_total": len(store.list_drafts(status="pending")), "mock": config.mock_mode(),
-            "scheduled_total": len(store.list_scheduled())}
+            "scheduled_total": len(store.list_scheduled()), "login_enabled": bool(config.APP_PASSWORD)}
 
 
 # ---------- Scheduler: sends due emails while the dashboard is running ----------

@@ -73,6 +73,7 @@
 
   /* ---------- Shell: sidebar + main ---------- */
   .shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+  .shell.bare { grid-template-columns: minmax(0, 1fr); }
   .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--line); background: var(--wash);
           display: flex; flex-direction: column; padding: 18px 12px 14px; gap: 22px; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; text-decoration: none; }
@@ -208,7 +209,8 @@
 </style>
 </head>
 <body>
-<div class="shell">
+<div class="shell{{ ' bare' if bare }}">
+  {% if not bare %}
   <aside class="side">
     <a class="brand" href="{{ url_for('home') }}">
       <span class="brand-mark">FDE</span>
@@ -246,8 +248,13 @@
       {% else %}<span class="mode" title="Real Claude calls">live</span>{% endif %}
       <button class="iconbtn" type="button" onclick="toggleTheme()" aria-label="Switch light or dark theme">
         <span class="moon">{{ icon('moon', 15) }}</span><span class="sun">{{ icon('sun', 15) }}</span></button>
+      {% if login_enabled %}
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0">
+        <button class="iconbtn" style="margin-left:0" type="submit" aria-label="Sign out" title="Sign out">{{ icon('back', 15) }}</button></form>
+      {% endif %}
     </div>
   </aside>
+  {% endif %}
 
   <main><div class="wrap">
   {% for cat, msg in get_flashed_messages(with_categories=true) %}

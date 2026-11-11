@@ -72,6 +72,27 @@ Set `MARKETING_AI_MODEL` in `.env`. Opus is the default and most accurate. Sonne
 cut cost a lot. The Visibility agent costs the most because of web searches. Check the
 estimated cost column on each client's overview, and price retainers well above it.
 
+## Hosting (Render)
+
+The repo includes `render.yaml`, so Render can set everything up from it.
+
+1. Push this repo to a **private** GitHub repo.
+2. In Render: **New > Blueprint**, pick the repo. It reads `render.yaml`.
+3. Fill in the values it asks for:
+   - `APP_PASSWORD`, 12+ characters, which is the login
+   - `ANTHROPIC_API_KEY`
+   - the SMTP details, if you have them
+   
+   `SECRET_KEY` is generated for you.
+4. Deploy. Open the URL, sign in, and check that Home loads.
+
+How the hosted version works:
+- It runs one worker on purpose (see `wsgi.py`), so scheduled emails never send twice.
+- Drafts, clients and contact lists live on the persistent disk at `/var/data`. The clients in this repo are copied there on the first boot only.
+- It won't start without `APP_PASSWORD` and `SECRET_KEY`.
+- Site check refuses private or internal addresses, so it can't be used to read the server's own secrets.
+- Email stays in dry run (`EMAIL_DRY_RUN=1`) until you change it in Render's Environment tab.
+
 ## Not built yet
 
 - Auto-posting. Needs each client's Meta and LinkedIn business accounts connected through

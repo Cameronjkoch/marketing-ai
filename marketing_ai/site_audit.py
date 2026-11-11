@@ -3,7 +3,9 @@
 These are facts we can measure without an LLM. The SEO agent gets them as
 evidence so its recommendations point at real problems on the real site.
 """
+import ipaddress
 import json
+import socket
 import ssl
 import urllib.error
 import urllib.request
@@ -31,14 +33,42 @@ def _ssl_context() -> ssl.SSLContext:
 _SSL = _ssl_context()
 
 
+BLOCKED = -1  # status for addresses we refuse to fetch
+
+
+def is_public_url(url: str) -> bool:
+    """Only fetch real public websites. On a server, fetching a private or internal address
+    (localhost, 10.x, 169.254.169.254 cloud metadata, ...) could leak the host's secrets."""
+    p = urlparse(url)
+    if p.scheme not in ("http", "https") or not p.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(p.hostname, p.port or (443 if p.scheme == "https" else 80))
+    except (socket.gaierror, UnicodeError, ValueError):
+        return False
+    return all(ipaddress.ip_address(info[4][0].split("%")[0]).is_global for info in infos)
+
+
+class _PublicOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_public_url(newurl):
+            raise urllib.error.URLError("redirect to a non-public address was blocked")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_PublicOnlyRedirects, urllib.request.HTTPSHandler(context=_SSL))
+
+
 def _fetch(url: str, timeout: int = 15) -> tuple[int, str]:
+    if not is_public_url(url):
+        return BLOCKED, ""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=_SSL) as resp:
+        with _OPENER.open(req, timeout=timeout) as resp:
             return resp.status, resp.read(2_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
         return e.code, ""
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return 0, ""
 
 
@@ -184,6 +214,8 @@ def audit(url: str) -> dict:
 
     status, html = _fetch(url)
     if not html:
+        if status == BLOCKED:
+            return {"url": url, "error": "That isn't a public website address, so it wasn't checked."}
         return {"url": url, "error": f"Could not load the homepage (status {status})."}
 
     p = _PageParser()

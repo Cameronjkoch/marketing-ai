@@ -1,0 +1,47 @@
+# Render Blueprint: creates the hosted app with a persistent disk.
+# In Render: New > Blueprint > pick this repo. It asks for the values marked sync: false.
+services:
+  - type: web
+    name: marketing-ai
+    runtime: python
+    plan: starter            # a paid plan is needed for the disk below; check Render's current pricing
+    region: ohio
+    buildCommand: pip install -r requirements.txt
+    # One worker on purpose (see wsgi.py). Threads handle multiple people at once.
+    startCommand: gunicorn --workers 1 --threads 8 --timeout 120 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /var/data   # drafts, clients, contact lists and the outbox live here
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: APP_ENV
+        value: production
+      - key: STORAGE_DIR
+        value: /var/data
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APP_PASSWORD      # 12+ characters. The app refuses to start without it.
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_WORKSPACE_ID
+        sync: false
+      - key: MARKETING_AI_MODEL
+        value: claude-opus-5-5
+      - key: MARKETING_AI_MOCK
+        value: "0"
+      - key: EMAIL_DRY_RUN     # stays on until a test send looks right
+        value: "1"
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
