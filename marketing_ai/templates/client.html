@@ -33,6 +33,8 @@
   .plat.off { border: 1px dashed var(--line-2); background: transparent; color: var(--soft); }
   .plat.off::before { background: transparent; border: 1.5px solid var(--soft); width: 5px; height: 5px; }
   .plat em { font: normal 500 10.5px "JetBrains Mono", monospace; opacity: .85; }
+  .plat.fail { border: 1px solid var(--bad-line); background: var(--bad-soft); color: var(--bad); }
+  .plat.fail::before { background: var(--bad); }
 
   .groups { display: grid; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
   .g-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; font-size: 13.5px; }
@@ -131,14 +133,17 @@
           {% endif %}
           <p class="mono xs soft">Measured {{ (geo.measured_at or history[-1].created_at).replace('T', ' ')[:16] }}
             {%- if geo.source %} · {{ {'weekly': 'weekly check', 'manual': 'checked by hand', 'agent': 'Visibility agent'}.get(geo.source, geo.source) }}{% endif %}
-            {%- if geo.cost_usd %} · ${{ '%.2f'|format(geo.cost_usd) }}{% endif %}</p>
+            {%- if geo.cost_usd %} · ${{ '%.2f'|format(geo.cost_usd) }} Claude{% endif %}
+            {%- if geo.azure_tokens and geo.azure_tokens.input %} · {{ '{:,}'.format(geo.azure_tokens.input + geo.azure_tokens.output) }} Azure tokens{% endif %}</p>
+          {% for p, err in (geo.platform_errors or {}).items() %}<div class="note bad" style="margin-top:8px">{{ icon('alert') }}<div><b>{{ p }} failed, so it isn't in the score.</b> {{ err }}</div></div>{% endfor %}
           <p>Every point below says where it came from. Nothing is estimated.</p>
         </div>
       </div>
 
       <div class="plats">
         {% for p, v in geo.platforms.items() %}
-          <span class="plat {{ '' if v == 'measured' else 'off' }}" title="{{ 'We asked this platform directly' if v == 'measured' else 'Not asked, so not scored' }}">{{ p }} <em>{{ v }}</em></span>
+          <span class="plat {{ '' if v == 'measured' else ('fail' if v == 'failed' else 'off') }}"
+                title="{{ 'We asked this platform directly' if v == 'measured' else ((geo.platform_errors or {}).get(p, '') ~ ' Not scored.' if v == 'failed' else 'Not asked, so not scored') }}">{{ p }} <em>{{ v }}</em></span>
         {% endfor %}
       </div>
 
