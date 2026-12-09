@@ -41,33 +41,22 @@ MENTIONS_SCHEMA = {
 # one function and registering it below. Anything not registered is shown as "not measured".
 
 
-def _ask_claude(question: str) -> tuple[str, list[str]]:
-    return llm.research(ASSISTANT_SYSTEM, question, web=True, effort="low")
-
-
-PLATFORMS = {"Claude (web search)": _ask_claude}
-LAST_ERRORS: dict[str, str] = {}  # platform -> why it failed during the latest measurement
-ALL_PLATFORM_NAMES = ["Claude (web search)", "ChatGPT", "Perplexity", "Gemini", "Copilot"]
-
-
-_azure_tokens = {"input": 0, "output": 0}  # Azure bills separately, so we count its tokens, not dollars
-
-
 def _ask_azure_gpt(question: str) -> tuple[str, list[str]]:
     from . import azure_gpt
-    answer, urls, usage = azure_gpt.ask(question, ASSISTANT_SYSTEM)
-    for k in _azure_tokens:
-        _azure_tokens[k] += usage.get(k, 0)
+    answer, urls, usage = azure_gpt.ask(question, ASSISTANT_SYSTEM)  # always searches the web first
+    llm.add_usage(usage.get("input", 0), usage.get("output", 0), searches=1)
     return answer, urls
 
 
+CORE_PLATFORM = "ChatGPT models (Azure + web)"  # the measurement the score depends on
+PLATFORMS = {CORE_PLATFORM: _ask_azure_gpt}
+LAST_ERRORS: dict[str, str] = {}  # platform -> why it failed during the latest measurement
+ALL_PLATFORM_NAMES = [CORE_PLATFORM, "Claude", "Perplexity", "Gemini", "Copilot"]
+
+
 def active_platforms() -> dict:
-    """Platforms that are set up right now. Optional ones join when their keys are present."""
-    from . import azure_gpt
-    out = dict(PLATFORMS)
-    if azure_gpt.configured():
-        out[azure_gpt.PLATFORM_NAME] = _ask_azure_gpt
-    return out
+    """Platforms that are set up right now."""
+    return dict(PLATFORMS)
 
 
 def platform_status() -> dict:
@@ -101,7 +90,7 @@ def ask_assistants(brand: Brand) -> list[dict]:
                 got.append({"platform": platform, "query": q, "answer": answer, "sources": urls,
                             "mentioned": _mentioned(brand, answer, urls)})
         except Exception as e:
-            if platform == "Claude (web search)":
+            if platform == CORE_PLATFORM:
                 raise  # the core measurement; without it there is no score
             LAST_ERRORS[platform] = str(e)[:300]  # drop this AI's partial answers, never score a half run
             continue
@@ -205,14 +194,12 @@ def measure(brand: Brand, source: str = "manual", audit: dict | None = None) -> 
     from . import site_audit, store
     from datetime import datetime
     cost_before = llm.usage_summary()["cost_usd"]
-    azure_before = dict(_azure_tokens)
     facts = audit if audit is not None else site_audit.audit(brand.get("website", ""))
     answers = ask_assistants(brand)
     result = score(brand, facts, answers)
     result["source"] = source
     result["measured_at"] = datetime.now().isoformat(timespec="seconds")
-    result["cost_usd"] = round(llm.usage_summary()["cost_usd"] - cost_before, 4)  # Claude only
-    result["azure_tokens"] = {k: _azure_tokens[k] - azure_before[k] for k in _azure_tokens}
+    result["cost_usd"] = round(llm.usage_summary()["cost_usd"] - cost_before, 4)  # estimate, Azure bills it
     result["platform_errors"] = dict(LAST_ERRORS)
     store.add_geo_snapshot(brand.slug, result)
     return result

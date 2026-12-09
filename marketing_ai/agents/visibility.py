@@ -116,7 +116,7 @@ def _geo(brand: Brand, facts: dict) -> list[dict]:
     )
 
     rows = "\n\n".join(
-        f"{'YES' if r['mentioned'] else 'NO '}  {r['query']}  [{r.get('platform') or 'Claude (web search)'}]\n"
+        f"{'YES' if r['mentioned'] else 'NO '}  {r['query']}  [{r.get('platform') or 'Claude (web search, older checks)'}]\n"
         f"     Recommended instead: {', '.join(r['businesses']) or 'none named'}\n"
         f"     Pages the AI read: {', '.join(r['sources'][:5]) or 'none'}"
         for r in result["answers"]

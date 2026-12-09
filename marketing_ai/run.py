@@ -46,7 +46,7 @@ def run_agents(slugs: list[str], agents: list[str], log=print) -> dict:
 
     usage = llm.usage_summary()
     store.add_run(run_id, slugs, agents, total, failures, usage)
-    log(f"Estimated cost: ${usage['cost_usd']:.2f} ({usage['calls']} Claude calls, "
+    log(f"Estimated cost: ${usage['cost_usd']:.2f} ({usage['calls']} AI calls, "
         f"{usage['searches']} web searches, {usage['model']})")
     return {"run_id": run_id, "drafts": total, "failures": failures, "usage": usage}
 

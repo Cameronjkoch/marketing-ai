@@ -2,7 +2,7 @@
 
 1. Number check (free, deterministic): every price, percent, year, or count in a
    draft must appear somewhere in the client's facts. Anything else is flagged.
-2. Claim check (one Claude call per agent run): a second pass reads each draft
+2. Claim check (one AI call per agent run): a second pass reads each draft
    against the fact sheet and lists any claim about the business it can't back up,
    plus risky wording like guarantees or "#1".
 """

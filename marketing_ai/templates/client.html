@@ -133,8 +133,7 @@
           {% endif %}
           <p class="mono xs soft">Measured {{ (geo.measured_at or history[-1].created_at).replace('T', ' ')[:16] }}
             {%- if geo.source %} · {{ {'weekly': 'weekly check', 'manual': 'checked by hand', 'agent': 'Visibility agent'}.get(geo.source, geo.source) }}{% endif %}
-            {%- if not solo and geo.cost_usd %} · ${{ '%.2f'|format(geo.cost_usd) }} Claude{% endif %}
-            {%- if not solo and geo.azure_tokens and geo.azure_tokens.input %} · {{ '{:,}'.format(geo.azure_tokens.input + geo.azure_tokens.output) }} Azure tokens{% endif %}</p>
+            {%- if not solo and geo.cost_usd %} · about ${{ '%.2f'|format(geo.cost_usd) }} AI cost{% endif %}</p>
           {% for p, err in (geo.platform_errors or {}).items() %}<div class="note bad" style="margin-top:8px">{{ icon('alert') }}<div><b>{{ p }} failed, so it isn't in the score.</b> {{ err }}</div></div>{% endfor %}
           <p>Every point below says where it came from. Nothing is estimated.</p>
         </div>

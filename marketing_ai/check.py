@@ -51,7 +51,7 @@ def run(url: str, name: str = "", questions: list[str] | None = None, log=print)
     answers, cost = [], 0.0
     if name.strip() and questions:
         llm.reset_usage()
-        log(f"Asking Claude with live web search {len(questions)} buyer question{'s' if len(questions) != 1 else ''}")
+        log(f"Asking AI with live web search {len(questions)} buyer question{'s' if len(questions) != 1 else ''}")
         answers = geo.ask_assistants(brand)
         cost = llm.usage_summary()["cost_usd"]
         log(f"AI answers done. Estimated cost ${cost:.2f}")

@@ -96,7 +96,7 @@
       <div class="t">
         <b>{{ 'GEO score' if r.ai_measured else 'Site readiness' }}</b>
         <span class="mono small muted">{{ r.points }} of {{ r.max_points }} points</span>
-        <p>{% if r.ai_measured %}Includes whether Claude recommended the business for {{ r.questions|length }} buyer question{{ 's' if r.questions|length != 1 }}.
+        <p>{% if r.ai_measured %}Includes whether a ChatGPT model recommended the business for {{ r.questions|length }} buyer question{{ 's' if r.questions|length != 1 }}.
            {% else %}How ready the site is for Google and AI answers. AI visibility wasn't tested, so it isn't in the score.{% endif %}</p>
       </div>
     </div>

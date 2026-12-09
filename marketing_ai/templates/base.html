@@ -251,7 +251,7 @@
 
     <div class="side-foot">
       {% if is_admin %}{% if mock %}<span class="mode mock" title="Fake output, no API cost">mock mode</span>
-      {% else %}<span class="mode" title="Real Claude calls">live</span>{% endif %}{% endif %}
+      {% else %}<span class="mode" title="Real AI calls">live</span>{% endif %}{% endif %}
       <button class="iconbtn" type="button" onclick="toggleTheme()" aria-label="Switch light or dark theme">
         <span class="moon">{{ icon('moon', 15) }}</span><span class="sun">{{ icon('sun', 15) }}</span></button>
       {% if login_enabled %}

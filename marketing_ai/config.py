@@ -31,8 +31,6 @@ def seed_storage():
             shutil.copytree(src, dest)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-MODEL = os.getenv("MARKETING_AI_MODEL", "claude-opus-5-5")
-WORKSPACE_ID = os.getenv("ANTHROPIC_WORKSPACE_ID", "").strip()
 
 
 def mock_mode() -> bool:

@@ -17,10 +17,10 @@ which can get a business in trouble. Here:
   word. We check each quote against the pages we downloaded. Facts that can't be proven go
   on an "ask the client" list instead of into the copy.
 - **Every draft is fact checked.** A free check flags any price, percent, or number that isn't
-  in the client's facts. A second Claude pass lists any claim it can't back up, plus risky
+  in the client's facts. A second AI pass lists any claim it can't back up, plus risky
   wording like guarantees or "#1". Flags show in red in the dashboard.
 - **The GEO score only counts what was measured.** We only report AI platforms we actually
-  asked (Claude with live web search). ChatGPT, Perplexity, Gemini and Copilot show as
+  asked (a ChatGPT model on Azure, with live web search). Claude, Perplexity, Gemini and Copilot show as
   "not measured" instead of a made-up number. Each point in the score says where it came from.
 - **Three agents, not nine.** Visibility (SEO + GEO), Content (email, Instagram, LinkedIn,
   toggled per client), and Ads.
@@ -33,7 +33,7 @@ Nothing is published automatically. Every draft waits for a person to approve it
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env      # then paste your Claude API key into .env
+cp .env.example .env      # then paste your Azure AI endpoint and key into .env
 ```
 
 ## Use

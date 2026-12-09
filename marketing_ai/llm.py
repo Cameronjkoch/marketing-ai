@@ -1,30 +1,28 @@
-"""Thin wrapper around the Claude API used by every agent.
+"""Thin wrapper around the AI model every agent uses: a GPT model deployed on Azure AI Foundry.
 
 Two call shapes:
-  research()   free-text answer plus the URLs it cited, optionally with web search
+  research()   free-text answer plus the URLs it cited, optionally with live web search
   structured() JSON that matches a schema, via structured outputs
 
-Both opt into server-side refusal fallbacks so a declined request is retried
-on Anthropic's recommended fallback model instead of failing the run.
-Every call's token usage is tallied so the dashboard can show cost per run.
+Settings (.env locally, Environment tab on Render), shared with azure_gpt.py:
+  AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT (e.g. gpt-5-mini)
+
+Every call's token usage is tallied so the dashboard can show an estimated cost per run.
 """
+import copy
 import json
 import threading
 
-import anthropic
+from . import azure_gpt, config
 
-from . import config
-
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
-WEB_SEARCH_TOOL = {"type": "web_search_20260209", "name": "web_search", "max_uses": 6}
-
-# $ per million tokens (input, output). Web search is billed per search.
+# Estimated $ per million tokens (input, output), from OpenAI's list prices. Azure's bill is the truth.
 PRICES = {
-    "claude-opus-5-5": (4.00, 20.00),
-    "claude-sonnet-5-5": (2.00, 10.00),
-    "claude-haiku-5-5": (0.10, 0.50),
+    "gpt-5": (1.25, 10.00),
+    "gpt-5-mini": (0.25, 2.00),
+    "gpt-5-nano": (0.05, 0.40),
 }
-WEB_SEARCH_PRICE = 10.00 / 1000
+WEB_SEARCH_PRICE = 10.00 / 1000  # per search, estimate
+EFFORTS = {"minimal": "minimal", "low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}
 
 _client = None
 _usage_lock = threading.Lock()
@@ -35,12 +33,17 @@ class AgentError(RuntimeError):
     pass
 
 
-def _get_client() -> anthropic.Anthropic:
+def model_name() -> str:
+    return azure_gpt.settings()["deployment"] or "not set"
+
+
+def _get_client():
     global _client
     if _client is None:
-        # Org-level keys need a workspace header. Workspace-scoped keys don't.
-        headers = {"anthropic-workspace-id": config.WORKSPACE_ID} if config.WORKSPACE_ID else None
-        _client = anthropic.Anthropic(default_headers=headers)
+        if not azure_gpt.configured():
+            raise AgentError("The AI model isn't set up. Add AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY "
+                             "and AZURE_OPENAI_DEPLOYMENT to the server settings.")
+        _client = azure_gpt._client().with_options(timeout=300)
     return _client
 
 
@@ -53,110 +56,118 @@ def reset_usage():
 def usage_summary() -> dict:
     with _usage_lock:
         u = dict(_usage)
-    price_in, price_out = PRICES.get(config.MODEL, PRICES["claude-opus-5-5"])
+    name = model_name()
+    price_in, price_out = next((p for m, p in sorted(PRICES.items(), key=lambda x: -len(x[0])) if name.startswith(m)),
+                               PRICES["gpt-5-mini"])
     u["cost_usd"] = round(
         u["input"] / 1e6 * price_in + u["output"] / 1e6 * price_out + u["searches"] * WEB_SEARCH_PRICE, 4)
-    u["model"] = config.MODEL
+    u["model"] = name
     return u
 
 
-def _record(response):
-    usage = response.usage
-    searches = 0
-    if getattr(usage, "server_tool_use", None):
-        searches = usage.server_tool_use.web_search_requests or 0
+def add_usage(input_tokens: int, output_tokens: int, searches: int = 0):
+    """For calls made outside this file (azure_gpt.ask), so run costs stay complete."""
     with _usage_lock:
-        _usage["input"] += (usage.input_tokens or 0) + (usage.cache_read_input_tokens or 0) \
-            + (usage.cache_creation_input_tokens or 0)
-        _usage["output"] += usage.output_tokens or 0
+        _usage["input"] += input_tokens or 0
+        _usage["output"] += output_tokens or 0
+        _usage["searches"] += searches
+        _usage["calls"] += 1
+
+
+def _record(response):
+    usage = getattr(response, "usage", None)
+    searches = sum(1 for item in (response.output or []) if getattr(item, "type", "") == "web_search_call")
+    with _usage_lock:
+        _usage["input"] += getattr(usage, "input_tokens", 0) or 0
+        _usage["output"] += getattr(usage, "output_tokens", 0) or 0
         _usage["searches"] += searches
         _usage["calls"] += 1
 
 
 def _create(**kwargs):
+    import openai
     try:
-        response = _get_client().beta.messages.create(
-            model=config.MODEL,
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-            cache_control={"type": "ephemeral"},
-            **kwargs,
-        )
-    except anthropic.AuthenticationError as e:
-        raise AgentError("Invalid or missing ANTHROPIC_API_KEY. Check your .env file.") from e
-    except anthropic.RateLimitError as e:
-        raise AgentError("Rate limited by the Claude API. Wait a minute and rerun.") from e
-    except anthropic.APIStatusError as e:
-        raise AgentError(f"Claude API error {e.status_code}: {e.message}") from e
-    except anthropic.APIConnectionError as e:
-        raise AgentError("Could not reach the Claude API. Check your internet connection.") from e
+        response = _get_client().responses.create(model=azure_gpt.settings()["deployment"], **kwargs)
+    except openai.AuthenticationError as e:
+        raise AgentError("Azure turned down the AI key. Check AZURE_OPENAI_API_KEY in the server settings.") from e
+    except openai.NotFoundError as e:
+        raise AgentError("Azure couldn't find the AI model. Check AZURE_OPENAI_DEPLOYMENT and AZURE_OPENAI_ENDPOINT.") from e
+    except openai.RateLimitError as e:
+        raise AgentError("Azure's rate limit for the AI model was hit. Wait a minute and rerun.") from e
+    except openai.APIStatusError as e:
+        raise AgentError(f"Azure AI error {e.status_code}: {str(e)[:300]}") from e
+    except openai.APIConnectionError as e:
+        raise AgentError("Could not reach Azure. Check the internet connection and AZURE_OPENAI_ENDPOINT.") from e
     _record(response)
+    if response.status == "incomplete":
+        why = getattr(response.incomplete_details, "reason", "") if response.incomplete_details else ""
+        if why == "content_filter":
+            raise AgentError("Azure's content filter blocked this request.")
+        raise AgentError("The AI's answer was cut off. Ask for fewer items per run.")
     return response
 
 
-def _check_stop(response):
-    if response.stop_reason == "refusal":
-        detail = response.stop_details.explanation if response.stop_details else ""
-        raise AgentError(f"Claude declined this request. {detail}".strip())
-    if response.stop_reason == "max_tokens":
-        raise AgentError("Response was cut off at max_tokens. Ask for fewer items per run.")
-
-
-def _text(response) -> str:
-    return "".join(b.text for b in response.content if b.type == "text").strip()
-
-
 def _cited_urls(response) -> list[str]:
-    """URLs the answer cited, or if it cited none, the search results it read."""
-    cited, read = [], []
-    for block in response.content:
-        for c in getattr(block, "citations", None) or []:
-            url = getattr(c, "url", None)
-            if url and url not in cited:
-                cited.append(url)
-        if block.type == "web_search_tool_result" and isinstance(block.content, list):
-            read += [r.url for r in block.content if getattr(r, "url", None) and r.url not in read]
-    return cited or read
+    urls = []
+    for item in response.output or []:
+        for part in getattr(item, "content", None) or []:
+            for ann in getattr(part, "annotations", None) or []:
+                url = getattr(ann, "url", None)
+                if url and url not in urls:
+                    urls.append(url)
+    return urls
 
 
 def research(system: str, prompt: str, web: bool = False, effort: str = "medium") -> tuple[str, list[str]]:
     """Returns (answer text, URLs the answer cited)."""
     if config.mock_mode():
         return f"[mock research] {prompt[:120]}", []
+    response = _create(
+        instructions=system,
+        input=prompt,
+        tools=[{"type": "web_search"}] if web else [],
+        reasoning={"effort": "low" if web and effort == "minimal" else EFFORTS.get(effort, "medium")},
+        max_output_tokens=32000,
+    )
+    return (response.output_text or "").strip(), _cited_urls(response)
 
-    messages = [{"role": "user", "content": prompt}]
-    tools = [WEB_SEARCH_TOOL] if web else []
-    text, urls = "", []
-    # Web search can pause a long turn. Resume it a few times before giving up.
-    for _ in range(4):
-        response = _create(
-            max_tokens=16000,
-            system=system,
-            messages=messages,
-            tools=tools,
-            output_config={"effort": effort},
-        )
-        _check_stop(response)
-        text += _text(response)
-        urls += [u for u in _cited_urls(response) if u not in urls]
-        if response.stop_reason != "pause_turn":
-            return text, urls
-        messages.append({"role": "assistant", "content": response.content})
-    raise AgentError("Web research kept pausing. Try again later.")
+
+def _strict(schema: dict) -> dict:
+    """OpenAI strict mode wants every object closed and every key listed as required."""
+    s = copy.deepcopy(schema)
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object" and "properties" in node:
+                node["additionalProperties"] = False
+                node["required"] = list(node["properties"])
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(s)
+    return s
 
 
 def structured(system: str, prompt: str, schema: dict, effort: str = "medium") -> dict:
     if config.mock_mode():
         return _mock_from_schema(schema)
-
     response = _create(
-        max_tokens=16000,
-        system=system,
-        messages=[{"role": "user", "content": prompt}],
-        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+        instructions=system,
+        input=prompt,
+        reasoning={"effort": EFFORTS.get(effort, "medium")},
+        text={"format": {"type": "json_schema", "name": "result", "schema": _strict(schema), "strict": True}},
+        max_output_tokens=32000,
     )
-    _check_stop(response)
-    return json.loads(_text(response))
+    for item in response.output or []:
+        for part in getattr(item, "content", None) or []:
+            if getattr(part, "type", "") == "refusal":
+                raise AgentError(f"The AI declined this request. {part.refusal}".strip())
+    try:
+        return json.loads(response.output_text)
+    except (json.JSONDecodeError, TypeError) as e:
+        raise AgentError("The AI returned an answer that wasn't valid JSON. Run it again.") from e
 
 
 def _mock_from_schema(schema: dict, name: str = "value"):

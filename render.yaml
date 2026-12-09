@@ -27,12 +27,12 @@ services:
         generateValue: true
       - key: APP_PASSWORD      # 12+ characters. The app refuses to start without it.
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: AZURE_OPENAI_ENDPOINT
         sync: false
-      - key: ANTHROPIC_WORKSPACE_ID
+      - key: AZURE_OPENAI_API_KEY
         sync: false
-      - key: MARKETING_AI_MODEL
-        value: claude-opus-5-5
+      - key: AZURE_OPENAI_DEPLOYMENT
+        value: gpt-5-mini
       - key: MARKETING_AI_MOCK
         value: "0"
       - key: EMAIL_DRY_RUN     # stays on until a test send looks right
