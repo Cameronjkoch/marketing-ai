@@ -1,22 +1,51 @@
 {% extends "base.html" %}
-{% block title %}Sign in · Ravenmark{% endblock %}
+{% block title %}{{ 'Start your free trial' if signup else 'Sign in' }} · Ravenmark{% endblock %}
 {% block body %}{% from "_icons.html" import icon %}
 <style>
-  .login { max-width: 380px; margin: 12vh auto 0; }
+  .login { max-width: 400px; margin: 11vh auto 0; }
   .login .brand { padding: 0; margin-bottom: 26px; }
   .login form { display: grid; gap: 14px; }
   .login input { width: 100%; height: 42px; font-size: 15px; }
   .login .btn { justify-content: center; }
+  .login .alt { margin-top: 18px; font-size: 13.5px; color: var(--mute); text-align: center; }
+  .login details { margin-top: 18px; font-size: 13px; color: var(--soft); }
+  .login details summary { cursor: pointer; }
+  .login details form { margin-top: 10px; }
+  .sent { text-align: center; }
+  .sent .tile { margin: 0 auto 12px; }
+  .devlink { word-break: break-all; font-size: 12.5px; }
 </style>
 <div class="login">
-  <div class="brand"><span class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M14 40c6-14 18-22 34-22l-8 7 10 1-12 6c-4 8-12 12-24 12l6-6z" fill="currentColor"/><circle cx="38" cy="27" r="2.6" fill="var(--accent)"/></svg></span><span><b>Ravenmark</b><small>Sign in to continue</small></span></div>
+  <div class="brand"><span class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M14 40c6-14 18-22 34-22l-8 7 10 1-12 6c-4 8-12 12-24 12l6-6z" fill="currentColor"/><circle cx="38" cy="27" r="2.6" fill="var(--accent)"/></svg></span><span><b>Ravenmark</b><small>Marketing that checks its facts</small></span></div>
   <div class="card">
-    <h1 style="font-size:22px;margin-bottom:16px">Sign in</h1>
-    {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
-    <form method="post">
-      <label class="field">Password<input type="password" name="password" autocomplete="current-password" autofocus required></label>
-      <button class="btn primary lg">Sign in {{ icon('arrow', 15) }}</button>
-    </form>
+    {% if sent_to %}
+      <div class="sent">
+        <div class="tile plain">{{ icon('send', 18) }}</div>
+        <h1 style="font-size:22px;margin-bottom:8px">Check your email</h1>
+        <p class="small muted" style="margin:0">We sent a sign-in link to <b>{{ sent_to }}</b>. It works once, for 15 minutes. If it isn't there in a minute, check your junk folder.</p>
+        {% if dev_link %}<div class="note warn" style="margin-top:16px;text-align:left">{{ icon('alert') }}<div><b>Local testing only.</b> Email isn't set up, so here's the link. <a class="devlink" href="{{ dev_link }}">{{ dev_link }}</a></div></div>{% endif %}
+      </div>
+    {% else %}
+      <h1 style="font-size:22px;margin-bottom:6px">{{ 'Start your 7-day free trial' if signup else 'Sign in' }}</h1>
+      <p class="small muted" style="margin:0 0 16px">{{ 'Enter your email and we will send you a link to get started. No password needed.' if signup else 'Enter your email and we will send you a sign-in link. No password needed.' }}</p>
+      {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
+      <form method="post">
+        <label class="field">Email<input type="email" name="email" autocomplete="email" autofocus required placeholder="you@business.com"></label>
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button class="btn primary lg">Email me a link {{ icon('arrow', 15) }}</button>
+      </form>
+      {% if password_login %}
+      <details>
+        <summary>Admin password</summary>
+        <form method="post">
+          <input type="password" name="password" autocomplete="current-password" aria-label="Admin password" required>
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+          <button class="btn">Sign in with password</button>
+        </form>
+      </details>
+      {% endif %}
+    {% endif %}
   </div>
+  <div class="alt">{% if signup %}Already have an account? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New to Ravenmark? <a href="{{ url_for('signup') }}">Start a free trial</a>{% endif %}</div>
 </div>
 {% endblock %}

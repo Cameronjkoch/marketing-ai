@@ -12,7 +12,7 @@ import re
 from datetime import date
 
 from . import brand as brands
-from . import llm, site_audit
+from . import config, llm, site_audit
 
 SOURCED = {
     "type": "array",
@@ -122,7 +122,17 @@ def slugify(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40]
 
 
-def onboard(url: str, slug: str = "", city: str = "", log=print) -> str:
+def unique_slug(slug: str) -> str:
+    """A folder name no other business uses, so one customer can never overwrite another's."""
+    base = slug or "business"
+    n, out = 1, base
+    while (config.CLIENTS_DIR / out).exists():
+        n += 1
+        out = f"{base[:36]}-{n}"
+    return out
+
+
+def onboard(url: str, slug: str = "", city: str = "", log=print, unique: bool = False) -> str:
     log(f"Reading {url} ...")
     pages = site_audit.crawl(url)
     if not pages:
@@ -155,6 +165,8 @@ def onboard(url: str, slug: str = "", city: str = "", log=print) -> str:
 
     name = facts["name"].strip() or slug
     slug = slug or slugify(name)
+    if unique:
+        slug = unique_slug(slug)
     first = lambda k: sourced[k][0]["value"] if sourced[k] else ""
     values = lambda k: [i["value"] for i in sourced[k]]
 

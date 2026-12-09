@@ -148,8 +148,10 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     return msg
 
 
-def _deliver(messages: list[EmailMessage]) -> dict:
+def _deliver(messages: list[EmailMessage], force_real: bool = False) -> dict:
     s = smtp_settings()
+    if force_real and s["host"] and s["from"]:
+        s["dry_run"] = False  # only for Ravenmark's own emails, never client newsletters
     log = {"mode": "dry run" if s["dry_run"] else "smtp", "sent": 0, "failed": [], "at": datetime.now().isoformat(timespec="seconds")}
     if s["dry_run"]:
         OUTBOX.mkdir(parents=True, exist_ok=True)
@@ -180,6 +182,30 @@ def _deliver(messages: list[EmailMessage]) -> dict:
             except smtplib.SMTPException as e:
                 log["failed"].append(f"{m['To']}: {e}")
     return log
+
+
+def system_email_ready() -> bool:
+    s = smtp_settings()
+    return bool(s["host"] and s["from"])
+
+
+def send_system(to: str, subject: str, text: str) -> bool:
+    """Ravenmark's own emails (sign-in links). These go out for real whenever SMTP is set up,
+    even while EMAIL_DRY_RUN keeps client newsletters from sending. Returns False if SMTP isn't set up."""
+    if not system_email_ready():
+        return False
+    s = smtp_settings()
+    msg = EmailMessage()
+    msg["From"] = formataddr(("Ravenmark", s["from"]))
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=s["from"].split("@")[-1])
+    msg.set_content(text)
+    log = _deliver([msg], force_real=True)
+    if log["failed"]:
+        raise RuntimeError(log["failed"][0])
+    return True
 
 
 def send_draft(draft: dict, brand: Brand) -> dict:

@@ -228,12 +228,13 @@
       <a href="{{ url_for('client', slug=current_client) }}" class="{% if request.endpoint in ('client', 'doc', 'voice_page') %}on{% endif %}">
         {{ icon('grid') }} Overview</a>
       {% endif %}
-      <a href="{{ url_for('check_page') }}" class="{% if request.endpoint in ('check_page', 'check_report') %}on{% endif %}">{{ icon('globe') }} Site check</a>
-      <a href="{{ url_for('onboard_page') }}" class="{% if request.endpoint == 'onboard_page' %}on{% endif %}">{{ icon('plus') }} New client</a>
+      {% if is_admin %}<a href="{{ url_for('check_page') }}" class="{% if request.endpoint in ('check_page', 'check_report') %}on{% endif %}">{{ icon('globe') }} Site check</a>{% endif %}
+      {% if can_add_client %}<a href="{{ url_for('onboard_page') }}" class="{% if request.endpoint == 'onboard_page' %}on{% endif %}">{{ icon('plus') }} {{ 'New client' if is_admin else 'Add your business' }}</a>{% endif %}
+      {% if me %}<a href="{{ url_for('billing_page') }}" class="{% if request.endpoint == 'billing_page' %}on{% endif %}">{{ icon('file') }} Billing</a>{% endif %}
     </nav>
 
     <div class="clients">
-      <div class="label">Clients</div>
+      <div class="label">{{ 'Clients' if is_admin else 'Your business' }}</div>
       <nav class="navlist" aria-label="Clients">
         {% for c in all_clients %}
         <a href="{{ url_for('client', slug=c) }}" class="{% if current_client == c and request.endpoint != 'index' %}on{% endif %}">
@@ -245,8 +246,8 @@
     </div>
 
     <div class="side-foot">
-      {% if mock %}<span class="mode mock" title="Fake output, no API cost">mock mode</span>
-      {% else %}<span class="mode" title="Real Claude calls">live</span>{% endif %}
+      {% if is_admin %}{% if mock %}<span class="mode mock" title="Fake output, no API cost">mock mode</span>
+      {% else %}<span class="mode" title="Real Claude calls">live</span>{% endif %}{% endif %}
       <button class="iconbtn" type="button" onclick="toggleTheme()" aria-label="Switch light or dark theme">
         <span class="moon">{{ icon('moon', 15) }}</span><span class="sun">{{ icon('sun', 15) }}</span></button>
       {% if login_enabled %}
