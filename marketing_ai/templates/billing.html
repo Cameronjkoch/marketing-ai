@@ -64,7 +64,7 @@
 {% if u %}
 <section class="card" id="password" style="margin-top:20px">
   <h2 style="margin:0 0 4px">{{ 'Change your password' if u.password_hash else 'Set a password' }}</h2>
-  <p class="small muted" style="margin:0 0 14px">{% if u.password_hash %}Sign in with your email and password. The email link always works too.{% else %}So you can sign in without waiting for an email. The email link keeps working too.{% endif %}</p>
+  <p class="small muted" style="margin:0 0 14px">{% if reset_ok and u.password_hash %}You opened a reset link, so you can choose a new password without the old one.{% elif u.password_hash %}You sign in with your email and this password.{% else %}You'll use this with your email to sign in.{% endif %}</p>
   <form method="post" action="{{ url_for('account_password') }}" style="display:grid;gap:12px;max-width:380px">
     <input type="email" name="username" value="{{ u.email }}" autocomplete="username" hidden>
     {% if u.password_hash and not reset_ok %}<label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}

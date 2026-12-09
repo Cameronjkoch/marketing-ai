@@ -45,7 +45,7 @@ _link_ips: dict[str, list[float]] = {}  # ip -> recent sign-in link requests
 _pw_ips: dict[str, list[float]] = {}  # ip -> recent wrong passwords
 _pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
 
-PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "healthz", "static", "stripe_webhook"}
+PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook"}
 NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
 ADMIN_ONLY = {"check_page", "check_report"}
 
@@ -144,84 +144,128 @@ def _next_url(default: str) -> str:
     return nxt if nxt.startswith("/") and not nxt.startswith("//") else default
 
 
+def _send_link(email: str, purpose: str, next_path: str = "") -> tuple[str, str]:
+    """Email a one-time link. purpose is confirm, reset or exists. Returns (dev_link, error)."""
+    ip = request.remote_addr or "?"
+    if not _rate_ok(_link_ips, ip, 10) or accounts.recent_link_count(email) >= 3:
+        return "", "Too many emails. Wait 15 minutes and try again."
+    _link_ips.setdefault(ip, []).append(time.time())
+    token = accounts.make_link_token(email)
+    link = public_url(url_for("login_verify", token=token, next=next_path or None))
+    words = {
+        "confirm": ("Confirm your email", "Confirm your email to finish setting up your Ravenmark account.", "CONFIRM EMAIL"),
+        "reset": ("Reset your password", "Tap the button to choose a new password.", "RESET PASSWORD"),
+        "exists": ("You already have an account", "Someone tried to sign up with this email, but you already have a Ravenmark account. "
+                   "Tap the button to sign in and choose a new password.", "SIGN IN"),
+    }[purpose]
+    subject, line, button = words
+    body = f"{line} The link works once, for {accounts.LINK_MINUTES} minutes.\n\n{link}\n\nIf you didn't ask for this, ignore this email."
+    html = (
+        '<div style="background:#0b0b0d;padding:40px 16px;font-family:Helvetica,Arial,sans-serif">'
+        '<div style="max-width:440px;margin:0 auto;background:#16141a;border:1px solid #2a2730;border-radius:12px;padding:32px;color:#f2ede4">'
+        '<div style="font-weight:700;letter-spacing:.18em;font-size:13px;margin-bottom:24px">RAVENMARK</div>'
+        f'<div style="font-size:22px;font-weight:700;margin-bottom:10px">{subject}</div>'
+        f'<div style="color:#a8a29a;font-size:15px;line-height:1.5;margin-bottom:26px">{line} It works once, for {accounts.LINK_MINUTES} minutes.</div>'
+        f'<a href="{link}" style="display:inline-block;background:#f2ede4;color:#0b0b0d;text-decoration:none;font-weight:700;'
+        f'font-size:14px;letter-spacing:.08em;padding:14px 22px;border-radius:6px">{button}</a>'
+        '<div style="color:#6f6a63;font-size:13px;line-height:1.5;margin-top:28px">If you did not ask for this, ignore this email. '
+        'Nothing changes without this button.</div></div></div>')
+    try:
+        if not mailer.send_system(email, f"Ravenmark: {subject.lower()}", body, html=html):
+            if config.PRODUCTION:
+                raise RuntimeError("Email isn't set up on the server.")
+            return link, ""  # local testing without email: show the link on the page instead
+        return "", ""
+    except Exception as e:
+        traceback.print_exc()
+        return "", (f"We couldn't send the email. {e}" if not config.PRODUCTION else "We couldn't send the email. Try again in a minute.")
+
+
+def _auth_page(mode: str, **kw):
+    kw.setdefault("error", "")
+    return render_template("login.html", mode=mode, password_login=bool(config.APP_PASSWORD), next=_next_url(""),
+                           min_pw=accounts.MIN_PASSWORD, bare=True, **kw)
+
+
 @app.route("/login", methods=["GET", "POST"])
-def login(signup: bool = False):
+def login():
     if open_locally():
         return redirect(url_for("home"))
-    error, sent_to, dev_link = "", "", ""
-    if request.method == "POST":
-        ip = request.remote_addr or "?"
-        email = accounts.normalize_email(request.form.get("email", ""))
-        if request.form.get("admin_password") is not None:  # shared admin password sign-in
-            recent = [t for t in _failed.get(ip, []) if time.time() - t < 300]
-            everyone = sum(1 for ts in _failed.values() for t in ts if time.time() - t < 300)
-            if not config.APP_PASSWORD:
-                error = "Password sign-in is turned off."
-            elif len(recent) >= 5 or everyone >= 30:
-                error = "Too many tries. Wait 5 minutes and try again."
-            elif hmac.compare_digest(request.form.get("admin_password", "").encode(), config.APP_PASSWORD.encode()):
-                _failed.pop(ip, None)
-                session.clear()
-                session.permanent = True
-                session["ok"] = True
-                return redirect(_next_url(url_for("home")))
-            else:
-                _failed[ip] = recent + [time.time()]
-                error = "Wrong password."
-        elif request.form.get("password"):  # the person's own password
-            mine = [t for t in _pw_failed.get(email, []) if time.time() - t < 900]
-            if not mailer.EMAIL_RE.match(email):
-                error = "Enter a valid email address."
-            elif not _rate_ok(_pw_ips, ip, 20) or len(mine) >= 8:
-                error = "Too many tries. Wait 15 minutes, or leave the password blank to get a sign-in link."
-            else:
-                user = accounts.check_password(email, request.form["password"])
-                if user:
-                    _pw_failed.pop(email, None)
-                    _sign_in(user)
-                    if not accounts.has_access(user) and not accounts.is_admin(user):
-                        return redirect(url_for("billing_page"))
-                    return redirect(_next_url(url_for("home")))
-                _pw_failed[email] = mine + [time.time()]
-                _pw_ips.setdefault(ip, []).append(time.time())
-                error = "Wrong email or password. Leave the password blank to get a sign-in link instead."
-        else:
-            if not mailer.EMAIL_RE.match(email):
-                error = "Enter a valid email address."
-            elif not _rate_ok(_link_ips, ip, 10) or accounts.recent_link_count(email) >= 3:
-                error = "Too many sign-in emails. Wait 15 minutes and try again."
-            else:
-                _link_ips.setdefault(ip, []).append(time.time())
-                token = accounts.make_link_token(email)
-                link = public_url(url_for("login_verify", token=token, next=_next_url("") or None))
-                body = (f"Here is your Ravenmark sign-in link. It works once, for {accounts.LINK_MINUTES} minutes.\n\n"
-                        f"{link}\n\nIf you didn't ask for this, ignore this email. Nobody can sign in without the link.")
-                html = (
-                    '<div style="background:#0b0b0d;padding:40px 16px;font-family:Helvetica,Arial,sans-serif">'
-                    '<div style="max-width:440px;margin:0 auto;background:#16141a;border:1px solid #2a2730;border-radius:12px;padding:32px;color:#f2ede4">'
-                    '<div style="font-weight:700;letter-spacing:.18em;font-size:13px;margin-bottom:24px">RAVENMARK</div>'
-                    '<div style="font-size:22px;font-weight:700;margin-bottom:10px">Sign in to Ravenmark</div>'
-                    f'<div style="color:#a8a29a;font-size:15px;line-height:1.5;margin-bottom:26px">Tap the button to sign in. It works once, for {accounts.LINK_MINUTES} minutes.</div>'
-                    f'<a href="{link}" style="display:inline-block;background:#f2ede4;color:#0b0b0d;text-decoration:none;font-weight:700;'
-                    'font-size:14px;letter-spacing:.08em;padding:14px 22px;border-radius:6px">SIGN IN</a>'
-                    '<div style="color:#6f6a63;font-size:13px;line-height:1.5;margin-top:28px">If you did not ask for this, ignore this email. '
-                    'Nobody can sign in without it.</div></div></div>')
-                try:
-                    if not mailer.send_system(email, "Your Ravenmark sign-in link", body, html=html):
-                        if config.PRODUCTION:
-                            raise RuntimeError("Email isn't set up on the server.")
-                        dev_link = link  # local testing without SMTP: show the link instead of emailing it
-                    sent_to = email
-                except Exception as e:
-                    traceback.print_exc()
-                    error = f"We couldn't send the email. {e}" if not config.PRODUCTION else "We couldn't send the email. Try again in a minute."
-    return render_template("login.html", error=error, sent_to=sent_to, dev_link=dev_link, signup=signup, email=email if request.method == "POST" else "",
-                           password_login=bool(config.APP_PASSWORD), next=_next_url(""), bare=True)
+    if request.method == "GET":
+        return _auth_page("login", email="")
+    ip = request.remote_addr or "?"
+    email = accounts.normalize_email(request.form.get("email", ""))
+    if request.form.get("admin_password") is not None:  # shared admin password, tucked away on the page
+        recent = [t for t in _failed.get(ip, []) if time.time() - t < 300]
+        everyone = sum(1 for ts in _failed.values() for t in ts if time.time() - t < 300)
+        if not config.APP_PASSWORD:
+            return _auth_page("login", email="", error="Admin password sign-in is turned off.")
+        if len(recent) >= 5 or everyone >= 30:
+            return _auth_page("login", email="", error="Too many tries. Wait 5 minutes and try again.")
+        if hmac.compare_digest(request.form.get("admin_password", "").encode(), config.APP_PASSWORD.encode()):
+            _failed.pop(ip, None)
+            session.clear()
+            session.permanent = True
+            session["ok"] = True
+            return redirect(_next_url(url_for("home")))
+        _failed[ip] = recent + [time.time()]
+        return _auth_page("login", email="", error="Wrong admin password.")
+
+    mine = [t for t in _pw_failed.get(email, []) if time.time() - t < 900]
+    if not mailer.EMAIL_RE.match(email) or not request.form.get("password"):
+        return _auth_page("login", email=email, error="Enter your email and password.")
+    if not _rate_ok(_pw_ips, ip, 20) or len(mine) >= 8:
+        return _auth_page("login", email=email, error="Too many tries. Wait 15 minutes, or reset your password.")
+    user = accounts.check_password(email, request.form["password"])
+    if not user:
+        _pw_failed[email] = mine + [time.time()]
+        _pw_ips.setdefault(ip, []).append(time.time())
+        return _auth_page("login", email=email, error="Wrong email or password.")
+    _pw_failed.pop(email, None)
+    if not user["email_verified"]:
+        dev_link, err = _send_link(email, "confirm")
+        return _auth_page("sent", email=email, dev_link=dev_link, error=err,
+                          sent_why="Confirm your email first. We sent you a new link.")
+    _sign_in(user)
+    accounts.touch_login(user["id"])
+    if not accounts.has_access(user) and not accounts.is_admin(user):
+        return redirect(url_for("billing_page"))
+    return redirect(_next_url(url_for("home")))
 
 
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
-    return login(signup=True)
+    if open_locally():
+        return redirect(url_for("home"))
+    if request.method == "GET":
+        return _auth_page("signup", email="")
+    email = accounts.normalize_email(request.form.get("email", ""))
+    pw = request.form.get("password", "")
+    if not mailer.EMAIL_RE.match(email):
+        return _auth_page("signup", email=email, error="Enter a valid email address.")
+    if problem := accounts.password_problem(pw):
+        return _auth_page("signup", email=email, error=problem)
+    if pw != request.form.get("confirm_password", ""):
+        return _auth_page("signup", email=email, error="The two passwords don't match.")
+    made = accounts.create_unverified(email, pw)
+    # Same page either way, so nobody can use sign-up to find out who has an account.
+    dev_link, err = _send_link(email, "confirm" if made else "exists", "" if made else "/billing?reset=1")
+    return _auth_page("sent", email=email, dev_link=dev_link, error=err,
+                      sent_why="We sent you a link to confirm your email. Open it to finish setting up your account.")
+
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if request.method == "GET":
+        return _auth_page("forgot", email="")
+    email = accounts.normalize_email(request.form.get("email", ""))
+    if not mailer.EMAIL_RE.match(email):
+        return _auth_page("forgot", email=email, error="Enter a valid email address.")
+    dev_link, err = ("", "")
+    if accounts.get_by_email(email):
+        dev_link, err = _send_link(email, "reset", "/billing?reset=1")
+    return _auth_page("sent", email=email, dev_link=dev_link, error=err,
+                      sent_why="If that email has an account, we sent a link to reset the password.")
 
 
 @app.route("/login/verify", methods=["GET", "POST"])
@@ -232,11 +276,14 @@ def login_verify():
                                next=_next_url(""), bare=True)
     email = accounts.use_token(token)
     if not email:
-        flash("That sign-in link expired or was already used. Send yourself a new one.", "bad")
+        flash("That link expired or was already used. Sign in, or reset your password to get a new one.", "bad")
         return redirect(url_for("login"))
     user = accounts.get_or_create(email)
     _sign_in(user)
     session["link_at"] = time.time()  # lets them set a new password without the old one, for a few minutes
+    if not user.get("password_hash"):
+        flash("Choose a password so you can sign in with it from now on.")
+        return redirect(url_for("billing_page") + "#password")
     if not accounts.has_access(user) and not accounts.is_admin(user):
         return redirect(url_for("billing_page"))
     return redirect(_next_url(url_for("home")))

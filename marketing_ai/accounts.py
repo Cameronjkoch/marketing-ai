@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS users (
     trial_end TEXT,
     cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
     had_trial INTEGER NOT NULL DEFAULT 0,
-    password_hash TEXT
+    password_hash TEXT,
+    email_verified INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_users_customer ON users(stripe_customer_id);
 CREATE TABLE IF NOT EXISTS login_tokens (
@@ -56,8 +57,11 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(config.DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
-    if "password_hash" not in {r["name"] for r in conn.execute("PRAGMA table_info(users)")}:
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+    if "password_hash" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")  # accounts made before passwords
+    if "email_verified" not in cols:  # everyone before this signed in by email link, so they're verified
+        conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
     return conn
 
 
@@ -100,11 +104,29 @@ def get_by_customer(customer_id: str) -> dict | None:
 
 
 def get_or_create(email: str) -> dict:
+    """Used when someone opens an emailed link, which proves they own the address."""
     email = normalize_email(email)
     with connect() as conn:
         conn.execute("INSERT OR IGNORE INTO users (email, created_at) VALUES (?, ?)", (email, _now()))
-        conn.execute("UPDATE users SET last_login_at = ? WHERE email = ?", (_now(), email))
+        conn.execute("UPDATE users SET last_login_at = ?, email_verified = 1 WHERE email = ?", (_now(), email))
     return get_by_email(email)
+
+
+def create_unverified(email: str, pw: str) -> dict | None:
+    """Sign-up. Returns None if the email already has an account."""
+    from werkzeug.security import generate_password_hash
+    email = normalize_email(email)
+    with connect() as conn:
+        cur = conn.execute("INSERT OR IGNORE INTO users (email, created_at, password_hash, email_verified) VALUES (?, ?, ?, 0)",
+                           (email, _now(), generate_password_hash(pw)))
+        if cur.rowcount != 1:
+            return None
+    return get_by_email(email)
+
+
+def touch_login(user_id: int):
+    with connect() as conn:
+        conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (_now(), user_id))
 
 
 def update_user(user_id: int, **fields):

@@ -9,7 +9,7 @@
 <div class="login">
   <div class="card">
     {% if email %}
-      <h1 style="font-size:22px;margin-bottom:8px">Sign in to Ravenmark</h1>
+      <h1 style="font-size:22px;margin-bottom:8px">Continue to Ravenmark</h1>
       <p class="small muted" style="margin:0">as <b>{{ email }}</b></p>
       <form method="post" action="{{ url_for('login_verify') }}">
         <input type="hidden" name="token" value="{{ token }}">
@@ -18,8 +18,8 @@
       </form>
     {% else %}
       <h1 style="font-size:22px;margin-bottom:8px">This link expired</h1>
-      <p class="small muted" style="margin:0 0 16px">Sign-in links work once, for 15 minutes.</p>
-      <a class="btn primary lg" href="{{ url_for('login') }}">Send a new link</a>
+      <p class="small muted" style="margin:0 0 16px">Email links work once, for 15 minutes.</p>
+      <a class="btn primary lg" href="{{ url_for('login') }}">Go to sign in</a>
     {% endif %}
   </div>
 </div>

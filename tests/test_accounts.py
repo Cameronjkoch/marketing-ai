@@ -146,25 +146,63 @@ def test_other_peoples_jobs_are_hidden(env):
     assert env["as"](env["bob"]).get("/job/abc12345").status_code == 200
 
 
-def test_email_link_sign_in(env):
-    c = env["as"](None)
-    page = c.post("/login", data={"email": "New@Person.com"}, headers={"Host": "evil.example"}).get_data(as_text=True)
+def _link_from(page: str) -> str:
     link = re.search(r'href="(https://[^"]+/login/verify\?token=[^"]+)"', page).group(1)
-    assert link.startswith("https://app.ravenmarkx.com/")  # never the Host header
-    token = re.search(r"token=([\w-]+)", link).group(1)
+    assert link.startswith("https://app.ravenmarkx.com/")  # never built from the Host header
+    return re.search(r"token=([\w-]+)", link).group(1)
+
+
+def test_sign_up_needs_a_confirmed_email(env):
+    c = env["as"](None)
+    page = c.post("/signup", data={"email": "New@Person.com", "password": "a good password", "confirm_password": "a good password"},
+                  headers={"Host": "evil.example"}).get_data(as_text=True)
+    token = _link_from(page)
+    r = c.post("/login", data={"email": "new@person.com", "password": "a good password"})
+    assert "Confirm your email first" in r.get_data(as_text=True)  # can't sign in before confirming
     assert "new@person.com" in c.get(f"/login/verify?token={token}").get_data(as_text=True)
-    r = c.post("/login/verify", data={"token": token})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/billing")  # signed in, no plan yet
-    assert accounts.get_by_email("new@person.com")
-    r = env["as"](None).post("/login/verify", data={"token": token})  # a link works once
+    r = c.post("/login/verify", data={"token": "x" + token[1:]})
+    r = env["as"](None).post("/login", data={"email": "new@person.com", "password": "a good password"})
+    assert "Confirm your email first" in r.get_data(as_text=True)
+
+
+def test_confirm_then_password_sign_in(env):
+    c = env["as"](None)
+    page = c.post("/signup", data={"email": "pat@shop.com", "password": "a good password", "confirm_password": "a good password"}).get_data(as_text=True)
+    r = c.post("/login/verify", data={"token": _link_from(page)})
+    assert r.headers["Location"].endswith("/billing")  # confirmed, signed in, no plan yet
+    r = env["as"](None).post("/login", data={"email": "pat@shop.com", "password": "a good password"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/billing")
+    r = env["as"](None).post("/login/verify", data={"token": _link_from(page)})  # links work once
     assert "/login" in r.headers["Location"]
 
 
-def test_sign_in_links_are_rate_limited(env):
+def test_sign_up_does_not_reveal_existing_accounts(env):
+    accounts.set_password(env["alice"]["id"], "alice real password")
+    page = env["as"](None).post("/signup", data={"email": "alice@a.com", "password": "attacker password", "confirm_password": "attacker password"}).get_data(as_text=True)
+    assert "Check your email" in page
+    assert accounts.check_password("alice@a.com", "alice real password")  # unchanged
+
+
+def test_password_is_required(env):
+    r = env["as"](None).post("/login", data={"email": "alice@a.com"})
+    assert "Enter your email and password" in r.get_data(as_text=True)
+
+
+def test_forgot_password_resets_without_old_one(env):
+    accounts.set_password(env["alice"]["id"], "forgotten password")
+    c = env["as"](None)
+    token = _link_from(c.post("/forgot", data={"email": "alice@a.com"}).get_data(as_text=True))
+    c.post("/login/verify", data={"token": token})
+    c.post("/account/password", data={"new_password": "brand new password", "confirm_password": "brand new password"})
+    assert accounts.check_password("alice@a.com", "brand new password")
+    assert "If that email has an account" in env["as"](None).post("/forgot", data={"email": "nobody@x.com"}).get_data(as_text=True)
+
+
+def test_reset_emails_are_rate_limited(env):
     c = env["as"](None)
     for _ in range(3):
-        c.post("/login", data={"email": "spam@x.com"})
-    assert "Too many" in c.post("/login", data={"email": "spam@x.com"}).get_data(as_text=True)
+        c.post("/forgot", data={"email": "alice@a.com"})
+    assert "Too many emails" in c.post("/forgot", data={"email": "alice@a.com"}).get_data(as_text=True)
 
 
 def test_webhook_rejects_unsigned_calls(env, monkeypatch):
