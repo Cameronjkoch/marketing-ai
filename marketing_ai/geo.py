@@ -61,12 +61,20 @@ def _ask_azure_gpt(question: str) -> tuple[str, list[str]]:
     return answer, urls
 
 
+def _ask_gemini(question: str) -> tuple[str, list[str]]:
+    from . import gemini
+    answer, urls, _usage = gemini.ask(question, ASSISTANT_SYSTEM)  # free tier, nothing to bill
+    return answer, urls
+
+
 def active_platforms() -> dict:
     """Platforms that are set up right now. Optional ones join when their keys are present."""
-    from . import azure_gpt
+    from . import azure_gpt, gemini
     out = dict(PLATFORMS)
     if azure_gpt.configured():
         out[azure_gpt.PLATFORM_NAME] = _ask_azure_gpt
+    if gemini.configured():
+        out[gemini.PLATFORM_NAME] = _ask_gemini
     return out
 
 
