@@ -195,3 +195,13 @@ def test_tracking_skips_cancelled_customers(env, monkeypatch):
     accounts.update_user(env["bob"]["id"], subscription_status="canceled")
     env["app"].run_due_tracking()
     assert "alpha" in ran and "beta" not in ran
+
+
+def test_link_scanners_cannot_spend_a_sign_in_link(env):
+    token = accounts.make_link_token("scan@me.com")
+    c = env["as"](None)
+    c.head(f"/login/verify?token={token}")  # Outlook Safe Links and similar scanners
+    c.get(f"/login/verify?token={token}")
+    assert accounts.peek_token(token) == "scan@me.com"
+    r = c.post("/login/verify", data={"token": token})
+    assert r.status_code == 302 and accounts.peek_token(token) is None

@@ -208,7 +208,7 @@ def signup():
 @app.route("/login/verify", methods=["GET", "POST"])
 def login_verify():
     token = request.values.get("token", "")
-    if request.method == "GET":  # a button press spends the link, so email scanners that open links can't
+    if request.method != "POST":  # only the button press spends the link. Email scanners send GET and HEAD.
         return render_template("login_confirm.html", email=accounts.peek_token(token), token=token,
                                next=_next_url(""), bare=True)
     email = accounts.use_token(token)
