@@ -32,6 +32,8 @@ def env(tmp_path, monkeypatch):
     dashboard.app.config["TESTING"] = True
     dashboard._jobs.clear()
     dashboard._link_ips.clear()
+    dashboard._pw_ips.clear()
+    dashboard._pw_failed.clear()
 
     def user(email, slug=None, status="active"):
         u = accounts.get_or_create(email)
@@ -205,3 +207,36 @@ def test_link_scanners_cannot_spend_a_sign_in_link(env):
     assert accounts.peek_token(token) == "scan@me.com"
     r = c.post("/login/verify", data={"token": token})
     assert r.status_code == 302 and accounts.peek_token(token) is None
+
+
+def test_password_sign_in(env):
+    c = env["as"](env["alice"])
+    r = c.post("/account/password", data={"new_password": "short", "confirm_password": "short"})
+    assert accounts.get_user(env["alice"]["id"])["password_hash"] is None  # too short
+    c.post("/account/password", data={"new_password": "a long enough pw", "confirm_password": "a long enough pw"})
+    assert accounts.get_user(env["alice"]["id"])["password_hash"]
+    fresh = env["as"](None)
+    r = fresh.post("/login", data={"email": "ALICE@a.com", "password": "a long enough pw"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    assert fresh.get("/client/alpha").status_code == 200
+    bad = env["as"](None).post("/login", data={"email": "alice@a.com", "password": "wrong password!"})
+    assert "Wrong email or password" in bad.get_data(as_text=True)
+
+
+def test_changing_password_needs_the_old_one(env):
+    uid = env["alice"]["id"]
+    accounts.set_password(uid, "original password")
+    c = env["as"](env["alice"])  # an old session, not a fresh email link
+    c.post("/account/password", data={"current_password": "guess guess", "new_password": "hijacked password", "confirm_password": "hijacked password"})
+    assert accounts.check_password("alice@a.com", "original password")
+    c.post("/account/password", data={"current_password": "original password", "new_password": "a new password", "confirm_password": "a new password"})
+    assert accounts.check_password("alice@a.com", "a new password")
+
+
+def test_wrong_passwords_lock_out(env):
+    accounts.set_password(env["alice"]["id"], "the real password")
+    c = env["as"](None)
+    for _ in range(8):
+        c.post("/login", data={"email": "alice@a.com", "password": "nope nope nope"})
+    r = c.post("/login", data={"email": "alice@a.com", "password": "the real password"})
+    assert "Too many tries" in r.get_data(as_text=True)

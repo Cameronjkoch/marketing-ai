@@ -42,9 +42,11 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
 _failed: dict[str, list[float]] = {}  # ip -> recent failed password attempts
 _scheduler_lock = threading.Lock()
 _link_ips: dict[str, list[float]] = {}  # ip -> recent sign-in link requests
+_pw_ips: dict[str, list[float]] = {}  # ip -> recent wrong passwords
+_pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
 
 PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "healthz", "static", "stripe_webhook"}
-NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout"}
+NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
 ADMIN_ONLY = {"check_page", "check_report"}
 
 
@@ -149,14 +151,15 @@ def login(signup: bool = False):
     error, sent_to, dev_link = "", "", ""
     if request.method == "POST":
         ip = request.remote_addr or "?"
-        if request.form.get("password") is not None:  # admin password sign-in
+        email = accounts.normalize_email(request.form.get("email", ""))
+        if request.form.get("admin_password") is not None:  # shared admin password sign-in
             recent = [t for t in _failed.get(ip, []) if time.time() - t < 300]
             everyone = sum(1 for ts in _failed.values() for t in ts if time.time() - t < 300)
             if not config.APP_PASSWORD:
                 error = "Password sign-in is turned off."
             elif len(recent) >= 5 or everyone >= 30:
                 error = "Too many tries. Wait 5 minutes and try again."
-            elif hmac.compare_digest(request.form.get("password", "").encode(), config.APP_PASSWORD.encode()):
+            elif hmac.compare_digest(request.form.get("admin_password", "").encode(), config.APP_PASSWORD.encode()):
                 _failed.pop(ip, None)
                 session.clear()
                 session.permanent = True
@@ -165,8 +168,24 @@ def login(signup: bool = False):
             else:
                 _failed[ip] = recent + [time.time()]
                 error = "Wrong password."
+        elif request.form.get("password"):  # the person's own password
+            mine = [t for t in _pw_failed.get(email, []) if time.time() - t < 900]
+            if not mailer.EMAIL_RE.match(email):
+                error = "Enter a valid email address."
+            elif not _rate_ok(_pw_ips, ip, 20) or len(mine) >= 8:
+                error = "Too many tries. Wait 15 minutes, or leave the password blank to get a sign-in link."
+            else:
+                user = accounts.check_password(email, request.form["password"])
+                if user:
+                    _pw_failed.pop(email, None)
+                    _sign_in(user)
+                    if not accounts.has_access(user) and not accounts.is_admin(user):
+                        return redirect(url_for("billing_page"))
+                    return redirect(_next_url(url_for("home")))
+                _pw_failed[email] = mine + [time.time()]
+                _pw_ips.setdefault(ip, []).append(time.time())
+                error = "Wrong email or password. Leave the password blank to get a sign-in link instead."
         else:
-            email = accounts.normalize_email(request.form.get("email", ""))
             if not mailer.EMAIL_RE.match(email):
                 error = "Enter a valid email address."
             elif not _rate_ok(_link_ips, ip, 10) or accounts.recent_link_count(email) >= 3:
@@ -196,7 +215,7 @@ def login(signup: bool = False):
                 except Exception as e:
                     traceback.print_exc()
                     error = f"We couldn't send the email. {e}" if not config.PRODUCTION else "We couldn't send the email. Try again in a minute."
-    return render_template("login.html", error=error, sent_to=sent_to, dev_link=dev_link, signup=signup,
+    return render_template("login.html", error=error, sent_to=sent_to, dev_link=dev_link, signup=signup, email=email if request.method == "POST" else "",
                            password_login=bool(config.APP_PASSWORD), next=_next_url(""), bare=True)
 
 
@@ -217,6 +236,7 @@ def login_verify():
         return redirect(url_for("login"))
     user = accounts.get_or_create(email)
     _sign_in(user)
+    session["link_at"] = time.time()  # lets them set a new password without the old one, for a few minutes
     if not accounts.has_access(user) and not accounts.is_admin(user):
         return redirect(url_for("billing_page"))
     return redirect(_next_url(url_for("home")))
@@ -233,9 +253,33 @@ def logout():
 @app.get("/billing")
 def billing_page():
     u = g.user
-    return render_template("billing.html", u=u, plans=billing.PLANS, ready=billing.configured(),
+    return render_template("billing.html", u=u, plans=billing.PLANS, min_pw=accounts.MIN_PASSWORD,
+                           reset_ok=time.time() - session.get("link_at", 0) < RESET_WINDOW, ready=billing.configured(),
                            test_mode=billing.test_mode(), trial_days=billing.TRIAL_DAYS,
                            active=accounts.has_access(u) if u else g.admin, admin=g.admin)
+
+
+RESET_WINDOW = 15 * 60
+
+
+@app.post("/account/password")
+def account_password():
+    u = g.user
+    if not u:
+        abort(404)
+    new = request.form.get("new_password", "")
+    fresh_link = time.time() - session.get("link_at", 0) < RESET_WINDOW
+    if u.get("password_hash") and not fresh_link and not accounts.check_password(u["email"], request.form.get("current_password", "")):
+        flash("Your current password is wrong. Forgot it? Sign out, sign in with an email link, then set a new one here.", "bad")
+    elif problem := accounts.password_problem(new):
+        flash(problem, "bad")
+    elif new != request.form.get("confirm_password", ""):
+        flash("The two passwords don't match.", "bad")
+    else:
+        accounts.set_password(u["id"], new)
+        session.pop("link_at", None)
+        flash("Password saved. Next time, sign in with your email and password.")
+    return redirect(url_for("billing_page") + "#password")
 
 
 @app.post("/billing/checkout")

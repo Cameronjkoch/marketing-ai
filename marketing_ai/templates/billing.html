@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Billing · Ravenmark{% endblock %}
+{% block title %}Account · Ravenmark{% endblock %}
 {% block body %}{% from "_icons.html" import icon %}
 <style>
   .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
@@ -16,7 +16,7 @@
   @media (max-width: 700px) { .plans { grid-template-columns: 1fr; } }
 </style>
 
-<header class="page-head"><div class="lead"><div class="label">Account</div><h1 style="margin-top:6px">Billing</h1>
+<header class="page-head"><div class="lead"><div class="label">Account</div><h1 style="margin-top:6px">Account and billing</h1>
   {% if u %}<p>Signed in as <b>{{ u.email }}</b></p>{% endif %}</div></header>
 
 {% if test_mode %}<div class="note warn" style="margin-bottom:16px">{{ icon('alert') }}<div><b>Stripe test mode.</b> No real charges. Use card 4242 4242 4242 4242 with any future date and any CVC.</div></div>{% endif %}
@@ -60,5 +60,18 @@
     {% endfor %}
   </div>
   <p class="xs soft" style="margin-top:14px">Payments are handled by Stripe. Cancel any time from this page.</p>
+{% endif %}
+{% if u %}
+<section class="card" id="password" style="margin-top:20px">
+  <h2 style="margin:0 0 4px">{{ 'Change your password' if u.password_hash else 'Set a password' }}</h2>
+  <p class="small muted" style="margin:0 0 14px">{% if u.password_hash %}Sign in with your email and password. The email link always works too.{% else %}So you can sign in without waiting for an email. The email link keeps working too.{% endif %}</p>
+  <form method="post" action="{{ url_for('account_password') }}" style="display:grid;gap:12px;max-width:380px">
+    <input type="email" name="username" value="{{ u.email }}" autocomplete="username" hidden>
+    {% if u.password_hash and not reset_ok %}<label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}
+    <label class="field">New password <span class="soft" style="font-weight:400">at least {{ min_pw }} characters</span><input type="password" name="new_password" autocomplete="new-password" minlength="{{ min_pw }}" required></label>
+    <label class="field">Type it again<input type="password" name="confirm_password" autocomplete="new-password" minlength="{{ min_pw }}" required></label>
+    <button class="btn primary" style="justify-self:start">Save password</button>
+  </form>
+</section>
 {% endif %}
 {% endblock %}

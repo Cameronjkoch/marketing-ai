@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS users (
     current_period_end TEXT,
     trial_end TEXT,
     cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
-    had_trial INTEGER NOT NULL DEFAULT 0
+    had_trial INTEGER NOT NULL DEFAULT 0,
+    password_hash TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_users_customer ON users(stripe_customer_id);
 CREATE TABLE IF NOT EXISTS login_tokens (
@@ -55,6 +56,8 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(config.DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    if "password_hash" not in {r["name"] for r in conn.execute("PRAGMA table_info(users)")}:
+        conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")  # accounts made before passwords
     return conn
 
 
@@ -118,6 +121,41 @@ def update_user(user_id: int, **fields):
 def has_access(user: dict | None) -> bool:
     """Can this person use the paid parts of the app right now?"""
     return is_admin(user) or (bool(user) and user["subscription_status"] in ACTIVE_STATUSES)
+
+
+# ---------- Passwords (optional, the email link always works too) ----------
+MIN_PASSWORD = 10
+
+
+def password_problem(pw: str) -> str:
+    """Why this password can't be used, or "" if it's fine."""
+    if len(pw or "") < MIN_PASSWORD:
+        return f"Use at least {MIN_PASSWORD} characters."
+    if len(pw) > 200:
+        return "That password is too long."
+    return ""
+
+
+def set_password(user_id: int, pw: str):
+    from werkzeug.security import generate_password_hash
+    with connect() as conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(pw), user_id))
+
+
+def check_password(email: str, pw: str) -> dict | None:
+    """The user if the password matches. Takes the same time whether or not the email exists."""
+    from werkzeug.security import check_password_hash, generate_password_hash
+    user = get_by_email(email)
+    stored = user["password_hash"] if user and user.get("password_hash") else None
+    global _DUMMY
+    if not stored:
+        _DUMMY = _DUMMY or generate_password_hash("not-a-real-password")
+        check_password_hash(_DUMMY, pw or "")
+        return None
+    return user if check_password_hash(stored, pw or "") else None
+
+
+_DUMMY = ""
 
 
 # ---------- Sign-in links ----------

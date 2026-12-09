@@ -27,18 +27,19 @@
       </div>
     {% else %}
       <h1 style="font-size:22px;margin-bottom:6px">{{ 'Start your 7-day free trial' if signup else 'Sign in' }}</h1>
-      <p class="small muted" style="margin:0 0 16px">{{ 'Enter your email and we will send you a link to get started. No password needed.' if signup else 'Enter your email and we will send you a sign-in link. No password needed.' }}</p>
+      <p class="small muted" style="margin:0 0 16px">{{ 'Enter your email and we will send you a link to get started.' if signup else 'Use your password, or leave it blank and we will email you a sign-in link.' }}</p>
       {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
       <form method="post">
-        <label class="field">Email<input type="email" name="email" autocomplete="email" autofocus required placeholder="you@business.com"></label>
+        <label class="field">Email<input type="email" name="email" autocomplete="{{ 'email' if signup else 'username' }}" {{ '' if email else 'autofocus' }} required placeholder="you@business.com" value="{{ email }}"></label>
+        {% if not signup %}<label class="field">Password <span class="soft" style="font-weight:400">optional</span><input type="password" name="password" autocomplete="current-password" {{ 'autofocus' if email }} placeholder="Leave blank for an email link"></label>{% endif %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-        <button class="btn primary lg">Email me a link {{ icon('arrow', 15) }}</button>
+        <button class="btn primary lg">{{ 'Email me a link' if signup else 'Sign in' }} {{ icon('arrow', 15) }}</button>
       </form>
       {% if password_login %}
       <details>
         <summary>Admin password</summary>
         <form method="post">
-          <input type="password" name="password" autocomplete="current-password" aria-label="Admin password" required>
+          <input type="password" name="admin_password" autocomplete="off" aria-label="Admin password" required>
           {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
           <button class="btn">Sign in with password</button>
         </form>
