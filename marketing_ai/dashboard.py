@@ -40,6 +40,7 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
 # Each customer signs in with an emailed link and sees only their own business. Admins
 # (ADMIN_EMAILS, or anyone who signs in with APP_PASSWORD) see everything.
 _failed: dict[str, list[float]] = {}  # ip -> recent failed password attempts
+_scheduler_lock = threading.Lock()
 _link_ips: dict[str, list[float]] = {}  # ip -> recent sign-in link requests
 
 PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "healthz", "static", "stripe_webhook"}
@@ -76,6 +77,20 @@ def _rate_ok(bucket: dict, key: str, limit: int, seconds: int = 900) -> bool:
     recent = [t for t in bucket.get(key, []) if time.time() - t < seconds]
     bucket[key] = recent
     return len(recent) < limit
+
+
+_scheduler_pid = None
+
+
+@app.before_request
+def _ensure_scheduler():
+    """Start the background timers once, inside the process that serves requests."""
+    global _scheduler_pid
+    if config.PRODUCTION and _scheduler_pid != os.getpid():
+        with _scheduler_lock:
+            if _scheduler_pid != os.getpid():
+                _scheduler_pid = os.getpid()
+                start_scheduler()
 
 
 @app.before_request

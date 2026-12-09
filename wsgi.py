@@ -7,15 +7,14 @@ Use threads for concurrency instead:  gunicorn --workers 1 --threads 8 wsgi:app
 import faulthandler
 import sys
 
-# Diagnostics: print every thread's stack to the logs 60s after boot and every 5 minutes after,
-# so a freeze shows exactly where it is stuck. Runs outside Python, so it works even if Python is blocked.
+# A hard crash prints every thread's stack to the logs.
 faulthandler.enable(file=sys.stderr)
-faulthandler.dump_traceback_later(60, repeat=False, file=sys.stderr)
 print("[boot] importing app", flush=True)
 
 from marketing_ai.dashboard import app, start_scheduler  # noqa: E402
 
-print("[boot] app imported, starting scheduler", flush=True)
-start_scheduler()
-print("[boot] scheduler started", flush=True)
-faulthandler.dump_traceback_later(300, repeat=True, file=sys.stderr)
+# Don't start background threads here. Newer gunicorn imports this file in the master process and
+# then forks the worker, and threads running at fork time can leave the worker stuck on a lock.
+# The dashboard starts the scheduler on the worker's first request instead (see _ensure_scheduler).
+print("[boot] app imported", flush=True)
+_ = start_scheduler
