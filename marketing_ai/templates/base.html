@@ -228,6 +228,7 @@
       <a href="{{ url_for('client', slug=current_client) }}" class="{% if request.endpoint in ('client', 'doc', 'voice_page') %}on{% endif %}">
         {{ icon('grid') }} Overview</a>
       {% endif %}
+      {% if is_admin %}<a href="{{ url_for('admin_test_account') }}" class="{% if request.endpoint == 'admin_test_account' %}on{% endif %}">{{ icon('plus') }} Test account</a>{% endif %}
       {% if is_admin %}<a href="{{ url_for('check_page') }}" class="{% if request.endpoint in ('check_page', 'check_report') %}on{% endif %}">{{ icon('globe') }} Site check</a>{% endif %}
       {% if can_add_client %}<a href="{{ url_for('onboard_page') }}" class="{% if request.endpoint == 'onboard_page' %}on{% endif %}">{{ icon('plus') }} {{ 'New client' if is_admin else 'Add your business' }}</a>{% endif %}
       {% if me %}<a href="{{ url_for('billing_page') }}" class="{% if request.endpoint == 'billing_page' %}on{% endif %}">{{ icon('file') }} Account</a>{% endif %}

@@ -47,7 +47,7 @@ _pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
 
 PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook"}
 NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
-ADMIN_ONLY = {"check_page", "check_report"}
+ADMIN_ONLY = {"check_page", "check_report", "admin_test_account"}
 
 
 def open_locally() -> bool:
@@ -323,6 +323,36 @@ def account_password():
         session.pop("link_at", None)
         flash("Password saved. Next time, sign in with your email and password.")
     return redirect(url_for("billing_page") + "#password")
+
+
+DEMO_SLUG = "demo-hvac"
+
+
+@app.route("/admin/test-account", methods=["GET", "POST"])
+def admin_test_account():
+    """Admins make a customer account with free access, to see the app the way customers do."""
+    if request.method == "POST":
+        email = accounts.normalize_email(request.form.get("email", ""))
+        pw = request.form.get("password", "")
+        if not mailer.EMAIL_RE.match(email):
+            flash("Enter a valid email address.", "bad")
+        elif accounts.is_admin({"email": email}):
+            flash("That's an admin email, so it would see everything. Use a different one, like yourname+test@outlook.com.", "bad")
+        elif problem := accounts.password_problem(pw):
+            flash(problem, "bad")
+        elif not (u := accounts.create_unverified(email, pw)):
+            flash("That email already has an account.", "bad")
+        else:
+            accounts.update_user(u["id"], email_verified=1, subscription_status="comped", had_trial=1)
+            if request.form.get("demo") and DEMO_SLUG in brands.list_clients():
+                owner = accounts.owner_of(DEMO_SLUG)
+                if owner is None or accounts.get_user(owner) is None or accounts.get_user(owner)["subscription_status"] == "comped":
+                    accounts.set_owner(DEMO_SLUG, u["id"])
+            flash(f"Made {email}. Sign out, then sign in with that email and password to see the customer view.")
+        return redirect(url_for("admin_test_account"))
+    return render_template("admin_test_account.html", users=accounts.comped_users(), min_pw=accounts.MIN_PASSWORD,
+                           owned={u["id"]: accounts.owned_slugs(u["id"]) for u in accounts.comped_users()},
+                           demo_ok=DEMO_SLUG in brands.list_clients())
 
 
 @app.post("/billing/checkout")

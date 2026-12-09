@@ -16,7 +16,8 @@ from datetime import datetime, timedelta
 from . import config
 
 LINK_MINUTES = 15
-ACTIVE_STATUSES = ("trialing", "active", "past_due")  # past_due keeps access while Stripe retries the card
+ACTIVE_STATUSES = ("trialing", "active", "past_due", "comped")  # past_due keeps access while Stripe retries the card.
+# comped = free access an admin gave by hand (test accounts), no Stripe involved.
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -131,7 +132,7 @@ def touch_login(user_id: int):
 
 def update_user(user_id: int, **fields):
     allowed = {"stripe_customer_id", "subscription_id", "subscription_status", "plan", "current_period_end",
-               "trial_end", "cancel_at_period_end", "had_trial"}
+               "trial_end", "cancel_at_period_end", "had_trial", "email_verified"}
     fields = {k: v for k, v in fields.items() if k in allowed}
     if not fields:
         return
@@ -238,6 +239,11 @@ def owner_of(slug: str) -> int | None:
 def owned_slugs(user_id: int) -> list[str]:
     with connect() as conn:
         return [r["slug"] for r in conn.execute("SELECT slug FROM client_owners WHERE user_id = ? ORDER BY created_at", (user_id,))]
+
+
+def comped_users() -> list[dict]:
+    with connect() as conn:
+        return [dict(r) for r in conn.execute("SELECT * FROM users WHERE subscription_status = 'comped' ORDER BY id DESC")]
 
 
 def all_owned_slugs() -> set[str]:
