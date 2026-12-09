@@ -44,7 +44,6 @@
         {% elif mode == 'signup' %}
           <label class="field">Password <span class="soft" style="font-weight:400">at least {{ min_pw }} characters</span>
             <input type="password" name="password" autocomplete="new-password" minlength="{{ min_pw }}" required {{ 'autofocus' if email }}></label>
-          <label class="field">Confirm password<input type="password" name="confirm_password" autocomplete="new-password" minlength="{{ min_pw }}" required></label>
         {% endif %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         <button class="btn primary lg">{{ {'login': 'Sign in', 'signup': 'Create account', 'forgot': 'Send reset link'}[mode] }} {{ icon('arrow', 15) }}</button>

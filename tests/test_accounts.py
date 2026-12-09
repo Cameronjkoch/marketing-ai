@@ -154,7 +154,7 @@ def _link_from(page: str) -> str:
 
 def test_sign_up_needs_a_confirmed_email(env):
     c = env["as"](None)
-    page = c.post("/signup", data={"email": "New@Person.com", "password": "a good password", "confirm_password": "a good password"},
+    page = c.post("/signup", data={"email": "New@Person.com", "password": "a good password"},
                   headers={"Host": "evil.example"}).get_data(as_text=True)
     token = _link_from(page)
     r = c.post("/login", data={"email": "new@person.com", "password": "a good password"})
@@ -167,7 +167,7 @@ def test_sign_up_needs_a_confirmed_email(env):
 
 def test_confirm_then_password_sign_in(env):
     c = env["as"](None)
-    page = c.post("/signup", data={"email": "pat@shop.com", "password": "a good password", "confirm_password": "a good password"}).get_data(as_text=True)
+    page = c.post("/signup", data={"email": "pat@shop.com", "password": "a good password"}).get_data(as_text=True)
     r = c.post("/login/verify", data={"token": _link_from(page)})
     assert r.headers["Location"].endswith("/billing")  # confirmed, signed in, no plan yet
     r = env["as"](None).post("/login", data={"email": "pat@shop.com", "password": "a good password"})
@@ -178,7 +178,7 @@ def test_confirm_then_password_sign_in(env):
 
 def test_sign_up_does_not_reveal_existing_accounts(env):
     accounts.set_password(env["alice"]["id"], "alice real password")
-    page = env["as"](None).post("/signup", data={"email": "alice@a.com", "password": "attacker password", "confirm_password": "attacker password"}).get_data(as_text=True)
+    page = env["as"](None).post("/signup", data={"email": "alice@a.com", "password": "attacker password"}).get_data(as_text=True)
     assert "Check your email" in page
     assert accounts.check_password("alice@a.com", "alice real password")  # unchanged
 
@@ -193,7 +193,7 @@ def test_forgot_password_resets_without_old_one(env):
     c = env["as"](None)
     token = _link_from(c.post("/forgot", data={"email": "alice@a.com"}).get_data(as_text=True))
     c.post("/login/verify", data={"token": token})
-    c.post("/account/password", data={"new_password": "brand new password", "confirm_password": "brand new password"})
+    c.post("/account/password", data={"new_password": "brand new password"})
     assert accounts.check_password("alice@a.com", "brand new password")
     assert "If that email has an account" in env["as"](None).post("/forgot", data={"email": "nobody@x.com"}).get_data(as_text=True)
 
@@ -249,9 +249,9 @@ def test_link_scanners_cannot_spend_a_sign_in_link(env):
 
 def test_password_sign_in(env):
     c = env["as"](env["alice"])
-    r = c.post("/account/password", data={"new_password": "short", "confirm_password": "short"})
+    r = c.post("/account/password", data={"new_password": "short"})
     assert accounts.get_user(env["alice"]["id"])["password_hash"] is None  # too short
-    c.post("/account/password", data={"new_password": "a long enough pw", "confirm_password": "a long enough pw"})
+    c.post("/account/password", data={"new_password": "a long enough pw"})
     assert accounts.get_user(env["alice"]["id"])["password_hash"]
     fresh = env["as"](None)
     r = fresh.post("/login", data={"email": "ALICE@a.com", "password": "a long enough pw"})
@@ -265,9 +265,9 @@ def test_changing_password_needs_the_old_one(env):
     uid = env["alice"]["id"]
     accounts.set_password(uid, "original password")
     c = env["as"](env["alice"])  # an old session, not a fresh email link
-    c.post("/account/password", data={"current_password": "guess guess", "new_password": "hijacked password", "confirm_password": "hijacked password"})
+    c.post("/account/password", data={"current_password": "guess guess", "new_password": "hijacked password"})
     assert accounts.check_password("alice@a.com", "original password")
-    c.post("/account/password", data={"current_password": "original password", "new_password": "a new password", "confirm_password": "a new password"})
+    c.post("/account/password", data={"current_password": "original password", "new_password": "a new password"})
     assert accounts.check_password("alice@a.com", "a new password")
 
 

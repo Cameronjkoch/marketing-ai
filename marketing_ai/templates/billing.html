@@ -69,7 +69,6 @@
     <input type="email" name="username" value="{{ u.email }}" autocomplete="username" hidden>
     {% if u.password_hash and not reset_ok %}<label class="field">Current password<input type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}
     <label class="field">New password <span class="soft" style="font-weight:400">at least {{ min_pw }} characters</span><input type="password" name="new_password" autocomplete="new-password" minlength="{{ min_pw }}" required></label>
-    <label class="field">Type it again<input type="password" name="confirm_password" autocomplete="new-password" minlength="{{ min_pw }}" required></label>
     <button class="btn primary" style="justify-self:start">Save password</button>
   </form>
 </section>

@@ -245,8 +245,6 @@ def signup():
         return _auth_page("signup", email=email, error="Enter a valid email address.")
     if problem := accounts.password_problem(pw):
         return _auth_page("signup", email=email, error=problem)
-    if pw != request.form.get("confirm_password", ""):
-        return _auth_page("signup", email=email, error="The two passwords don't match.")
     made = accounts.create_unverified(email, pw)
     # Same page either way, so nobody can use sign-up to find out who has an account.
     dev_link, err = _send_link(email, "confirm" if made else "exists", "" if made else "/billing?reset=1")
@@ -320,8 +318,6 @@ def account_password():
         flash("Your current password is wrong. Forgot it? Sign out, sign in with an email link, then set a new one here.", "bad")
     elif problem := accounts.password_problem(new):
         flash(problem, "bad")
-    elif new != request.form.get("confirm_password", ""):
-        flash("The two passwords don't match.", "bad")
     else:
         accounts.set_password(u["id"], new)
         session.pop("link_at", None)
