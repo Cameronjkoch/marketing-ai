@@ -42,7 +42,7 @@
   <div class="plans">
     {% for key, p in plans.items() %}
     <div class="card plan">
-      {% if key == 'yearly' %}<span class="pill approved save">2 months free</span>{% endif %}
+      {% if key == 'yearly' %}<span class="pill approved save">Save $389</span>{% endif %}
       <div class="label">{{ p.label }}</div>
       <div class="price">${{ '{:,}'.format(p.amount // 100) }}<small> / {{ p.interval }}</small></div>
       <ul>

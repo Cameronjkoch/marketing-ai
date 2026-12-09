@@ -382,6 +382,9 @@ def start_scheduler(every_seconds: int = 30):
 def run_due_tracking() -> int:
     ran = 0
     for slug in brands.list_clients():
+        owner = accounts.owner_of(slug)
+        if owner is not None and not accounts.has_access(accounts.get_user(owner)):
+            continue  # customer's plan ended, so stop spending on their business
         b = brands.load(slug)
         if not tracking.is_due(b):
             continue

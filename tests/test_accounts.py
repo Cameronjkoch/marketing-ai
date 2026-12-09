@@ -185,3 +185,13 @@ def test_subscription_sync(env, monkeypatch):
     assert accounts.has_access(u)
     billing.sync_subscription({"id": "sub_1", "customer": "cus_carol", "status": "canceled", "items": {"data": []}})
     assert not accounts.has_access(accounts.get_user(env["carol"]["id"]))
+
+
+def test_tracking_skips_cancelled_customers(env, monkeypatch):
+    from marketing_ai import tracking
+    ran = []
+    monkeypatch.setattr(tracking, "is_due", lambda b: True)
+    monkeypatch.setattr(tracking, "run_check", lambda b, src: ran.append(b.slug))
+    accounts.update_user(env["bob"]["id"], subscription_status="canceled")
+    env["app"].run_due_tracking()
+    assert "alpha" in ran and "beta" not in ran
