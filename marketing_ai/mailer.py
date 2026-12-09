@@ -153,6 +153,9 @@ def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
     import urllib.request
     payload = {"from": m["From"], "to": [m["To"]], "subject": m["Subject"],
                "text": m.get_body(("plain",)).get_content() if m.get_body(("plain",)) else m.get_content()}
+    html_part = m.get_body(("html",))
+    if html_part is not None and html_part.get_content_type() == "text/html":
+        payload["html"] = html_part.get_content()
     if m["Reply-To"]:
         payload["reply_to"] = m["Reply-To"]
     if m["List-Unsubscribe"]:
@@ -218,7 +221,7 @@ def system_email_ready() -> bool:
     return bool(s["host"] and s["from"])
 
 
-def send_system(to: str, subject: str, text: str) -> bool:
+def send_system(to: str, subject: str, text: str, html: str = "") -> bool:
     """Ravenmark's own emails (sign-in links). These go out for real whenever SMTP is set up,
     even while EMAIL_DRY_RUN keeps client newsletters from sending. Returns False if SMTP isn't set up."""
     if not system_email_ready():
@@ -231,6 +234,8 @@ def send_system(to: str, subject: str, text: str) -> bool:
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=s["from"].split("@")[-1])
     msg.set_content(text)
+    if html:
+        msg.add_alternative(html, subtype="html")
     log = _deliver([msg], force_real=True)
     if log["failed"]:
         raise RuntimeError(log["failed"][0])

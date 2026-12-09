@@ -177,8 +177,18 @@ def login(signup: bool = False):
                 link = public_url(url_for("login_verify", token=token, next=_next_url("") or None))
                 body = (f"Here is your Ravenmark sign-in link. It works once, for {accounts.LINK_MINUTES} minutes.\n\n"
                         f"{link}\n\nIf you didn't ask for this, ignore this email. Nobody can sign in without the link.")
+                html = (
+                    '<div style="background:#0b0b0d;padding:40px 16px;font-family:Helvetica,Arial,sans-serif">'
+                    '<div style="max-width:440px;margin:0 auto;background:#16141a;border:1px solid #2a2730;border-radius:12px;padding:32px;color:#f2ede4">'
+                    '<div style="font-weight:700;letter-spacing:.18em;font-size:13px;margin-bottom:24px">RAVENMARK</div>'
+                    '<div style="font-size:22px;font-weight:700;margin-bottom:10px">Sign in to Ravenmark</div>'
+                    f'<div style="color:#a8a29a;font-size:15px;line-height:1.5;margin-bottom:26px">Tap the button to sign in. It works once, for {accounts.LINK_MINUTES} minutes.</div>'
+                    f'<a href="{link}" style="display:inline-block;background:#f2ede4;color:#0b0b0d;text-decoration:none;font-weight:700;'
+                    'font-size:14px;letter-spacing:.08em;padding:14px 22px;border-radius:6px">SIGN IN</a>'
+                    '<div style="color:#6f6a63;font-size:13px;line-height:1.5;margin-top:28px">If you did not ask for this, ignore this email. '
+                    'Nobody can sign in without it.</div></div></div>')
                 try:
-                    if not mailer.send_system(email, "Your Ravenmark sign-in link", body):
+                    if not mailer.send_system(email, "Your Ravenmark sign-in link", body, html=html):
                         if config.PRODUCTION:
                             raise RuntimeError("Email isn't set up on the server.")
                         dev_link = link  # local testing without SMTP: show the link instead of emailing it
