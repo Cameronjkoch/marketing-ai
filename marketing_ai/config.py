@@ -17,6 +17,7 @@ DB_PATH = DATA_DIR / "drafts.db"
 PRODUCTION = os.getenv("APP_ENV", "").lower() == "production"
 APP_PASSWORD = os.getenv("APP_PASSWORD", "")
 SECRET_KEY = os.getenv("SECRET_KEY", "")
+PUBLIC_URL = os.getenv("PUBLIC_URL", "").strip().rstrip("/")  # e.g. https://app.ravenmarkx.com, used in emailed links
 
 
 def seed_storage():

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Billing · Ravenmark{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+  .plan { display: grid; gap: 10px; align-content: start; position: relative; }
+  .plan .price { font: 600 34px "Sora", sans-serif; letter-spacing: -.03em; }
+  .plan .price small { font: 500 14px "DM Sans", sans-serif; color: var(--mute); letter-spacing: 0; }
+  .plan .save { position: absolute; top: 16px; right: 16px; }
+  .plan ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: grid; gap: 4px; }
+  .plan form { margin-top: 6px; }
+  .plan .btn { width: 100%; justify-content: center; }
+  .status dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 12px 0 0; font-size: 14px; }
+  .status dt { color: var(--soft); }
+  .status dd { margin: 0; }
+  @media (max-width: 700px) { .plans { grid-template-columns: 1fr; } }
+</style>
+
+<header class="page-head"><div class="lead"><div class="label">Account</div><h1 style="margin-top:6px">Billing</h1>
+  {% if u %}<p>Signed in as <b>{{ u.email }}</b></p>{% endif %}</div></header>
+
+{% if test_mode %}<div class="note warn" style="margin-bottom:16px">{{ icon('alert') }}<div><b>Stripe test mode.</b> No real charges. Use card 4242 4242 4242 4242 with any future date and any CVC.</div></div>{% endif %}
+
+{% if admin and not u %}
+  <div class="card"><p style="margin:0">You're signed in as an admin with the password, so there's nothing to bill. Customers see their plan here.</p></div>
+{% elif u and u.subscription_id and active %}
+  <div class="card status">
+    <h2 style="margin:0">{{ plans[u.plan].label if u.plan in plans else 'Your' }} plan
+      <span class="pill {{ 'scheduled' if u.subscription_status == 'trialing' else ('rejected' if u.subscription_status == 'past_due' else 'approved') }}" style="margin-left:6px">{{ {'trialing': 'Free trial', 'active': 'Active', 'past_due': 'Payment failed'}.get(u.subscription_status, u.subscription_status) }}</span></h2>
+    <dl>
+      {% if u.subscription_status == 'trialing' and u.trial_end %}<dt>Trial ends</dt><dd>{{ u.trial_end[:10] }}. Your card is charged then unless you cancel.</dd>{% endif %}
+      {% if u.current_period_end %}<dt>{{ 'Ends' if u.cancel_at_period_end else 'Renews' }}</dt><dd>{{ u.current_period_end[:10] }}{% if u.cancel_at_period_end %}. You cancelled, so it won't renew.{% endif %}</dd>{% endif %}
+      {% if u.subscription_status == 'past_due' %}<dt>Action</dt><dd>Your last payment didn't go through. Update your card to keep access.</dd>{% endif %}
+    </dl>
+    <form method="post" action="{{ url_for('billing_portal') }}" style="margin-top:16px">
+      <button class="btn primary">{{ icon('file', 15) }} Manage plan, card and invoices</button>
+    </form>
+  </div>
+{% else %}
+  <p class="muted" style="margin:0 0 12px">{% if u and u.had_trial %}Pick a plan to keep using Ravenmark.{% else %}Try everything free for {{ trial_days }} days. We take your card now and charge it on day {{ trial_days + 1 }}, unless you cancel first.{% endif %}</p>
+  {% if not ready %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>Billing isn't switched on yet. Check back soon.</div></div>{% endif %}
+  <div class="plans">
+    {% for key, p in plans.items() %}
+    <div class="card plan">
+      {% if key == 'yearly' %}<span class="pill approved save">2 months free</span>{% endif %}
+      <div class="label">{{ p.label }}</div>
+      <div class="price">${{ '{:,}'.format(p.amount // 100) }}<small> / {{ p.interval }}</small></div>
+      <ul>
+        <li>One business</li>
+        <li>Visibility, Content and Ads agents, once a week</li>
+        <li>Weekly AI visibility tracking</li>
+        <li>Fact checked drafts and a review queue</li>
+      </ul>
+      <form method="post" action="{{ url_for('billing_checkout') }}">
+        <input type="hidden" name="plan" value="{{ key }}">
+        <button class="btn {{ 'primary' if key == 'yearly' else '' }} lg" {% if not ready %}disabled{% endif %}>
+          {{ 'Start free trial' if u and not u.had_trial else 'Subscribe' }} {{ icon('arrow', 15) }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="xs soft" style="margin-top:14px">Payments are handled by Stripe. Cancel any time from this page.</p>
+{% endif %}
+{% endblock %}

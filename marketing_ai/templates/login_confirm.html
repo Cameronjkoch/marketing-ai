@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Ravenmark{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .login { max-width: 400px; margin: 14vh auto 0; text-align: center; }
+  .login form { margin-top: 18px; }
+  .login .btn { justify-content: center; width: 100%; }
+</style>
+<div class="login">
+  <div class="card">
+    {% if email %}
+      <h1 style="font-size:22px;margin-bottom:8px">Sign in to Ravenmark</h1>
+      <p class="small muted" style="margin:0">as <b>{{ email }}</b></p>
+      <form method="post" action="{{ url_for('login_verify') }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button class="btn primary lg">Continue {{ icon('arrow', 15) }}</button>
+      </form>
+    {% else %}
+      <h1 style="font-size:22px;margin-bottom:8px">This link expired</h1>
+      <p class="small muted" style="margin:0 0 16px">Sign-in links work once, for 15 minutes.</p>
+      <a class="btn primary lg" href="{{ url_for('login') }}">Send a new link</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

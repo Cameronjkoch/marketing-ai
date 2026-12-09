@@ -1,0 +1,187 @@
+"""Accounts, isolation between customers, plan limits and billing.
+
+    python -m pytest tests -q
+"""
+import re
+import shutil
+from datetime import datetime
+
+import pytest
+
+from marketing_ai import accounts, billing, config, store
+
+ROOT_CLIENTS = config.ROOT / "clients"
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    for k in ("SMTP_HOST", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
+              "STRIPE_PRICE_MONTHLY", "STRIPE_PRICE_YEARLY"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("MARKETING_AI_MOCK", "1")
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@ravenmarkx.com")
+    monkeypatch.setattr(config, "APP_PASSWORD", "")
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
+    monkeypatch.setattr(config, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(config, "CLIENTS_DIR", tmp_path / "clients")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "data" / "drafts.db")
+    for slug in ("alpha", "beta"):
+        shutil.copytree(ROOT_CLIENTS / "demo-hvac", tmp_path / "clients" / slug)
+    from marketing_ai import dashboard
+    dashboard.app.config["TESTING"] = True
+    dashboard._jobs.clear()
+    dashboard._link_ips.clear()
+
+    def user(email, slug=None, status="active"):
+        u = accounts.get_or_create(email)
+        accounts.update_user(u["id"], subscription_status=status, subscription_id="sub_" + email[:3] if status else None)
+        if slug:
+            accounts.set_owner(slug, u["id"])
+        return accounts.get_user(u["id"])
+
+    alice, bob = user("alice@a.com", "alpha"), user("bob@b.com", "beta")
+    carol = user("carol@c.com", status="")
+    boss = user("boss@ravenmarkx.com", status="")
+    store.add_drafts("alpha", "content", "r1", [{"kind": "linkedin_post", "title": "ALPHA SECRET", "body": "alpha body"}])
+    store.add_drafts("beta", "content", "r2", [{"kind": "linkedin_post", "title": "BETA SECRET", "body": "beta body"}])
+    ids = {d["client"]: d["id"] for d in store.list_drafts()}
+
+    def client_for(u):
+        c = dashboard.app.test_client()
+        if u:
+            with c.session_transaction() as s:
+                s["uid"] = u["id"]
+        return c
+
+    return {"app": dashboard, "as": client_for, "alice": alice, "bob": bob, "carol": carol, "boss": boss, "ids": ids}
+
+
+def test_signed_out_is_sent_to_login(env):
+    r = env["as"](None).get("/drafts")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+def test_customer_sees_only_their_business(env):
+    c = env["as"](env["alice"])
+    assert c.get("/client/alpha").status_code == 200
+    assert c.get("/client/beta").status_code == 404
+    page = c.get("/drafts?status=").get_data(as_text=True)
+    assert "ALPHA SECRET" in page and "BETA SECRET" not in page
+    assert c.get("/drafts?client=beta").status_code == 404
+    home = c.get("/").get_data(as_text=True)
+    assert "/client/alpha" in home and "/client/beta" not in home
+
+
+def test_customer_cannot_touch_another_customers_draft(env):
+    c, beta = env["as"](env["alice"]), env["ids"]["beta"]
+    r = c.post(f"/draft/{beta}", data={"action": "rejected", "title": "x", "body": "hacked"})
+    assert r.status_code == 404
+    d = store.get(beta)
+    assert d["status"] == "pending" and d["body"] == "beta body"
+    assert c.get(f"/draft/{beta}/images/{'0' * 32}.png").status_code == 404
+    assert c.post(f"/draft/{beta}/images").status_code == 404
+    assert c.post(f"/scheduled/{beta}", data={"action": "posted"}).status_code == 404
+    assert store.get(beta)["status"] == "pending"
+
+
+def test_export_and_scheduled_are_filtered(env):
+    c = env["as"](env["alice"])
+    for slug in ("alpha", "beta"):
+        store.update(env["ids"][slug], status="approved")
+    csv = c.get("/export.csv").get_data(as_text=True)
+    assert "ALPHA SECRET" in csv and "BETA SECRET" not in csv
+    for slug in ("alpha", "beta"):
+        store.schedule(env["ids"][slug], "2030-01-01T09:00")
+    page = c.get("/scheduled").get_data(as_text=True)
+    assert "ALPHA SECRET" in page and "BETA SECRET" not in page
+
+
+def test_customer_actions_on_other_business_are_blocked(env):
+    c = env["as"](env["alice"])
+    for path in ("/client/beta/run", "/client/beta/check-now", "/client/beta/email", "/client/beta/tracking"):
+        assert c.post(path, data={}).status_code == 404, path
+    assert c.get("/client/beta/voice").status_code == 404
+
+
+def test_site_check_is_admin_only(env):
+    assert env["as"](env["alice"]).get("/check").status_code == 404
+    assert env["as"](env["boss"]).get("/check").status_code == 200
+
+
+def test_admin_sees_everything(env):
+    c = env["as"](env["boss"])
+    page = c.get("/drafts?status=").get_data(as_text=True)
+    assert "ALPHA SECRET" in page and "BETA SECRET" in page
+    assert c.get("/client/beta").status_code == 200
+
+
+def test_no_plan_goes_to_billing(env):
+    c = env["as"](env["carol"])
+    r = c.get("/drafts")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/billing")
+    assert c.get("/billing").status_code == 200
+    assert c.get("/onboard").status_code == 302
+
+
+def test_one_business_per_plan(env):
+    r = env["as"](env["alice"]).get("/onboard")
+    assert r.status_code == 302 and "/client/alpha" in r.headers["Location"]
+
+
+def test_agents_run_once_a_week(env):
+    store.add_run("r-now", ["alpha"], ["content"], 1, [], {"cost_usd": 0})
+    c = env["as"](env["alice"])
+    r = c.post("/client/alpha/run", data={"agents": "content"})
+    assert r.status_code == 302 and "/client/alpha" in r.headers["Location"]
+    assert not env["app"]._jobs  # nothing started
+
+
+def test_other_peoples_jobs_are_hidden(env):
+    env["app"]._jobs["abc12345"] = {"id": "abc12345", "title": "x", "status": "done", "log": [], "done_url": "/",
+                                   "error": "", "owner": env["bob"]["id"]}
+    assert env["as"](env["alice"]).get("/job/abc12345").status_code == 404
+    assert env["as"](env["bob"]).get("/job/abc12345").status_code == 200
+
+
+def test_email_link_sign_in(env):
+    c = env["as"](None)
+    page = c.post("/login", data={"email": "New@Person.com"}, headers={"Host": "evil.example"}).get_data(as_text=True)
+    link = re.search(r'href="(https://[^"]+/login/verify\?token=[^"]+)"', page).group(1)
+    assert link.startswith("https://app.ravenmarkx.com/")  # never the Host header
+    token = re.search(r"token=([\w-]+)", link).group(1)
+    assert "new@person.com" in c.get(f"/login/verify?token={token}").get_data(as_text=True)
+    r = c.post("/login/verify", data={"token": token})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/billing")  # signed in, no plan yet
+    assert accounts.get_by_email("new@person.com")
+    r = env["as"](None).post("/login/verify", data={"token": token})  # a link works once
+    assert "/login" in r.headers["Location"]
+
+
+def test_sign_in_links_are_rate_limited(env):
+    c = env["as"](None)
+    for _ in range(3):
+        c.post("/login", data={"email": "spam@x.com"})
+    assert "Too many" in c.post("/login", data={"email": "spam@x.com"}).get_data(as_text=True)
+
+
+def test_webhook_rejects_unsigned_calls(env, monkeypatch):
+    monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_test")
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_x")
+    r = env["as"](None).post("/stripe/webhook", data=b'{"type":"customer.subscription.updated"}',
+                             headers={"Stripe-Signature": "t=1,v1=bad"})
+    assert r.status_code == 400
+
+
+def test_subscription_sync(env, monkeypatch):
+    monkeypatch.setenv("STRIPE_PRICE_YEARLY", "price_year")
+    accounts.update_user(env["carol"]["id"], stripe_customer_id="cus_carol")
+    now = int(datetime.now().timestamp())
+    billing.sync_subscription({"id": "sub_1", "customer": "cus_carol", "status": "trialing", "trial_end": now + 86400,
+                               "trial_start": now, "cancel_at_period_end": False,
+                               "items": {"data": [{"price": {"id": "price_year"}, "current_period_end": now + 86400}]}})
+    u = accounts.get_user(env["carol"]["id"])
+    assert u["subscription_status"] == "trialing" and u["plan"] == "yearly" and u["had_trial"] == 1
+    assert accounts.has_access(u)
+    billing.sync_subscription({"id": "sub_1", "customer": "cus_carol", "status": "canceled", "items": {"data": []}})
+    assert not accounts.has_access(accounts.get_user(env["carol"]["id"]))

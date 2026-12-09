@@ -13,18 +13,18 @@ import uuid
 from collections import Counter
 from datetime import datetime, timedelta
 
-from flask import Flask, Response, abort, flash, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, Response, abort, flash, g, redirect, render_template, request, send_file, session, url_for
 
 from . import brand as brands
 from . import onboard as onboarding
-from . import config, geo, images, llm, mailer, store, tracking, voice
+from . import accounts, billing, config, geo, images, llm, mailer, store, tracking, voice
 from . import check as site_check
 from .agents import AGENTS
 from .run import run_agents
 
-if config.PRODUCTION and (not config.APP_PASSWORD or len(config.APP_PASSWORD) < 12 or not config.SECRET_KEY):
-    raise SystemExit("Refusing to start in production without APP_PASSWORD (12+ characters) and SECRET_KEY. "
-                     "Otherwise anyone with the link could see client data and send email.")
+if config.PRODUCTION and (not config.SECRET_KEY or not (accounts.admin_emails() or len(config.APP_PASSWORD) >= 12)):
+    raise SystemExit("Refusing to start in production without SECRET_KEY, and ADMIN_EMAILS or a 12+ character "
+                     "APP_PASSWORD. Otherwise nobody could manage the app, or anyone could.")
 config.seed_storage()
 
 app = Flask(__name__)
@@ -36,47 +36,247 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=config.PRODUCTION, PERMANENT_SESSION_LIFETIME=timedelta(days=30),
                   MAX_CONTENT_LENGTH=25 * 1024 * 1024)  # one request; each image is also capped at 10 MB
 
-# ---------- Login: one shared password for now (Phase 3 adds real accounts) ----------
-_failed: dict[str, list[float]] = {}  # ip -> recent failed attempt times
+# ---------- Accounts and access ----------
+# Each customer signs in with an emailed link and sees only their own business. Admins
+# (ADMIN_EMAILS, or anyone who signs in with APP_PASSWORD) see everything.
+_failed: dict[str, list[float]] = {}  # ip -> recent failed password attempts
+_link_ips: dict[str, list[float]] = {}  # ip -> recent sign-in link requests
+
+PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "healthz", "static", "stripe_webhook"}
+NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout"}
+ADMIN_ONLY = {"check_page", "check_report"}
+
+
+def open_locally() -> bool:
+    """On your own computer with no login set up, everything is open, like before accounts existed."""
+    return not config.PRODUCTION and not config.APP_PASSWORD and not accounts.admin_emails()
+
+
+def public_url(path: str) -> str:
+    """Absolute link for emails and Stripe. Never built from the request's Host header in production,
+    so nobody can make us email a sign-in link that points at their own site."""
+    base = config.PUBLIC_URL or (request.host_url.rstrip("/") if not config.PRODUCTION else "")
+    if not base:
+        raise RuntimeError("Set PUBLIC_URL (for example https://app.ravenmarkx.com).")
+    return base + path
+
+
+def my_clients() -> list[str]:
+    if g.admin:
+        return brands.list_clients()
+    existing = set(brands.list_clients())
+    return [c for c in accounts.owned_slugs(g.user["id"]) if c in existing] if g.user else []
+
+
+def _can_see_client(slug: str) -> bool:
+    return g.admin or (g.user is not None and accounts.owner_of(slug) == g.user["id"])
+
+
+def _rate_ok(bucket: dict, key: str, limit: int, seconds: int = 900) -> bool:
+    recent = [t for t in bucket.get(key, []) if time.time() - t < seconds]
+    bucket[key] = recent
+    return len(recent) < limit
 
 
 @app.before_request
-def _require_login():
-    if not config.APP_PASSWORD or request.endpoint in ("login", "healthz", "static"):
+def _gatekeeper():
+    g.user, g.admin = None, False
+    if open_locally():
+        g.admin = True
         return None
-    if session.get("ok"):
+    if session.get("uid"):
+        g.user = accounts.get_user(session["uid"])
+        if not g.user:
+            session.clear()
+    g.admin = bool(session.get("ok")) or accounts.is_admin(g.user)  # "ok" = signed in with APP_PASSWORD
+    if request.endpoint in PUBLIC_ENDPOINTS:
         return None
-    return redirect(url_for("login", next=request.full_path if request.method == "GET" else None))
+    if not g.user and not g.admin:
+        return redirect(url_for("login", next=request.full_path if request.method == "GET" else None))
+    if g.admin:
+        return None
+    if request.endpoint in ADMIN_ONLY:
+        abort(404)
+    if request.endpoint not in NO_PLAN_ENDPOINTS and not accounts.has_access(g.user):
+        return redirect(url_for("billing_page"))
+    # Ownership: every route that names a business, draft or job checks it here, in one place.
+    args = request.view_args or {}
+    if "slug" in args and not _can_see_client(args["slug"]):
+        abort(404)
+    if "draft_id" in args:
+        d = store.get(args["draft_id"])
+        if not d or not _can_see_client(d["client"]):
+            abort(404)
+    if "job_id" in args:
+        j = _jobs.get(args["job_id"])
+        if not j or j.get("owner") != g.user["id"]:
+            abort(404)
+    if request.args.get("client") and not _can_see_client(request.args["client"]):
+        abort(404)
+    return None
+
+
+def _sign_in(user: dict):
+    session.clear()
+    session.permanent = True
+    session["uid"] = user["id"]
+
+
+def _next_url(default: str) -> str:
+    nxt = request.values.get("next") or ""
+    return nxt if nxt.startswith("/") and not nxt.startswith("//") else default
 
 
 @app.route("/login", methods=["GET", "POST"])
-def login():
-    if not config.APP_PASSWORD:
+def login(signup: bool = False):
+    if open_locally():
         return redirect(url_for("home"))
-    error = ""
+    error, sent_to, dev_link = "", "", ""
     if request.method == "POST":
         ip = request.remote_addr or "?"
-        recent = [t for t in _failed.get(ip, []) if time.time() - t < 300]
-        everyone = sum(1 for ts in _failed.values() for t in ts if time.time() - t < 300)
-        if len(recent) >= 5 or everyone >= 30:  # per person, plus a cap across everyone
-            error = "Too many tries. Wait 5 minutes and try again."
-        elif hmac.compare_digest(request.form.get("password", "").encode(), config.APP_PASSWORD.encode()):
-            _failed.pop(ip, None)
-            session.clear()
-            session.permanent = True
-            session["ok"] = True
-            nxt = request.args.get("next") or ""
-            return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("home"))
+        if request.form.get("password") is not None:  # admin password sign-in
+            recent = [t for t in _failed.get(ip, []) if time.time() - t < 300]
+            everyone = sum(1 for ts in _failed.values() for t in ts if time.time() - t < 300)
+            if not config.APP_PASSWORD:
+                error = "Password sign-in is turned off."
+            elif len(recent) >= 5 or everyone >= 30:
+                error = "Too many tries. Wait 5 minutes and try again."
+            elif hmac.compare_digest(request.form.get("password", "").encode(), config.APP_PASSWORD.encode()):
+                _failed.pop(ip, None)
+                session.clear()
+                session.permanent = True
+                session["ok"] = True
+                return redirect(_next_url(url_for("home")))
+            else:
+                _failed[ip] = recent + [time.time()]
+                error = "Wrong password."
         else:
-            _failed[ip] = recent + [time.time()]
-            error = "Wrong password."
-    return render_template("login.html", error=error, bare=True)
+            email = accounts.normalize_email(request.form.get("email", ""))
+            if not mailer.EMAIL_RE.match(email):
+                error = "Enter a valid email address."
+            elif not _rate_ok(_link_ips, ip, 10) or accounts.recent_link_count(email) >= 3:
+                error = "Too many sign-in emails. Wait 15 minutes and try again."
+            else:
+                _link_ips.setdefault(ip, []).append(time.time())
+                token = accounts.make_link_token(email)
+                link = public_url(url_for("login_verify", token=token, next=_next_url("") or None))
+                body = (f"Here is your Ravenmark sign-in link. It works once, for {accounts.LINK_MINUTES} minutes.\n\n"
+                        f"{link}\n\nIf you didn't ask for this, ignore this email. Nobody can sign in without the link.")
+                try:
+                    if not mailer.send_system(email, "Your Ravenmark sign-in link", body):
+                        if config.PRODUCTION:
+                            raise RuntimeError("Email isn't set up on the server.")
+                        dev_link = link  # local testing without SMTP: show the link instead of emailing it
+                    sent_to = email
+                except Exception as e:
+                    traceback.print_exc()
+                    error = f"We couldn't send the email. {e}" if not config.PRODUCTION else "We couldn't send the email. Try again in a minute."
+    return render_template("login.html", error=error, sent_to=sent_to, dev_link=dev_link, signup=signup,
+                           password_login=bool(config.APP_PASSWORD), next=_next_url(""), bare=True)
+
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    return login(signup=True)
+
+
+@app.route("/login/verify", methods=["GET", "POST"])
+def login_verify():
+    token = request.values.get("token", "")
+    if request.method == "GET":  # a button press spends the link, so email scanners that open links can't
+        return render_template("login_confirm.html", email=accounts.peek_token(token), token=token,
+                               next=_next_url(""), bare=True)
+    email = accounts.use_token(token)
+    if not email:
+        flash("That sign-in link expired or was already used. Send yourself a new one.", "bad")
+        return redirect(url_for("login"))
+    user = accounts.get_or_create(email)
+    _sign_in(user)
+    if not accounts.has_access(user) and not accounts.is_admin(user):
+        return redirect(url_for("billing_page"))
+    return redirect(_next_url(url_for("home")))
 
 
 @app.post("/logout")
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+
+# ---------- Billing ----------
+
+@app.get("/billing")
+def billing_page():
+    u = g.user
+    return render_template("billing.html", u=u, plans=billing.PLANS, ready=billing.configured(),
+                           test_mode=billing.test_mode(), trial_days=billing.TRIAL_DAYS,
+                           active=accounts.has_access(u) if u else g.admin, admin=g.admin)
+
+
+@app.post("/billing/checkout")
+def billing_checkout():
+    if not g.user:
+        flash("Sign in with your email to subscribe.", "bad")
+        return redirect(url_for("billing_page"))
+    if accounts.has_access(g.user) and g.user["subscription_id"]:
+        return redirect(url_for("billing_page"))
+    if not billing.configured():
+        flash("Billing isn't set up yet.", "bad")
+        return redirect(url_for("billing_page"))
+    try:
+        url = billing.checkout_url(g.user, request.form.get("plan", ""),
+                                   public_url(url_for("billing_success")) + "?session_id={CHECKOUT_SESSION_ID}",
+                                   public_url(url_for("billing_page")))
+    except Exception as e:
+        traceback.print_exc()
+        flash(f"Couldn't open checkout. {e}", "bad")
+        return redirect(url_for("billing_page"))
+    return redirect(url, code=303)
+
+
+@app.get("/billing/success")
+def billing_success():
+    if g.user and request.args.get("session_id"):
+        try:
+            g.user = billing.finish_checkout(request.args["session_id"], g.user) or g.user
+        except Exception:
+            traceback.print_exc()  # the webhook will catch up
+    if g.user and accounts.has_access(g.user):
+        flash("You're in. Add your business to get started." if not my_clients() else "Your plan is active.")
+        return redirect(url_for("onboard_page") if not my_clients() else url_for("home"))
+    flash("Payment is still processing. This page updates once Stripe confirms it.")
+    return redirect(url_for("billing_page"))
+
+
+@app.post("/billing/portal")
+def billing_portal():
+    try:
+        return redirect(billing.portal_url(g.user, public_url(url_for("billing_page"))), code=303)
+    except Exception as e:
+        flash(f"Couldn't open billing. {e}", "bad")
+        return redirect(url_for("billing_page"))
+
+
+@app.post("/stripe/webhook")
+def stripe_webhook():
+    try:
+        billing.handle_webhook(request.get_data(), request.headers.get("Stripe-Signature", ""))
+    except ValueError as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
+# ---------- Plan limits (admins have none) ----------
+RUN_EVERY = timedelta(days=7)
+CHECK_EVERY = timedelta(days=1)
+
+
+def _next_allowed(last_iso: str | None, every: timedelta) -> datetime | None:
+    """When the next run is allowed, or None if it's allowed now."""
+    if g.admin or not last_iso:
+        return None
+    nxt = datetime.fromisoformat(last_iso[:19]) + every
+    return nxt if nxt > datetime.now() else None
 
 
 @app.get("/healthz")
@@ -92,9 +292,10 @@ _job_lock = threading.Lock()
 
 def _start_job(title: str, fn, done_url: str) -> str:
     if any(j["status"] == "running" for j in _jobs.values()):
-        abort(409, "Another job is still running. Wait for it to finish.")
+        abort(409, "Ravenmark is finishing another job. Try again in a minute or two.")
     job_id = uuid.uuid4().hex[:8]
-    job = {"id": job_id, "title": title, "status": "running", "log": [], "done_url": done_url, "error": ""}
+    job = {"id": job_id, "title": title, "status": "running", "log": [], "done_url": done_url, "error": "",
+           "owner": None if g.admin else g.user["id"]}
     _jobs[job_id] = job
 
     def target():
@@ -115,10 +316,16 @@ def _start_job(title: str, fn, done_url: str) -> str:
 
 @app.context_processor
 def _globals():
-    return {"all_clients": brands.list_clients(), "agents": AGENT_LABELS,
+    if request.endpoint in PUBLIC_ENDPOINTS or not (g.get("admin") or g.get("user")):
+        return {"all_clients": [], "agents": AGENT_LABELS, "current_client": None, "pending_total": 0,
+                "scheduled_total": 0, "mock": config.mock_mode(), "login_enabled": False, "is_admin": False, "me": None}
+    mine = set(my_clients())
+    return {"all_clients": sorted(mine), "agents": AGENT_LABELS,
             "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client"),
-            "pending_total": len(store.list_drafts(status="pending")), "mock": config.mock_mode(),
-            "scheduled_total": len(store.list_scheduled()), "login_enabled": bool(config.APP_PASSWORD)}
+            "pending_total": sum(1 for d in store.list_drafts(status="pending") if d["client"] in mine), "mock": config.mock_mode(),
+            "scheduled_total": sum(1 for d in store.list_scheduled() if d["client"] in mine),
+            "login_enabled": not open_locally(), "is_admin": g.admin, "me": g.user,
+            "can_add_client": g.admin or not mine}
 
 
 # ---------- Scheduler: sends due emails while the dashboard is running ----------
@@ -206,11 +413,14 @@ def _schedule_info(d: dict, brand_cache: dict) -> dict:
 @app.get("/")
 def home():
     """Start page: what needs attention, every client at a glance, recent runs."""
-    drafts = store.list_drafts()
+    mine = my_clients()
+    if not mine and not g.admin:
+        return redirect(url_for("onboard_page"))
+    drafts = [d for d in store.list_drafts() if d["client"] in mine]
     pending = [d for d in drafts if d["status"] == "pending"]
-    all_runs = store.list_runs(limit=200)
+    all_runs = [r for r in store.list_runs(limit=200) if set(r["clients"].split(",")) & set(mine)]
     clients, todo = [], []
-    for slug in brands.list_clients():
+    for slug in mine:
         b = brands.load(slug)
         hist = store.geo_history(slug)
         mine = [d for d in pending if d["client"] == slug]
@@ -249,7 +459,7 @@ def home():
             todo.append(("mic", "content", f"Teach {b.name}'s voice", "Paste a few real posts so drafts sound like the owner",
                          url_for("voice_page", slug=slug), "Teach"))
     failed = [d for d in drafts if d["status"] == "approved" and d["send_log"].get("error")]
-    due = [d for d in store.list_scheduled() if d["status"] == "scheduled" and not mailer.is_email(d) and _is_due(d)]
+    due = [d for d in store.list_scheduled() if d["client"] in mine and d["status"] == "scheduled" and not mailer.is_email(d) and _is_due(d)]
     ready = [d for d in drafts if d["status"] == "approved" and not d["send_log"].get("error")]
     if failed:
         todo.insert(0, ("alert", "bad", f"{len(failed)} scheduled email{'s' if len(failed) != 1 else ''} didn't go out",
@@ -277,8 +487,9 @@ def index():
     f = {k: request.args.get(k) or None for k in ("client", "agent", "status")}
     if "status" not in request.args:
         f["status"] = "pending"
-    everything = store.list_drafts(client=f["client"])
-    drafts, cache = store.list_drafts(**f), {}
+    mine = set(my_clients())
+    everything = [d for d in store.list_drafts(client=f["client"]) if d["client"] in mine]
+    drafts, cache = [d for d in store.list_drafts(**f) if d["client"] in mine], {}
     for d in drafts:
         if d["status"] in ("approved", "scheduled"):
             d["sched"] = _schedule_info(d, cache)
@@ -408,7 +619,8 @@ def too_big(_e):
 @app.get("/export.csv")
 def export():
     f = {k: request.args.get(k) or None for k in ("client", "agent", "status")}
-    rows = store.list_drafts(client=f["client"], agent=f["agent"], status=f["status"] or "approved")
+    mine = set(my_clients())
+    rows = [d for d in store.list_drafts(client=f["client"], agent=f["agent"], status=f["status"] or "approved") if d["client"] in mine]
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["id", "client", "agent", "kind", "title", "body", "when", "status"])
@@ -458,6 +670,11 @@ def doc(slug: str, name: str):
 
 @app.post("/client/<slug>/run")
 def run_client(slug: str):
+    runs = store.list_runs(slug, limit=1)
+    wait = _next_allowed(runs[0]["created_at"] if runs else None, RUN_EVERY)
+    if wait:
+        flash(f"Your plan runs the agents once a week. Next run opens {wait:%a %b %d} at {wait:%I:%M %p}.", "bad")
+        return redirect(url_for("client", slug=slug))
     chosen = [a for a in request.form.getlist("agents") if a in AGENTS] or list(AGENTS)
     job_id = _start_job(f"Run {', '.join(AGENT_LABELS[a] for a in chosen)} for {slug}",
                         lambda log: run_agents([slug], chosen, log=log),
@@ -484,15 +701,21 @@ def voice_page(slug: str):
 
 @app.route("/onboard", methods=["GET", "POST"])
 def onboard_page():
+    if not g.admin and my_clients():
+        flash("Your plan covers one business. It's already set up.", "bad")
+        return redirect(url_for("client", slug=my_clients()[0]))
     if request.method == "GET":
         return render_template("onboard.html")
     url = request.form["url"].strip()
-    slug = onboarding.slugify(request.form.get("slug", "")) if request.form.get("slug") else ""
+    slug = onboarding.slugify(request.form.get("slug", "")) if (g.admin and request.form.get("slug")) else ""
     city = request.form.get("city", "").strip()
+    owner = None if g.admin else g.user["id"]
 
     def work(log):
         llm.reset_usage()
-        made = onboarding.onboard(url, slug=slug, city=city, log=log)
+        made = onboarding.onboard(url, slug=slug, city=city, log=log, unique=owner is not None)
+        if owner is not None:
+            accounts.set_owner(made, owner)
         log(f"Estimated cost: ${llm.usage_summary()['cost_usd']:.2f}")
         return made
 
@@ -521,14 +744,15 @@ def check_report(check_id: str):
 
 @app.get("/scheduled")
 def scheduled_page():
-    items, cache = store.list_scheduled(), {}
+    mine = set(my_clients())
+    items, cache = [d for d in store.list_scheduled() if d["client"] in mine], {}
     for d in items:
         d["sched"] = _schedule_info(d, cache)
     days = {}
     for d in items:
         days.setdefault((d["scheduled_for"] or "")[:10], []).append(d)
-    failed = [d for d in store.list_drafts(status="approved") if d["send_log"].get("error")]
-    return render_template("scheduled.html", days=days, failed=failed, sent=store.list_sent(15),
+    failed = [d for d in store.list_drafts(status="approved") if d["client"] in mine and d["send_log"].get("error")]
+    return render_template("scheduled.html", days=days, failed=failed, sent=[d for d in store.list_sent(50) if d["client"] in mine][:15],
                            smtp=mailer.smtp_settings(), today=datetime.now().date().isoformat())
 
 
@@ -571,6 +795,11 @@ def tracking_settings(slug: str):
 @app.post("/client/<slug>/check-now")
 def check_now(slug: str):
     b = brands.load(slug)
+    hist = store.geo_history(slug)
+    wait = _next_allowed(hist[-1]["created_at"] if hist else None, CHECK_EVERY)
+    if wait:
+        flash(f"Your plan allows one manual check a day. Next one opens {wait:%a %b %d} at {wait:%I:%M %p}.", "bad")
+        return redirect(url_for("client", slug=slug) + "#geo")
     if not b.get("geo_queries"):
         flash("This client has no buyer questions to ask yet.", "bad")
         return redirect(url_for("client", slug=slug))
