@@ -6,7 +6,7 @@ Gemini sees, so a no-search answer raises an error instead of being scored.
 
 Settings (.env locally, Environment tab on Render):
   GEMINI_API_KEY   free key from https://aistudio.google.com/apikey
-  GEMINI_MODEL     optional, defaults to gemini-2.5-flash
+  GEMINI_MODEL     optional, defaults to gemini-3.5-flash
 """
 import os
 
@@ -19,7 +19,7 @@ class GeminiSearchError(RuntimeError):
 
 def settings() -> dict:
     return {"key": os.getenv("GEMINI_API_KEY", "").strip(),
-            "model": os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"}
+            "model": os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.5-flash"}
 
 
 def configured() -> bool:
@@ -53,8 +53,9 @@ def ask(question: str, system: str) -> tuple[str, list[str], dict]:
     from google import genai
     from google.genai import errors, types
     s = settings()
+    client = genai.Client(api_key=s["key"])  # keep a reference, or it closes before the request runs
     try:
-        r = genai.Client(api_key=s["key"]).models.generate_content(
+        r = client.models.generate_content(
             model=s["model"],
             contents=question,
             config=types.GenerateContentConfig(
