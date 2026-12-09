@@ -1,6 +1,6 @@
-# FDE Marketing AI
+# Ravenmark
 
-An AI marketing team that FDE runs for local business clients. It takes the parts of
+An AI marketing team (Ravenmark) for local business clients. It takes the parts of
 Okara and Ryze that work and drops the parts that don't.
 
 | Kept from | Feature |
@@ -25,7 +25,7 @@ which can get a business in trouble. Here:
 - **Three agents, not nine.** Visibility (SEO + GEO), Content (email, Instagram, LinkedIn,
   toggled per client), and Ads.
 - **Cost shown per run**, so you know what each client costs to serve.
-- **Multi-client** from day one, since FDE is an agency.
+- **Multi-client** from day one, since Ravenmark serves many clients.
 
 Nothing is published automatically. Every draft waits for a person to approve it.
 

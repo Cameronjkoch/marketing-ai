@@ -52,7 +52,7 @@ def run_agents(slugs: list[str], agents: list[str], log=print) -> dict:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="FDE Marketing AI")
+    parser = argparse.ArgumentParser(description="Ravenmark")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--client", action="append", help="client folder name under clients/ (repeatable)")
     target.add_argument("--all", action="store_true", help="run every client")

@@ -68,8 +68,8 @@ class Brand:
         voice = d.get("voice", {})
         rules = d.get("style_rules", {})
         lines = [
-            "You are part of a small marketing team run by Froggy Deployed Engineer (FDE), "
-            "a Fort Worth AI consultancy. You write marketing for one local business at a time. "
+            "You are part of a small marketing team run by Ravenmark, "
+            "a Fort Worth AI marketing service. You write marketing for one local business at a time. "
             "Everything you write is a draft that a human reviews before it is published.",
             "",
             f"# Client: {d['name']}",

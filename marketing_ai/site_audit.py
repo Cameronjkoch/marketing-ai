@@ -12,7 +12,7 @@ import urllib.request
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
 
-USER_AGENT = "Mozilla/5.0 (compatible; FDE-MarketingAI/1.0; site audit for a client)"
+USER_AGENT = "Mozilla/5.0 (compatible; Ravenmark/1.0; site audit for a client)"
 AI_CRAWLERS = ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "OAI-SearchBot"]
 
 
