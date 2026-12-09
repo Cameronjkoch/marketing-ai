@@ -141,6 +141,17 @@ def update(draft_id: int, *, status: str | None = None, body: str | None = None,
         conn.execute(f"UPDATE drafts SET {', '.join(sets)} WHERE id = ?", args)
 
 
+def set_meta(draft_id: int, **changes):
+    """Change keys in a draft's meta in one transaction, keeping the rest."""
+    with connect() as conn:
+        r = conn.execute("SELECT meta FROM drafts WHERE id = ?", (draft_id,)).fetchone()
+        if not r:
+            return
+        meta = json.loads(r["meta"])
+        meta.update(changes)
+        conn.execute("UPDATE drafts SET meta = ?, updated_at = ? WHERE id = ?", (json.dumps(meta), _now(), draft_id))
+
+
 # ---------- Scheduling ----------
 
 def schedule(draft_id: int, when: str):

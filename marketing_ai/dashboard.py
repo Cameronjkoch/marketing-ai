@@ -13,11 +13,11 @@ import uuid
 from collections import Counter
 from datetime import datetime, timedelta
 
-from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, send_file, session, url_for
 
 from . import brand as brands
 from . import onboard as onboarding
-from . import config, geo, llm, mailer, store, tracking, voice
+from . import config, geo, images, llm, mailer, store, tracking, voice
 from . import check as site_check
 from .agents import AGENTS
 from .run import run_agents
@@ -33,7 +33,8 @@ if config.PRODUCTION:  # behind Render's proxy: trust exactly one hop for the cl
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 app.secret_key = config.SECRET_KEY or os.urandom(24)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                  SESSION_COOKIE_SECURE=config.PRODUCTION, PERMANENT_SESSION_LIFETIME=timedelta(days=30))
+                  SESSION_COOKIE_SECURE=config.PRODUCTION, PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+                  MAX_CONTENT_LENGTH=25 * 1024 * 1024)  # one request; each image is also capped at 10 MB
 
 # ---------- Login: one shared password for now (Phase 3 adds real accounts) ----------
 _failed: dict[str, list[float]] = {}  # ip -> recent failed attempt times
@@ -342,6 +343,66 @@ def update_draft(draft_id: int):
         else:
             store.update(draft_id, status=action)
     return back
+
+
+def _images_changed(d: dict) -> str:
+    """Approval covered the old pictures too, so a change sends it back for review."""
+    if d["status"] in ("approved", "scheduled"):
+        store.unschedule(d["id"], "pending")
+        return " It went back to pending, so approve it again when it looks right."
+    return ""
+
+
+@app.post("/draft/<int:draft_id>/images")
+def upload_images(draft_id: int):
+    d = store.get(draft_id) or abort(404)
+    back = redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
+    files = [f for f in request.files.getlist("images") if f and f.filename]
+    if not files:
+        flash("Pick an image first.", "bad")
+        return back
+    added, refused = 0, []
+    for f in files:
+        try:
+            images.add(d, f.read(images.MAX_BYTES + 1))
+            added += 1
+        except ValueError as e:
+            refused.append(f"{f.filename[:60]}: {e}")
+    msg = f"Added {added} image{'s' if added != 1 else ''}." if added else "No images added."
+    if added:
+        msg += _images_changed(d)
+    if refused:
+        msg += " Skipped " + "; ".join(refused[:3])
+    flash(msg, "bad" if refused else "")
+    return back
+
+
+@app.post("/draft/<int:draft_id>/images/<name>/delete")
+def delete_image(draft_id: int, name: str):
+    d = store.get(draft_id) or abort(404)
+    if images.remove(d, name):
+        flash("Image removed." + _images_changed(d))
+    return redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
+
+
+@app.get("/draft/<int:draft_id>/images/<name>")
+def draft_image(draft_id: int, name: str):
+    d = store.get(draft_id) or abort(404)
+    p = images.path(draft_id, name) if name in images.names(d) else None
+    if not p:
+        abort(404)
+    resp = send_file(p, mimetype=images.MIME[name.rsplit(".", 1)[1]], as_attachment=bool(request.args.get("download")),
+                     download_name=f"draft-{draft_id}-{images.names(d).index(name) + 1}.{name.rsplit('.', 1)[1]}")
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Content-Security-Policy"] = "default-src 'none'"
+    return resp
+
+
+@app.errorhandler(413)
+def too_big(_e):
+    flash("That upload was over 25 MB. Send fewer or smaller images at a time.", "bad")
+    ref = request.referrer or ""
+    return redirect(ref if ref.startswith(request.host_url) else url_for("index"))
 
 
 @app.get("/export.csv")

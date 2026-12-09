@@ -58,6 +58,18 @@
   .ack { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--bad); font-weight: 500; }
   .blockers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
   .blockers li { display: flex; gap: 6px; align-items: flex-start; } .blockers .i { color: var(--bad); margin-top: 3px; }
+  .imgs { margin-top: 14px; display: grid; gap: 10px; }
+  .imgs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--mute); }
+  .imgs-head b { color: var(--ink-2); font-size: 13px; }
+  .imgs-head input[type=file] { font: 500 12.5px "DM Sans", sans-serif; color: var(--ink-2); max-width: 260px; }
+  .imgs-head input[type=file]::file-selector-button { font: 500 12.5px "DM Sans", sans-serif; color: var(--ink); background: var(--panel);
+        border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; margin-right: 8px; cursor: pointer; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 10px; }
+  .thumb { position: relative; width: 132px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--wash); }
+  .thumb img { display: block; width: 100%; height: 110px; object-fit: cover; }
+  .thumb .row { display: flex; justify-content: space-between; padding: 4px 6px; font-size: 12px; }
+  .thumb .row a, .thumb .row button { font: 500 12px "DM Sans", sans-serif; color: var(--ink-2); background: none; border: 0; padding: 2px; cursor: pointer; text-decoration: none; }
+  .thumb .row button:hover { color: var(--bad); } .thumb .row a:hover { color: var(--accent); }
   @media (max-width: 600px) { .stats { grid-template-columns: 1fr 1fr; } .toolbar .sep, .toolbar .grow { display: none; } .extras { grid-template-columns: 1fr; } .actions .grow { flex-basis: 100%; height: 0; } }
 </style>
 
@@ -154,6 +166,31 @@
   <dl class="extras">{% for label, val in extras %}<dt>{{ label }}</dt><dd>{{ val }}</dd>{% endfor %}</dl>
   {% endif %}
 
+
+  {% set imgs = d.meta.images or [] %}
+  {% set qargs = dict(base_args, flagged=show_flagged) %}
+  <div class="imgs">
+    <div class="imgs-head">
+      <b>{{ icon('file', 14) }} Images{% if imgs %} ({{ imgs|length }}){% endif %}</b>
+      <input type="file" name="images" form="img{{ d.id }}" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-label="Choose images">
+      <button class="btn ghost" form="img{{ d.id }}" formaction="{{ url_for('upload_images', draft_id=d.id, **qargs) }}">{{ icon('plus', 14) }} Attach</button>
+      <span class="xs soft">PNG, JPEG, GIF or WebP, up to 10 MB each.{% if d.kind in ('newsletter', 'email_sequence') %} Not added to emails yet, so these are for your reference.{% endif %}</span>
+    </div>
+    {% if imgs %}
+    <div class="thumbs">
+      {% for n in imgs %}
+      <figure class="thumb" style="margin:0">
+        <a href="{{ url_for('draft_image', draft_id=d.id, name=n) }}" target="_blank" rel="noopener"><img src="{{ url_for('draft_image', draft_id=d.id, name=n) }}" alt="Image {{ loop.index }} for this draft" loading="lazy"></a>
+        <div class="row">
+          <a href="{{ url_for('draft_image', draft_id=d.id, name=n, download=1) }}">{{ icon('download', 13) }} Save</a>
+          <button form="img{{ d.id }}" formaction="{{ url_for('delete_image', draft_id=d.id, name=n, **qargs) }}" data-remove>{{ icon('x', 13) }} Remove</button>
+        </div>
+      </figure>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
   {% if d.status == 'posted' and d.send_log.mode %}
     <div class="note good" style="margin-top:12px">{{ icon('send') }}<div>
       <b>{{ 'Saved (dry run)' if d.send_log.mode == 'dry run' else 'Sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }} contacts</b>
@@ -206,6 +243,7 @@
     </span>
   </div>
 </form>
+<form id="img{{ d.id }}" method="post" enctype="multipart/form-data" action="{{ url_for('upload_images', draft_id=d.id, flagged=show_flagged, **base_args) }}" data-img-for="d{{ d.id }}" hidden></form>
 {% else %}
 <div class="card empty">
   <div class="tile plain">{{ icon('inbox', 20) }}</div>
@@ -227,6 +265,19 @@
   for (const t of document.querySelectorAll("textarea.body")) {
     const fit = () => { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight + 2, 440) + "px"; };
     fit(); t.addEventListener("input", fit);
+  }
+  // Image forms reload the page, so warn before throwing away unsaved text edits.
+  for (const card of document.querySelectorAll("form.draft")) {
+    const start = new FormData(card);
+    card.dirty = () => [...new FormData(card)].some(([k, v]) => ["title", "body"].includes(k) && v !== start.get(k));
+  }
+  for (const f of document.querySelectorAll("form[data-img-for]")) {
+    f.addEventListener("submit", (e) => {
+      const card = document.getElementById(f.dataset.imgFor);
+      const removing = e.submitter?.hasAttribute("data-remove");
+      if (removing && !confirm("Remove this image from the draft?")) return e.preventDefault();
+      if (card?.dirty() && !confirm("You have unsaved edits to this draft's text. Continue and lose them?")) e.preventDefault();
+    });
   }
   // Keyboard review: J/K move, A approve, R reject, C copy. Ignored while typing.
   const cards = [...document.querySelectorAll(".draft")];
