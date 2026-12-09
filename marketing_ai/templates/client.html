@@ -98,7 +98,7 @@
   <div class="lead" style="display:flex;gap:16px;align-items:center">
     <span class="avatar hero-av">{{ b.name[:1]|upper }}</span>
     <div>
-      <div class="label">Client overview</div>
+      <div class="label">{{ 'Your business' if solo else 'Client overview' }}</div>
       <h1 style="margin-top:4px">{{ b.name }}</h1>
       <div class="meta-line">
         {% if b.get('industry') %}<span>{{ b.get('industry') }}</span>{% endif %}
@@ -116,7 +116,7 @@
 
 <div class="two">
   <section class="card rv" id="geo">
-    <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>GEO score</h2><div class="xs muted">How often AI answers recommend this business</div></div></div>
+    <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>GEO score</h2><div class="xs muted">How often AI answers recommend {{ 'you' if solo else 'this business' }}</div></div></div>
     {% if geo %}
       {% set cls = 'lo' if geo.score < 40 else ('md' if geo.score < 70 else 'hi') %}
       <div class="score-row">
@@ -133,8 +133,8 @@
           {% endif %}
           <p class="mono xs soft">Measured {{ (geo.measured_at or history[-1].created_at).replace('T', ' ')[:16] }}
             {%- if geo.source %} · {{ {'weekly': 'weekly check', 'manual': 'checked by hand', 'agent': 'Visibility agent'}.get(geo.source, geo.source) }}{% endif %}
-            {%- if geo.cost_usd %} · ${{ '%.2f'|format(geo.cost_usd) }} Claude{% endif %}
-            {%- if geo.azure_tokens and geo.azure_tokens.input %} · {{ '{:,}'.format(geo.azure_tokens.input + geo.azure_tokens.output) }} Azure tokens{% endif %}</p>
+            {%- if not solo and geo.cost_usd %} · ${{ '%.2f'|format(geo.cost_usd) }} Claude{% endif %}
+            {%- if not solo and geo.azure_tokens and geo.azure_tokens.input %} · {{ '{:,}'.format(geo.azure_tokens.input + geo.azure_tokens.output) }} Azure tokens{% endif %}</p>
           {% for p, err in (geo.platform_errors or {}).items() %}<div class="note bad" style="margin-top:8px">{{ icon('alert') }}<div><b>{{ p }} failed, so it isn't in the score.</b> {{ err }}</div></div>{% endfor %}
           <p>Every point below says where it came from. Nothing is estimated.</p>
         </div>
@@ -165,7 +165,7 @@
       </div>
     {% else %}
       <div class="empty" style="padding:36px 10px"><div class="tile plain">{{ icon('visibility', 20) }}</div>
-        <h2>Not measured yet</h2><p class="small" style="margin:0">Run the Visibility agent to get a score.</p></div>
+        <h2>Not measured yet</h2><p class="small" style="margin:0">{{ 'Run your agents below to get your first score.' if solo else 'Run the Visibility agent to get a score.' }}</p></div>
     {% endif %}
   </section>
 
@@ -182,8 +182,8 @@
       <noscript><button class="btn">Save</button></noscript>
     </form>
     <p class="xs muted" style="margin:8px 0 0">
-      About <b class="mono">${{ '%.2f'|format(track_cost) }}</b> per check ({{ b.get('geo_queries', [])|length }} questions).
-      {% if track.enabled %}Next: <b>{{ 'any minute now' if track_due else track_next.strftime('%a %b %d, %I %p').replace(' 0', ' ') }}</b>.{% else %}Nothing runs or costs money while it's off.{% endif %}
+      {% if solo %}{{ b.get('geo_queries', [])|length }} questions, included in your plan.{% else %}About <b class="mono">${{ '%.2f'|format(track_cost) }}</b> per check ({{ b.get('geo_queries', [])|length }} questions).{% endif %}
+      {% if track.enabled %}Next: <b>{{ 'any minute now' if track_due else track_next.strftime('%a %b %d, %I %p').replace(' 0', ' ') }}</b>.{% elif not solo %}Nothing runs or costs money while it's off.{% endif %}
     </p>
     {% if track.last_error %}<div class="note bad" style="margin-top:10px">{{ icon('alert') }}<div><b>Last weekly check failed.</b> {{ track.last_error }} It will try again next week, or check now.</div></div>{% endif %}
     <form method="post" action="{{ url_for('check_now', slug=b.slug) }}" style="margin-top:10px">
@@ -201,7 +201,7 @@
     </div>
     {% endif %}
 
-    <div class="card-head" style="margin:18px 0 10px"><div><h2>Buyer questions we asked AI</h2><div class="xs muted">Was this business recommended?</div></div></div>
+    <div class="card-head" style="margin:18px 0 10px"><div><h2>Buyer questions we asked AI</h2><div class="xs muted">Were {{ 'you' if solo else 'they' }} recommended?</div></div></div>
     {% if geo %}
       {% set multi = (geo.answers|map(attribute='platform')|unique|list|length) > 1 %}
       <table>
@@ -215,13 +215,13 @@
       </table>
     {% else %}
       <p class="small muted" style="margin-top:0">Tracked questions</p>
-      <ul class="tight small">{% for q in b.get('geo_queries', []) %}<li>{{ q }}</li>{% else %}<li>None yet. Add geo_queries to the profile.</li>{% endfor %}</ul>
+      <ul class="tight small">{% for q in b.get('geo_queries', []) %}<li>{{ q }}</li>{% else %}<li>{{ 'None yet. Your first agent run writes them.' if solo else 'None yet. Add geo_queries to the profile.' }}</li>{% endfor %}</ul>
     {% endif %}
   </section>
 </div>
 
 <section class="card rv" style="margin-top:16px;animation-delay:100ms">
-  <div class="card-head"><span class="tile plain">{{ icon('play') }}</span><div><h2>Run agents</h2><div class="xs muted">Every draft is fact checked against this client's verified facts before you see it</div></div></div>
+  <div class="card-head"><span class="tile plain">{{ icon('play') }}</span><div><h2>Run agents</h2><div class="xs muted">Every draft is fact checked against {{ 'your' if solo else "this client's" }} verified facts before you see it</div></div></div>
   <form method="post" action="{{ url_for('run_client', slug=b.slug) }}">
     <div class="agent-opts">
       {% set desc = {'visibility': 'SEO audit and GEO score', 'content': b.channels()|join(', ')|replace('_', ' '), 'ads': 'Google search and Meta ad copy'} %}
@@ -235,17 +235,17 @@
       {% endfor %}
     </div>
     <div class="run-foot">
-      <p>Drafts land in the review queue. Nothing posts on its own.</p>
-      <button class="btn primary lg">{{ icon('play', 14) }} Run agents</button>
+      <p>{% if solo and next_run %}Your plan runs the agents once a week. Next run opens <b>{{ next_run.strftime('%a %b %d at %I:%M %p').replace(' 0', ' ') }}</b>.{% else %}Drafts land in the review queue. Nothing posts on its own.{% endif %}</p>
+      <button class="btn primary lg" {{ 'disabled' if (solo and next_run) }}>{{ icon('play', 14) }} Run agents</button>
     </div>
   </form>
   {% if runs %}
   <table style="margin-top:18px">
-    <thead><tr><th>Run</th><th>Agents</th><th>Drafts</th><th>Est. cost</th><th></th></tr></thead>
+    <thead><tr><th>Run</th><th>Agents</th><th>Drafts</th>{% if not solo %}<th>Est. cost</th>{% endif %}<th></th></tr></thead>
     <tbody>
     {% for r in runs[:5] %}
     <tr><td class="mono xs">{{ r.created_at.replace('T', ' ')[:16] }}</td><td>{{ r.agents.replace(',', ', ') }}</td>
-        <td class="mono">{{ r.drafts }}</td><td class="mono cost">${{ '%.2f'|format(r.cost_usd) }}</td>
+        <td class="mono">{{ r.drafts }}</td>{% if not solo %}<td class="mono cost">${{ '%.2f'|format(r.cost_usd) }}</td>{% endif %}
         <td>{% if r.failures %}<span class="pill rejected">{{ r.failures|length }} failed</span>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
@@ -256,7 +256,7 @@
 <section class="card rv" id="email" style="margin-top:16px;animation-delay:120ms">
   <div class="card-head"><span class="tile content">{{ icon('send') }}</span>
     <div><h2>Email settings</h2><div class="xs muted">Who scheduled emails come from and who they go to</div></div>
-    <span class="right pill {{ 'pending' if smtp.dry_run else 'approved' }}">{{ 'Dry run' if smtp.dry_run else 'Live sending' }}</span></div>
+    <span class="right pill {{ 'pending' if smtp.dry_run else 'approved' }}">{{ ('Not sending yet' if solo else 'Dry run') if smtp.dry_run else 'Live sending' }}</span></div>
   <form method="post" action="{{ url_for('email_settings', slug=b.slug) }}">
     <div class="email-grid">
       <label class="field">From name<input type="text" name="from_name" value="{{ sender.from_name or '' }}" placeholder="{{ b.name }}"></label>
@@ -269,7 +269,7 @@
         <textarea name="unsubscribed" rows="6" placeholder="someone@example.com">{{ unsub_text }}</textarea></label>
     </div>
     <div class="run-foot">
-      <p>Only add people who agreed to get emails. Write <code>{first_name}</code> in a draft to use each person's name (it says "there" if a name is missing). The list stays on this computer and out of git.</p>
+      <p>Only add people who agreed to get emails. Write <code>{first_name}</code> in a draft to use each person's name (it says "there" if a name is missing).{% if not solo %} The list stays on this computer and out of git.{% elif smtp.dry_run %} Email sending isn't switched on yet, so scheduled emails are saved but not delivered.{% endif %}</p>
       <button class="btn primary">{{ icon('save', 15) }} Save email settings</button>
     </div>
   </form>
@@ -277,27 +277,27 @@
 
 <div class="grid">
   <section class="card rv" style="animation-delay:140ms">
-    <div class="card-head"><span class="tile plain">{{ icon('file') }}</span><div><h2>Context docs</h2><div class="xs muted">Written from the client's own site</div></div></div>
+    <div class="card-head"><span class="tile plain">{{ icon('file') }}</span><div><h2>{{ 'What we know about you' if solo else 'Context docs' }}</h2><div class="xs muted">Written from {{ 'your' if solo else "the client's" }} own site</div></div></div>
     {% if docs %}
       <div class="doclist">{% for name in docs %}
         <a href="{{ url_for('doc', slug=b.slug, name=name) }}"><span class="tile plain">{{ icon('file', 14) }}</span>{{ name.split('_', 1)[-1].replace('_', ' ').title() }}<span class="go">{{ icon('arrow', 14) }}</span></a>
       {% endfor %}</div>
     {% else %}
-      <p class="muted small" style="margin:0">No docs yet. Onboard a client from their website to have these written automatically.</p>
+      <p class="muted small" style="margin:0">{{ 'Nothing yet.' if solo else 'No docs yet. Onboard a client from their website to have these written automatically.' }}</p>
     {% endif %}
     {% if b.get('needs_confirmation') %}
-      <div class="note warn" style="margin-top:14px">{{ icon('help') }}<div><b>Ask the client ({{ b.get('needs_confirmation')|length }})</b>
+      <div class="note warn" style="margin-top:14px">{{ icon('help') }}<div><b>{{ 'Questions for you' if solo else 'Ask the client' }} ({{ b.get('needs_confirmation')|length }})</b>{% if solo %}<div class="xs" style="margin-top:2px">Your site didn't say, so we left these out of your marketing.</div>{% endif %}
         <ul>{% for q in b.get('needs_confirmation')[:8] %}<li>{{ q }}</li>{% endfor %}</ul></div></div>
     {% endif %}
   </section>
 
   <section class="card rv" id="voice" style="animation-delay:180ms">
-    <div class="card-head"><span class="tile content">{{ icon('mic') }}</span><div><h2>Voice</h2><div class="xs muted">How the owner actually writes</div></div>
+    <div class="card-head"><span class="tile content">{{ icon('mic') }}</span><div><h2>Voice</h2><div class="xs muted">How {{ 'you' if solo else 'the owner' }} actually write{{ '' if solo else 's' }}</div></div>
       {% if voice %}<a class="btn ghost right" href="{{ url_for('voice_page', slug=b.slug) }}">Relearn</a>{% endif %}</div>
     {% if voice %}
       <div class="voice-text pre">{{ voice }}</div>
     {% else %}
-      <p class="muted small" style="margin-top:0">Not trained yet. Paste a few real posts or emails the owner wrote, and every agent will write like them.</p>
+      <p class="muted small" style="margin-top:0">Not trained yet. {% if solo %}Paste a few real posts or emails you wrote, and every agent will write like you.{% else %}Paste a few real posts or emails the owner wrote, and every agent will write like them.{% endif %}</p>
       <a class="btn primary" href="{{ url_for('voice_page', slug=b.slug) }}">{{ icon('mic', 15) }} Teach the voice</a>
     {% endif %}
   </section>

@@ -215,7 +215,7 @@
   <aside class="side">
     <a class="brand" href="{{ url_for('home') }}">
       <span class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M14 40c6-14 18-22 34-22l-8 7 10 1-12 6c-4 8-12 12-24 12l6-6z" fill="currentColor"/><circle cx="38" cy="27" r="2.6" fill="var(--accent)"/></svg></span>
-      <span><b>Ravenmark</b><small>Nothing posts without you</small></span>
+      <span><b>Ravenmark</b><small>{{ biz.name if biz else 'Nothing posts without you' }}</small></span>
     </a>
 
     <nav class="navlist" aria-label="Main">
@@ -224,7 +224,7 @@
         {{ icon('inbox') }} Review queue {% if pending_total %}<span class="count">{{ pending_total }}</span>{% endif %}</a>
       <a href="{{ url_for('scheduled_page') }}" class="{% if request.endpoint == 'scheduled_page' %}on{% endif %}">
         {{ icon('clock') }} Scheduled {% if scheduled_total %}<span class="count">{{ scheduled_total }}</span>{% endif %}</a>
-      {% if current_client %}
+      {% if current_client and not solo %}
       <a href="{{ url_for('client', slug=current_client) }}" class="{% if request.endpoint in ('client', 'doc', 'voice_page') %}on{% endif %}">
         {{ icon('grid') }} Overview</a>
       {% endif %}
@@ -233,6 +233,7 @@
       {% if me %}<a href="{{ url_for('billing_page') }}" class="{% if request.endpoint == 'billing_page' %}on{% endif %}">{{ icon('file') }} Billing</a>{% endif %}
     </nav>
 
+    {% if not solo %}
     <div class="clients">
       <div class="label">{{ 'Clients' if is_admin else 'Your business' }}</div>
       <nav class="navlist" aria-label="Clients">
@@ -244,6 +245,8 @@
         {% endfor %}
       </nav>
     </div>
+
+    {% endif %}
 
     <div class="side-foot">
       {% if is_admin %}{% if mock %}<span class="mode mock" title="Fake output, no API cost">mock mode</span>

@@ -343,13 +343,14 @@ def _start_job(title: str, fn, done_url: str) -> str:
 def _globals():
     if request.endpoint in PUBLIC_ENDPOINTS or not (g.get("admin") or g.get("user")):
         return {"all_clients": [], "agents": AGENT_LABELS, "current_client": None, "pending_total": 0,
-                "scheduled_total": 0, "mock": config.mock_mode(), "login_enabled": False, "is_admin": False, "me": None}
+                "scheduled_total": 0, "mock": config.mock_mode(), "login_enabled": False, "is_admin": False, "me": None, "solo": False, "biz": None}
     mine = set(my_clients())
     return {"all_clients": sorted(mine), "agents": AGENT_LABELS,
             "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client"),
             "pending_total": sum(1 for d in store.list_drafts(status="pending") if d["client"] in mine), "mock": config.mock_mode(),
             "scheduled_total": sum(1 for d in store.list_scheduled() if d["client"] in mine),
-            "login_enabled": not open_locally(), "is_admin": g.admin, "me": g.user,
+            "login_enabled": not open_locally(), "is_admin": g.admin, "me": g.user, "solo": not g.admin,
+            "biz": (brands.load(sorted(mine)[0]) if (not g.admin and mine) else None),
             "can_add_client": g.admin or not mine}
 
 
@@ -442,8 +443,8 @@ def _schedule_info(d: dict, brand_cache: dict) -> dict:
 def home():
     """Start page: what needs attention, every client at a glance, recent runs."""
     mine = my_clients()
-    if not mine and not g.admin:
-        return redirect(url_for("onboard_page"))
+    if not g.admin:  # a customer has exactly one business, so Home is that business
+        return client(mine[0]) if mine else redirect(url_for("onboard_page"))
     drafts = [d for d in store.list_drafts() if d["client"] in mine]
     pending = [d for d in drafts if d["status"] == "pending"]
     all_runs = [r for r in store.list_runs(limit=200) if set(r["clients"].split(",")) & set(mine)]
@@ -677,6 +678,7 @@ def client(slug: str):
         docs=b.docs(),
         voice=b.voice(),
         runs=store.list_runs(slug),
+        next_run=_next_allowed(store.list_runs(slug, limit=1)[0]["created_at"] if store.list_runs(slug, limit=1) else None, RUN_EVERY),
         pending=len(store.list_drafts(client=slug, status="pending")),
         sender=mailer.sender(b), smtp=mailer.smtp_settings(),
         track=tracking.settings(b), track_cost=tracking.estimate(b), days=tracking.DAYS,

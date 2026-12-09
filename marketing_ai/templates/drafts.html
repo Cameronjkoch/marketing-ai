@@ -82,7 +82,7 @@
   <div class="lead">
     <div class="label">Human review</div>
     <h1 style="margin-top:6px">Review queue</h1>
-    <p>Every draft waits here for a person. Red marks claims the fact checker couldn't back up with the client's own facts. Fix or cut them before you approve.</p>
+    <p>Every draft waits here for a person. Red marks claims the fact checker couldn't back up with {{ 'your' if solo else "the client's" }} own facts. Fix or cut them before you approve.</p>
   </div>
   <a class="btn" href="{{ url_for('export', client=f.client, agent=f.agent) }}">{{ icon('download', 15) }} Export approved</a>
 </header>
@@ -108,10 +108,10 @@
   <a class="chip flag {% if show_flagged %}on{% endif %}" href="{{ url_for('index', flagged=None if show_flagged else 1, **base_args) }}">
     {{ icon('alert', 14) }} Flagged <span class="n">{{ flagged|length }}</span></a>
   <span class="grow"></span>
-  <select name="client" onchange="this.form.submit()" aria-label="Filter by client">
+  {% if not solo %}<select name="client" onchange="this.form.submit()" aria-label="Filter by client">
     <option value="">All clients</option>
     {% for c in all_clients %}<option value="{{ c }}" {% if f.client == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-  </select>
+  </select>{% endif %}
   <select name="status" onchange="this.form.submit()" aria-label="Filter by status">
     <option value="" {% if not f.status %}selected{% endif %}>All statuses</option>
     {% for s in statuses %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s|capitalize }}</option>{% endfor %}
@@ -133,7 +133,7 @@
       <div class="kicker">
         <b style="color:var(--ink-2);font-weight:600">{{ agents.get(d.agent, d.agent) }}</b><span class="dotsep">/</span>
         <span>{{ d.kind.replace('_', ' ')|capitalize }}</span><span class="dotsep">·</span>
-        <a href="{{ url_for('client', slug=d.client) }}">{{ d.client }}</a><span class="dotsep">·</span>
+        {% if not solo %}<a href="{{ url_for('client', slug=d.client) }}">{{ d.client }}</a><span class="dotsep">·</span>{% endif %}
         <span class="mono xs soft">{{ d.created_at.replace('T', ' ')[:16] }}</span>
       </div>
       <input class="title" name="title" value="{{ d.title }}" aria-label="Title">
@@ -146,7 +146,7 @@
   {% if d.meta.claims or d.meta.claims_checked or d.meta.warnings %}
   <div class="checks">
     {% if d.meta.claims %}
-      <div class="note bad">{{ icon('alert') }}<div><b>{{ d.meta.claims|length }} claim{{ 's' if d.meta.claims|length != 1 }} not backed by the client's facts</b>
+      <div class="note bad">{{ icon('alert') }}<div><b>{{ d.meta.claims|length }} claim{{ 's' if d.meta.claims|length != 1 }} not backed by {{ 'your' if solo else "the client's" }} facts</b>
         <ul>{% for c in d.meta.claims %}
           {% set parts = c.split('": ', 1) if c.startswith('"') else [] %}
           <li class="claim">{% if parts|length == 2 %}<q>{{ parts[0][1:] }}</q> <span>{{ parts[1] }}</span>{% else %}{{ c }}{% endif %}</li>
@@ -208,7 +208,7 @@
         {% if d.status == 'scheduled' %}<b>Scheduled for <span class="mono">{{ d.scheduled_for.replace('T', ' ') }}</span></b>
           {% if sc.due and not sc.email %}<span class="pill due">Due now, post it yourself</span>{% endif %}
         {% else %}<b>Schedule it</b>{% endif %}
-        <div class="xs muted">{% if sc.email %}Emails all {{ sc.contacts }} contact{{ 's' if sc.contacts != 1 }} on {{ d.client }}'s list. {{ 'Dry run: saved to data/outbox, nothing actually sent.' if smtp.dry_run else 'Sends for real.' }}
+        <div class="xs muted">{% if sc.email %}Emails all {{ sc.contacts }} contact{{ 's' if sc.contacts != 1 }} on {{ 'your' if solo else d.client ~ "'s" }} list. {{ 'Dry run: saved to data/outbox, nothing actually sent.' if smtp.dry_run else 'Sends for real.' }}
           {% else %}Auto-posting isn't connected for this channel yet. At this time it shows as due, and you post it yourself.{% endif %}</div>
       </div>
     </div>
@@ -248,7 +248,7 @@
 <div class="card empty">
   <div class="tile plain">{{ icon('inbox', 20) }}</div>
   <h2>{{ 'No flagged drafts here' if show_flagged else 'Nothing to review' }}</h2>
-  <p class="small" style="margin:0">Open a client's Overview and run the agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.</p>
+  <p class="small" style="margin:0">{% if solo %}Go to <a href="{{ url_for('home') }}">Home</a> and run your agents. Drafts show up here for you to approve.{% else %}Open a client's Overview and run the agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.{% endif %}</p>
 </div>
 {% endfor %}
 

@@ -43,7 +43,7 @@
   {% for d in failed %}
   <div class="row">
     <span class="time soft">—</span><span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
-    <div class="t"><b>{{ d.title }}</b><span>{{ d.client }} · {{ d.send_log.error }}</span></div>
+    <div class="t"><b>{{ d.title }}</b><span>{% if not solo %}{{ d.client }} · {% endif %}{{ d.send_log.error }}</span></div>
     <a class="btn" href="{{ url_for('index', client=d.client, status='approved') }}#d{{ d.id }}">Open</a>
   </div>
   {% endfor %}
@@ -61,7 +61,7 @@
         <span class="time">{{ d.scheduled_for[11:16] }}</span>
         <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
         <div class="t"><b>{{ d.title }}</b>
-          <span>{{ d.client }} · {{ d.kind.replace('_', ' ') }} · {% if d.sched.email %}email to {{ d.sched.contacts }}{% else %}post manually{% endif %}</span></div>
+          <span>{% if not solo %}{{ d.client }} · {% endif %}{{ d.kind.replace('_', ' ') }} · {% if d.sched.email %}email to {{ d.sched.contacts }}{% else %}post manually{% endif %}</span></div>
         <form method="post" action="{{ url_for('scheduled_action', draft_id=d.id) }}">
           {% if d.status == 'sending' %}<span class="pill sending">Sending</span>
           {% elif d.sched.due and not d.sched.email %}<span class="pill due">Due, post it now</span>
@@ -93,7 +93,7 @@
       <span class="time soft">{{ (d.sent_at or '')[5:10] }}</span>
       <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
       <div class="t"><b>{{ d.title }}</b>
-        <span>{{ d.client }} ·
+        <span>{% if not solo %}{{ d.client }} ·{% endif %}
           {% if d.send_log.mode %}{{ 'dry run, saved' if d.send_log.mode == 'dry run' else 'sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }}{% if d.send_log.failed %}, {{ d.send_log.failed|length }} failed{% endif %}
           {% else %}marked posted by hand{% endif %}</span></div>
       <span class="pill posted">Done</span>
