@@ -148,6 +148,25 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     return msg
 
 
+def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
+    import urllib.error
+    import urllib.request
+    payload = {"from": m["From"], "to": [m["To"]], "subject": m["Subject"],
+               "text": m.get_body(("plain",)).get_content() if m.get_body(("plain",)) else m.get_content()}
+    if m["Reply-To"]:
+        payload["reply_to"] = m["Reply-To"]
+    if m["List-Unsubscribe"]:
+        payload["headers"] = {"List-Unsubscribe": m["List-Unsubscribe"]}
+    req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
+                                          "User-Agent": "Ravenmark/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Resend said {e.code}: {e.read()[:200].decode(errors='replace')}") from None
+
+
 def _deliver(messages: list[EmailMessage], force_real: bool = False) -> dict:
     s = smtp_settings()
     if force_real and s["host"] and s["from"]:
@@ -168,6 +187,16 @@ def _deliver(messages: list[EmailMessage], force_real: bool = False) -> dict:
         ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     except ImportError:
         pass
+    if s["host"].endswith("resend.com") and s["password"]:
+        # Resend's web API over https. Hosts like Render often block the SMTP ports, which made sends hang.
+        log["mode"] = "resend api"
+        for m in messages:
+            try:
+                _resend_api(m, s["password"], ctx)
+                log["sent"] += 1
+            except Exception as e:
+                log["failed"].append(f"{m['To']}: {e}")
+        return log
     smtp = smtplib.SMTP_SSL(s["host"], s["port"], context=ctx, timeout=30) if s["port"] == 465 \
         else smtplib.SMTP(s["host"], s["port"], timeout=30)
     with smtp:
