@@ -176,7 +176,7 @@
       <b>{{ icon('file', 14) }} Images{% if imgs %} ({{ imgs|length }}){% endif %}</b>
       <input type="file" name="images" form="img{{ d.id }}" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-label="Choose images">
       <button class="btn ghost" form="img{{ d.id }}" formaction="{{ url_for('upload_images', draft_id=d.id, **qargs) }}">{{ icon('plus', 14) }} Attach</button>
-      <span class="xs soft">PNG, JPEG, GIF or WebP, up to 10 MB each.{% if d.kind in ('newsletter', 'email_sequence') %} Not added to emails yet, so these are for your reference.{% endif %}</span>
+      <span class="xs soft">PNG, JPEG, GIF or WebP, up to 10 MB each.{% if d.kind in ('newsletter', 'email_sequence') %} They go out as attachments, up to 10 MB in all.{% endif %}</span>
     </div>
     {% if imgs %}
     <div class="thumbs">

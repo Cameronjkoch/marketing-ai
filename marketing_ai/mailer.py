@@ -16,7 +16,7 @@ from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
-from . import config
+from . import config, images
 from .brand import Brand
 
 EMAIL_KINDS = ("newsletter", "email_sequence", "outreach_email")
@@ -24,6 +24,7 @@ ONE_TO_ONE = ("outreach_email",)  # goes to meta["to"] only, not the contact lis
 OUTBOX = config.DATA_DIR / "outbox"
 EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
 PLACEHOLDER_RE = re.compile(r"\[CONFIRM[^\]]*\]", re.I)
+MAX_ATTACH_BYTES = 10 * 1024 * 1024  # all images on one email together, so it isn't bounced or clipped
 
 
 def is_email(draft: dict) -> bool:
@@ -173,6 +174,20 @@ def blockers(draft: dict, brand: Brand) -> list[str]:
                 out.append("This email has no valid recipient, or they unsubscribed.")
         elif not contacts(brand):
             out.append("Add your customer email list under Email your customers on Home. Only people who agreed to get emails.")
+        if sum(p.stat().st_size for _, p in attachments(draft)) > MAX_ATTACH_BYTES:
+            out.append(f"The images on this email add up to more than {MAX_ATTACH_BYTES // (1024 * 1024)} MB. Remove one or use smaller ones.")
+    return out
+
+
+def attachments(draft: dict) -> list[tuple[str, object]]:
+    """(file name the reader sees, path on disk) for each image on the draft, in order."""
+    out = []
+    if not draft.get("id") or not draft.get("meta"):
+        return out
+    for n, name in enumerate(images.names(draft), 1):
+        p = images.path(draft["id"], name)
+        if p:
+            out.append((f"image-{n}.{name.rsplit('.', 1)[1]}", p))
     return out
 
 
@@ -204,10 +219,14 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     frm = s["newsletter_from"]
     msg["Message-ID"] = make_msgid(domain=(frm.split("@")[-1] if "@" in frm else "localhost"))
     msg.set_content(body)
+    for fname, p in attachments(draft):
+        ext = fname.rsplit(".", 1)[1]
+        msg.add_attachment(p.read_bytes(), maintype="image", subtype=images.MIME[ext].split("/")[1], filename=fname)
     return msg
 
 
 def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
+    import base64
     import urllib.error
     import urllib.request
     payload = {"from": m["From"], "to": [m["To"]], "subject": m["Subject"],
@@ -217,6 +236,10 @@ def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
         payload["html"] = html_part.get_content()
     if m["Reply-To"]:
         payload["reply_to"] = m["Reply-To"]
+    files = [{"filename": a.get_filename(), "content": base64.b64encode(a.get_content()).decode()}
+             for a in m.iter_attachments() if a.get_filename()]
+    if files:
+        payload["attachments"] = files
     if m["List-Unsubscribe"]:
         payload["headers"] = {"List-Unsubscribe": m["List-Unsubscribe"]}
         if m["List-Unsubscribe-Post"]:
