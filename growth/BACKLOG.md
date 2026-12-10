@@ -3,7 +3,7 @@
 Top unchecked item gets built next. REVIEW re-ranks this daily. Cameron can add or reorder anything.
 
 - [ ] (QA 2026-12-09 22:41) Every stranger on https://app.ravenmarkx.com/login sees an "Admin password" box and a "Sign in as admin" button (login.html shows it whenever APP_PASSWORD is set). It looks odd to customers and invites guessing. Hide it behind a non-public path or query flag. Touches sign-in handling, so BUILD can't do this. Cameron's call.
-- [ ] (QA 2026-12-09 22:41) https://app.ravenmarkx.com/robots.txt returns 302 to /login instead of a robots file. Serve a small robots.txt (allow /free-check, disallow the rest) and add a test.
+- [x] (QA 2026-12-09 22:41) https://app.ravenmarkx.com/robots.txt returns 302 to /login instead of a robots file. Serve a small robots.txt (allow /free-check, disallow the rest) and add a test.
 - [ ] (QA 2026-12-09 22:41) Landing page https://ravenmarkx.com uses the word "agent" on customer copy ("A1 Visibility agent", "A2 Content agent", "A3 Ads agent", "All three agents every week" in both price cards). The landing site isn't in this repo, so Cameron edits it. Plain swap ideas: "Visibility check", "Post writer", "Ad writer".
 - [x] Only one agent job can run at a time across ALL customers (`_start_job` returns 409). Queue jobs instead of refusing them, so two customers clicking at once both get served. Add a test.
 - [x] Images uploaded on email drafts aren't attached to the email yet (drafts.html says "Not added to emails yet"). Attach them (inline or as attachments) when sending, with a size check.
