@@ -19,7 +19,7 @@
 <header class="page-head"><div class="lead"><div class="label">Account</div><h1 style="margin-top:6px">Account and billing</h1>
   {% if u %}<p>Signed in as <b>{{ u.email }}</b></p>{% endif %}</div></header>
 
-{% if test_mode %}<div class="note warn" style="margin-bottom:16px">{{ icon('alert') }}<div><b>Stripe test mode.</b> No real charges. Use card 4242 4242 4242 4242 with any future date and any CVC.</div></div>{% endif %}
+{% if test_mode and not active %}<div class="note warn" style="margin-bottom:16px">{{ icon('alert') }}<div><b>Stripe test mode.</b> No real charges. Use card 4242 4242 4242 4242 with any future date and any CVC.</div></div>{% endif %}
 
 {% if admin and not u %}
   <div class="card"><p style="margin:0">You're signed in as an admin with the password, so there's nothing to bill. Customers see their plan here.</p></div>
