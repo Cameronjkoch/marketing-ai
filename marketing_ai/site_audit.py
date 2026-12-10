@@ -186,6 +186,17 @@ def _blocked_ai_crawlers(robots: str) -> list[str]:
     return sorted(blocked)
 
 
+def _robots_sitemaps(robots: str) -> list[str]:
+    """Sitemap addresses listed in robots.txt ("Sitemap: https://..."), key in any letter case."""
+    found = []
+    for line in robots.splitlines():
+        key, _, value = line.split("#")[0].partition(":")
+        value = value.strip()
+        if key.strip().lower() == "sitemap" and value.lower().startswith(("http://", "https://")):
+            found.append(value)
+    return found
+
+
 def _site_host(url: str) -> str:
     """Host name for "is this link on the same site?". www.example.com and EXAMPLE.com count
     as one site, so a homepage typed without www still finds its own www links."""
@@ -263,6 +274,12 @@ def audit(url: str) -> dict:
 
     robots_status, robots = _fetch(urljoin(url, "/robots.txt"))
     sitemap_status, _ = _fetch(urljoin(url, "/sitemap.xml"))
+    if sitemap_status != 200 and robots_status == 200:
+        # Many sites keep the sitemap somewhere else (sitemap_index.xml, wp-sitemap.xml, ...) and
+        # say where in robots.txt. Check the first one listed before calling the sitemap missing.
+        listed = _robots_sitemaps(robots)
+        if listed:
+            sitemap_status, _ = _fetch(listed[0])
     llms_status, _ = _fetch(urljoin(url, "/llms.txt"))
 
     return {

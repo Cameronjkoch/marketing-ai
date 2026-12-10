@@ -252,3 +252,22 @@ def test_page_title_ignores_svg_icon_titles():
     p.feed(html)
     assert p.title == "Joe's AC | Fort Worth HVAC"
     assert "Phone icon" not in " ".join(p.text_parts)
+
+
+def test_sitemap_listed_in_robots_counts_as_found(monkeypatch):
+    """A site with no /sitemap.xml but a "Sitemap:" line in robots.txt (sitemap_index.xml,
+    wp-sitemap.xml, ...) was reported as missing a sitemap, costing 5 points and a wrong fix."""
+    from marketing_ai import site_audit
+    pages = {"https://joesac.com": "<html><head><title>Joe's AC</title></head><body>Hi</body></html>",
+             "https://joesac.com/robots.txt": "User-agent: *\nAllow: /\n# our map\nsitemap: https://joesac.com/sitemap_index.xml\n",
+             "https://joesac.com/sitemap_index.xml": "<sitemapindex></sitemapindex>"}
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: (200, pages[url]) if url in pages else (404, ""))
+    assert site_audit.audit("joesac.com")["sitemap_found"] is True
+
+    # A listed sitemap that doesn't load still counts as missing
+    pages["https://joesac.com/robots.txt"] = "Sitemap: https://joesac.com/gone.xml\n"
+    assert site_audit.audit("joesac.com")["sitemap_found"] is False
+    # No Sitemap line and no /sitemap.xml is missing, as before
+    pages["https://joesac.com/robots.txt"] = "User-agent: *\nAllow: /\n"
+    assert site_audit.audit("joesac.com")["sitemap_found"] is False
+    assert site_audit._robots_sitemaps("Sitemap: /relative.xml\nSITEMAP: http://a.com/s.xml") == ["http://a.com/s.xml"]
