@@ -4,6 +4,8 @@
 """
 import csv
 import hmac
+import json
+from html import escape
 import io
 import os
 import threading
@@ -555,6 +557,10 @@ def start_scheduler(every_seconds: int = 30):
     def track_loop():  # weekly GEO checks; slow, so kept off the email thread
         while True:
             try:
+                run_due_autopilot()
+            except Exception:
+                traceback.print_exc()
+            try:
                 run_due_tracking()
             except Exception:
                 traceback.print_exc()
@@ -581,6 +587,83 @@ def run_due_tracking() -> int:
             except Exception:
                 traceback.print_exc()  # the error is saved on the client and shown in the app
     return ran
+
+
+# ---------- Weekly autopilot: write each customer's batch on Monday morning and tell them ----------
+
+AUTOPILOT_WEEKDAY, AUTOPILOT_HOUR = 0, 7   # Monday 7am, server time (TZ=America/Chicago on Render)
+BEHIND = 6  # this many things still waiting means they're behind, so remind instead of piling on more
+
+
+def customer_agents() -> list[str]:
+    return [a for a in AGENTS if a not in HIDDEN_FROM_CUSTOMERS]
+
+
+def _autopilot_state(b) -> dict:
+    p = b.folder / "autopilot.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def _autopilot_save(b, **changes):
+    (b.folder / "autopilot.json").write_text(json.dumps({**_autopilot_state(b), **changes}, indent=2), encoding="utf-8")
+
+
+def _weekly_note(email: str, subject: str, line: str, button: str) -> None:
+    link = public_url("/week")
+    body = f"{line}\n\n{link}\n\nNothing goes out until you say so."
+    html = (
+        '<div style="background:#f7f6f3;padding:40px 16px;font-family:Helvetica,Arial,sans-serif">'
+        '<div style="max-width:460px;margin:0 auto;background:#fff;border:1px solid #e8e6e1;border-radius:14px;padding:32px;color:#16171a">'
+        '<div style="font-weight:700;letter-spacing:.18em;font-size:12px;color:#ff4801;margin-bottom:22px">RAVENMARK</div>'
+        f'<div style="font-size:22px;font-weight:700;margin-bottom:10px">{escape(subject)}</div>'
+        f'<div style="color:#55524c;font-size:15px;line-height:1.55;margin-bottom:24px">{escape(line)}</div>'
+        f'<a href="{link}" style="display:inline-block;background:#16171a;color:#fff;text-decoration:none;font-weight:700;'
+        f'font-size:15px;padding:14px 22px;border-radius:10px">{escape(button)}</a>'
+        '<div style="color:#8a867f;font-size:13px;line-height:1.5;margin-top:26px">Nothing goes out until you say so. '
+        'We send this note once a week.</div></div></div>')
+    mailer.send_system(email, subject, body, html=html)
+
+
+def run_due_autopilot(now: datetime | None = None) -> int:
+    """Monday morning: write this week's posts for every paying customer who has made a batch before, then email them.
+    If they still have a pile waiting, skip the writing (it costs money) and just remind them."""
+    now = now or datetime.now()
+    slot = tracking.last_slot(AUTOPILOT_WEEKDAY, AUTOPILOT_HOUR, now)
+    done = 0
+    for slug in brands.list_clients():
+        owner_id = accounts.owner_of(slug)
+        owner = accounts.get_user(owner_id) if owner_id is not None else None
+        if not owner or accounts.is_admin(owner) or not accounts.has_access(owner):
+            continue
+        b = brands.load(slug)
+        st = _autopilot_state(b)
+        if st.get("last_attempt", "") >= slot.isoformat():
+            continue  # already handled this week (or tried and failed: never loop on spend)
+        runs = store.list_runs(slug, limit=1)
+        if not runs or runs[0]["created_at"][:19] >= slot.isoformat():
+            _autopilot_save(b, last_attempt=now.isoformat(timespec="seconds"))
+            continue  # never made a first batch, or already made one this week
+        _autopilot_save(b, last_attempt=now.isoformat(timespec="seconds"))
+        waiting = week_todo_count(slug)
+        try:
+            if waiting >= BEHIND:
+                _weekly_note(owner["email"], f"You have {waiting} posts ready",
+                             f"Your posts and emails for {b.name} are still waiting for you. It only takes a few minutes. "
+                             "Open This week and click the button on each one.", "Open this week")
+                _autopilot_save(b, last_result="reminded")
+            else:
+                with _job_lock:
+                    run_agents([slug], customer_agents(), log=lambda *_: None)
+                n = week_todo_count(slug)
+                _weekly_note(owner["email"], "Your marketing for this week is ready",
+                             f"We wrote {n} new {'thing' if n == 1 else 'things'} for {b.name}: social posts, an email for your "
+                             "customers and quick website fixes. Look them over and click the button on each one.", "Open this week")
+                _autopilot_save(b, last_result="wrote")
+            done += 1
+        except Exception as e:
+            traceback.print_exc()
+            _autopilot_save(b, last_result=f"failed: {str(e)[:200]}")
+    return done
 
 
 def _default_when() -> str:

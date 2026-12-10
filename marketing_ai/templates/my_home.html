@@ -74,14 +74,14 @@
     <span class="tile content">{{ icon('play', 22) }}</span>
     <div class="big">
       <h2>Make your first batch of marketing</h2>
-      <p>We'll write social posts and a customer email for {{ b.name }}, and check how often AI apps recommend you. Takes about 5 to 10 minutes.</p>
+      <p>We'll write social posts and a customer email for {{ b.name }}, and check how often AI apps recommend you. Takes about 5 to 10 minutes. After this, we do it for you every Monday.</p>
     </div>
     <form method="post" action="{{ url_for('run_client', slug=b.slug) }}"><button class="btn primary lg">{{ icon('play', 15) }} Make my marketing</button></form>
   {% elif next_run %}
     <span class="tile green">{{ icon('check', 22) }}</span>
     <div class="big">
       <h2>You're all caught up</h2>
-      <p>Your next batch can be made on <b>{{ next_run.strftime('%A, %B %d').replace(' 0', ' ') }}</b>. Everything you finished is under Done on <a href="{{ url_for('week') }}">This week</a>.</p>
+      <p>Every Monday morning we write your new posts and email you when they're ready. Your next batch: <b>{{ next_run.strftime('%A, %B %d').replace(' 0', ' ') }}</b>. Everything you finished is under Done on <a href="{{ url_for('week') }}">This week</a>.</p>
     </div>
   {% else %}
     <span class="tile content">{{ icon('play', 22) }}</span>

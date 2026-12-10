@@ -418,3 +418,30 @@ def test_jobs_wait_in_line_instead_of_being_refused(env):
         time.sleep(0.02)
     assert dash._jobs[first]["status"] == "done" and dash._jobs[second]["status"] == "done"
     assert dash._jobs[second]["log"] == ["ran"]
+
+
+def test_weekly_autopilot_writes_then_emails_once(env, monkeypatch):
+    from datetime import datetime
+    sent, ran = [], []
+    monkeypatch.setattr(mailer, "send_system", lambda to, subject, text, html="": sent.append((to, subject)) or True)
+    def fake_run(slugs, agents, log=print):
+        ran.append((tuple(slugs), tuple(agents)))
+        store.add_drafts(slugs[0], "content", "auto", [{"kind": "linkedin_post", "title": "NEW", "body": "new body"}])
+    monkeypatch.setattr(dashboard_mod, "run_agents", fake_run)
+    monday = datetime(2030, 1, 7, 8, 0)            # a Monday, after 7am
+    # alice owns alpha; no runs yet, so autopilot waits for her first batch
+    assert dashboard_mod.run_due_autopilot(monday) == 0 and not ran
+    store.add_run("r-old", ["alpha"], ["content"], 0, [], {"cost_usd": 0})
+    with store.connect() as c:
+        c.execute("UPDATE runs SET created_at = '2030-01-01T09:00:00' WHERE run_id = 'r-old'")
+    b = brands.load("alpha")
+    (b.folder / "autopilot.json").unlink(missing_ok=True)
+    assert dashboard_mod.run_due_autopilot(monday) == 1
+    assert ran == [(("alpha",), tuple(dashboard_mod.customer_agents()))] and "ads" not in ran[0][1]
+    assert sent[-1] == ("alice@a.com", "Your marketing for this week is ready")
+    assert dashboard_mod.run_due_autopilot(monday) == 0  # once per week, never a loop
+    # behind: lots waiting -> a reminder, no new spend
+    store.add_drafts("alpha", "content", "x", [{"kind": "linkedin_post", "title": f"T{i}", "body": "b"} for i in range(8)])
+    ran.clear()
+    assert dashboard_mod.run_due_autopilot(datetime(2030, 1, 14, 8, 0)) == 1
+    assert not ran and "posts ready" in sent[-1][1]
