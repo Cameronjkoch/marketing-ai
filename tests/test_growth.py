@@ -137,3 +137,29 @@ def test_draft_card_shows_image_idea_and_sources(env):
     assert "A phone showing a Google result" in page and "Sources" in page
     assert '<a href="https://example.com/study"' in page and '<a href="https://example.org/a"' in page
     assert 'href="javascript:' not in page and "javascript:alert(1)" in page  # shown as text, never a link
+
+
+def test_outreach_bcc_copies_the_sender(env, monkeypatch):
+    from marketing_ai import brand
+    monkeypatch.setenv("OUTREACH_BCC", "me@outlook.com")
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]}).get_json()["ids"]
+    mailer.send_draft(store.get(did), brand.load("ravenmark"))
+    (eml,) = list(mailer.OUTBOX.glob("*.eml"))
+    assert "Bcc: me@outlook.com" in eml.read_text()
+
+
+def test_resend_payload_carries_bcc(env, monkeypatch):
+    import io
+    import urllib.request
+    from marketing_ai import brand
+    sent = {}
+
+    def fake_urlopen(req, timeout=None, context=None):
+        sent.update(json.loads(req.data))
+        return io.BytesIO(b"{}")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]}).get_json()["ids"]
+    m = mailer.build(store.get(did), brand.load("ravenmark"), "owner@joesac.com")
+    m["Bcc"] = "me@outlook.com"
+    mailer._resend_api(m, "key", None)
+    assert sent["bcc"] == ["me@outlook.com"] and sent["to"] == ["owner@joesac.com"]

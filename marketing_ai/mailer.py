@@ -236,6 +236,8 @@ def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
         payload["html"] = html_part.get_content()
     if m["Reply-To"]:
         payload["reply_to"] = m["Reply-To"]
+    if m["Bcc"]:
+        payload["bcc"] = [m["Bcc"]]
     files = [{"filename": a.get_filename(), "content": base64.b64encode(a.get_content()).decode()}
              for a in m.iter_attachments() if a.get_filename()]
     if files:
@@ -332,7 +334,12 @@ def send_draft(draft: dict, brand: Brand) -> dict:
     if problems:
         raise ValueError(" ".join(problems))
     people = recipients(draft, brand)
-    log = _deliver([build(draft, brand, c["email"], c["first_name"]) for c in people])
+    msgs = [build(draft, brand, c["email"], c["first_name"]) for c in people]
+    bcc = os.getenv("OUTREACH_BCC", "").strip()
+    if draft["kind"] in ONE_TO_ONE and EMAIL_RE.match(bcc):  # a copy of each one-to-one email for the sender's own inbox
+        for m in msgs:
+            m["Bcc"] = bcc
+    log = _deliver(msgs)
     log["recipients"] = len(people)
     return log
 
