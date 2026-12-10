@@ -83,6 +83,11 @@ def add(drafts: list, run_id: str) -> dict:
     if len(drafts) > MAX_PER_CALL:
         raise ValueError(f"at most {MAX_PER_CALL} drafts per call")
     accepted, skipped, seen = [], [], set()
+    from . import brand as brands
+    try:
+        unsub = mailer.unsubscribed(brands.load(CLIENT))
+    except FileNotFoundError:
+        unsub = set()
     for raw in drafts:
         d, err = _clean(raw)
         if err:
@@ -92,6 +97,9 @@ def add(drafts: list, run_id: str) -> dict:
             to = d["meta"]["to"]
             if to in seen or already_contacted(to):  # also catches the same person twice in one call
                 skipped.append({"title": d["title"][:80], "reason": "already contacted"})
+                continue
+            if to in unsub:  # opted out before (say, of the newsletter), so it could never send
+                skipped.append({"title": d["title"][:80], "reason": "unsubscribed"})
                 continue
             seen.add(to)
         accepted.append(d)

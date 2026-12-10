@@ -102,6 +102,18 @@ def test_unsubscribed_person_is_blocked(env):
     assert growth.schedule_outreach(store.get(did)) is False
 
 
+def test_outreach_to_someone_already_unsubscribed_is_skipped_up_front(env, monkeypatch):
+    # e.g. they opted out of Ravenmark's newsletter. The draft could never send, so it shouldn't sit in the queue.
+    monkeypatch.setenv("GROWTH_AUTO_SEND", "1")
+    from marketing_ai import brand
+    mailer.unsubscribe(brand.load("ravenmark"), "owner@joesac.com")
+    out = env.post("/api/growth/drafts", headers=AUTH,
+                   json={"drafts": [email(to="Owner@JoesAC.com"), email(to="owner@other.com")]}).get_json()
+    assert out["added"] == 1 and out["auto_scheduled"] == 1
+    assert [s["reason"] for s in out["skipped"]] == ["unsubscribed"]
+    assert [d["meta"]["to"] for d in store.list_drafts(client="ravenmark")] == ["owner@other.com"]
+
+
 def test_auto_send_respects_daily_cap(env, monkeypatch):
     monkeypatch.setenv("GROWTH_AUTO_SEND", "1")
     monkeypatch.setenv("OUTREACH_DAILY_CAP", "2")
