@@ -170,3 +170,10 @@ def test_leads_csv_is_admin_only(env):
         s["uid"] = boss["id"]
     rows = list(csv.DictReader(io.StringIO(c.get("/admin/leads.csv").get_data(as_text=True))))
     assert rows[0]["email"] == "'=cmd@x.com"
+
+
+def test_robots_txt_is_public_and_allows_free_check_and_signup(env):
+    r = env["c"].get("/robots.txt")
+    assert r.status_code == 200 and r.mimetype == "text/plain"
+    body = r.get_data(as_text=True)
+    assert "Allow: /free-check" in body and "Allow: /signup" in body and "Disallow: /" in body

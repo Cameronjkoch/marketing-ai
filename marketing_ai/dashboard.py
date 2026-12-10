@@ -49,7 +49,7 @@ _pw_ips: dict[str, list[float]] = {}  # ip -> recent wrong passwords
 _pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
 _free_ips: dict[str, list[float]] = {}  # ip -> recent free website checks (the no-AI part)
 
-PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook", "unsubscribe",
+PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "robots_txt", "static", "stripe_webhook", "unsubscribe",
                     "free_check_page", "free_check_view", "free_check_email",
                     "growth_add_drafts", "growth_status"}  # these check their own secret token
 NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
@@ -445,6 +445,15 @@ def _next_allowed(last_iso: str | None, every: timedelta) -> datetime | None:
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
+
+
+ROBOTS_TXT = "User-agent: *\nAllow: /free-check\nAllow: /signup\nDisallow: /\n"
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    """Crawlers may read the free check and sign-up pages. Everything else is private customer space."""
+    return ROBOTS_TXT, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 # ---------- Growth agent (Ravenmark marketing itself, see growth.py) ----------
