@@ -61,6 +61,14 @@ def open_locally() -> bool:
     return not config.PRODUCTION and not config.APP_PASSWORD and not accounts.admin_emails()
 
 
+def website(raw: str) -> str:
+    """What people type ("joes.com", "www.joes.com ", "Joes.com/") into a real address."""
+    url = (raw or "").strip().strip("/")
+    if url and not url.lower().startswith(("http://", "https://")):
+        url = "https://" + url
+    return url
+
+
 def public_url(path: str) -> str:
     """Absolute link for emails and Stripe. Never built from the request's Host header in production,
     so nobody can make us email a sign-in link that points at their own site."""
@@ -1151,7 +1159,7 @@ def onboard_page():
     if request.method == "GET":
         fc = free_check.get(session["free_check"]) if session.get("free_check") and not g.admin else None
         return render_template("onboard.html", fc=fc or {})
-    url = request.form["url"].strip()
+    url = website(request.form["url"])
     slug = onboarding.slugify(request.form.get("slug", "")) if (g.admin and request.form.get("slug")) else ""
     city = request.form.get("city", "").strip()
     owner = None if g.admin else g.user["id"]
@@ -1173,7 +1181,7 @@ def onboard_page():
 def check_page():
     if request.method == "GET":
         return render_template("check.html", recent=site_check.recent())
-    url = request.form["url"].strip()
+    url = website(request.form["url"])
     name = request.form.get("name", "")
     questions = request.form.get("questions", "").splitlines()
     job_id = _start_job(f"Check {url}", lambda log: site_check.run(url, name, questions, log=log),

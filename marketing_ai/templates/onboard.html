@@ -35,7 +35,7 @@
   <form method="post">
     <div class="urlbox">
       {{ icon('globe', 18) }}
-      <input type="url" name="url" required placeholder="{{ 'https://theirbusiness.com' if is_admin else 'https://yourbusiness.com' }}" aria-label="Website" autofocus value="{{ request.args.get('url', '') or fc.get('url', '') }}">
+      <input type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" name="url" required placeholder="{{ 'theirbusiness.com' if is_admin else 'yourbusiness.com' }}" aria-label="Website" autofocus value="{{ request.args.get('url', '') or fc.get('url', '') }}">
       <button class="btn primary lg">{{ 'Onboard' if is_admin else 'Get started' }} {{ icon('arrow', 15) }}</button>
     </div>
     <div class="opts">

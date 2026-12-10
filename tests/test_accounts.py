@@ -513,3 +513,11 @@ def test_site_check_report_names_the_ai_that_was_really_asked(env, monkeypatch):
     page = env["as"](env["boss"]).get(f"/check/{check_id}").get_data(as_text=True)
     assert "What AI said" in page and geo.CORE_PLATFORM in page
     assert "Claude with live web search" not in page  # only ChatGPT models are asked today
+
+
+def test_website_needs_no_https():
+    w = dashboard_mod.website
+    assert w("joesplumbing.com") == "https://joesplumbing.com"
+    assert w("  www.joes.com/ ") == "https://www.joes.com"
+    assert w("http://joes.com") == "http://joes.com"
+    assert w("HTTPS://Joes.com") == "HTTPS://Joes.com"
