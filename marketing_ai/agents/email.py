@@ -35,7 +35,7 @@ def run(brand: Brand) -> list[dict]:
         "Useful first, promotional second. Under 200 words.\n"
         f"2. A {steps}-email follow-up sequence for a new lead who {cfg.get('lead_trigger', 'asked for a quote but has not booked')}. "
         "Each email under 120 words, each with a different angle, one clear call to action.\n\n"
-        "These go only to people who opted in, so include a short unsubscribe line at the end of each body.",
+        "Do not write an unsubscribe line, sign-off address or footer. Ravenmark adds the unsubscribe link and mailing address to every email automatically.",
         SCHEMA,
     )
     drafts = [{
