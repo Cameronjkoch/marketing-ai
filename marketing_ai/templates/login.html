@@ -47,6 +47,7 @@
         {% endif %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         <button class="btn primary lg">{{ {'login': 'Sign in', 'signup': 'Create account', 'forgot': 'Send reset link'}[mode] }} {{ icon('arrow', 15) }}</button>
+        {% if mode == 'signup' %}<p class="xs muted" style="margin:10px 0 0">By creating an account you agree to our <a href="https://ravenmarkx.com/terms" target="_blank">Terms</a> and <a href="https://ravenmarkx.com/privacy" target="_blank">Privacy Policy</a>.</p>{% endif %}
       </form>
       {% if mode == 'login' and password_login %}
       <details>
