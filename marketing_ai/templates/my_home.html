@@ -135,4 +135,22 @@
     </section>
   </div>
 </div>
+
+{# ---------- Email list ---------- #}
+<section class="card simple rv" id="email" style="margin-top:16px;animation-delay:180ms">
+  <h2>Email your customers</h2>
+  <p class="sub">When you approve an email, we send it to your list for you. {% if contact_count %}You have <b>{{ contact_count }}</b> {{ 'person' if contact_count == 1 else 'people' }} on your list{% if unsub_count %}, and {{ unsub_count }} unsubscribed{% endif %}.{% else %}Add your list below to get started.{% endif %}
+    {% if smtp.dry_run %}<br><b>Sending isn't switched on yet.</b> You can set everything up now.{% endif %}</p>
+  <form method="post" action="{{ url_for('email_settings', slug=b.slug) }}" style="display:grid;gap:14px">
+    <label class="field">Your customers' emails <span class="soft" style="font-weight:400">one per line, or copy and paste from a spreadsheet. Add a first name after a comma if you have it.</span>
+      <textarea name="contacts" rows="6" placeholder="jane@example.com, Jane&#10;sam@example.com">{{ contacts_text }}</textarea></label>
+    <div class="email-grid">
+      <label class="field">Where replies go<input type="email" name="reply_to" value="{{ sender.reply_to or (me.email if me else '') }}" required></label>
+      <label class="field">Business mailing address <span class="soft" style="font-weight:400">the law requires it at the bottom of marketing emails</span>
+        <input type="text" name="mailing_address" value="{{ sender.mailing_address or '' }}" placeholder="123 Main St, Fort Worth, TX 76109" required></label>
+    </div>
+    <p class="xs muted" style="margin:0">Only add people who agreed to hear from you. Every email has an unsubscribe link, and we stop emailing anyone who uses it.</p>
+    <button class="btn primary" style="justify-self:start">{{ icon('save', 15) }} Save my list</button>
+  </form>
+</section>
 {% endblock %}

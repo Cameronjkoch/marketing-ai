@@ -209,7 +209,7 @@
         {% if d.status == 'scheduled' %}<b>Scheduled for <span class="mono">{{ d.scheduled_for.replace('T', ' ') }}</span></b>
           {% if sc.due and not sc.email %}<span class="pill due">Due now, post it yourself</span>{% endif %}
         {% else %}<b>Schedule it</b>{% endif %}
-        <div class="xs muted">{% if sc.email %}Emails all {{ sc.contacts }} contact{{ 's' if sc.contacts != 1 }} on {{ 'your' if solo else d.client ~ "'s" }} list. {{ 'Dry run: saved to data/outbox, nothing actually sent.' if smtp.dry_run else 'Sends for real.' }}
+        <div class="xs muted">{% if sc.email %}Emails all {{ sc.contacts }} contact{{ 's' if sc.contacts != 1 }} on {{ 'your' if solo else d.client ~ "'s" }} list. {% if solo %}{{ 'Sending is not switched on yet, so it will be saved, not sent.' if smtp.dry_run else '' }}{% else %}{{ 'Dry run: saved to data/outbox, nothing actually sent.' if smtp.dry_run else 'Sends for real.' }}{% endif %}
           {% else %}Auto-posting isn't connected for this channel yet. At this time it shows as due, and you post it yourself.{% endif %}</div>
       </div>
     </div>

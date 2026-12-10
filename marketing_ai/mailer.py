@@ -33,6 +33,9 @@ def smtp_settings() -> dict:
     s = {"host": os.getenv("SMTP_HOST", "").strip(), "port": int(os.getenv("SMTP_PORT", "587") or 587),
          "user": os.getenv("SMTP_USER", "").strip(), "password": os.getenv("SMTP_PASSWORD", ""),
          "from": os.getenv("SMTP_FROM", "").strip() or os.getenv("SMTP_USER", "").strip()}
+    # Customer newsletters can go out from their own address (e.g. news@send.ravenmarkx.com), so a
+    # bad list can't hurt delivery of Ravenmark's own sign-in emails. Falls back to SMTP_FROM.
+    s["newsletter_from"] = os.getenv("NEWSLETTER_FROM", "").strip() or s["from"]
     s["dry_run"] = config.mock_mode() or os.getenv("EMAIL_DRY_RUN", "1") != "0" or not (s["host"] and s["from"])
     return s
 
@@ -107,6 +110,43 @@ def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[in
     return len(rows), bad
 
 
+# ---------- One-click unsubscribe ----------
+
+def _sig(slug: str, email: str) -> str:
+    import hashlib
+    import hmac
+    key = (config.SECRET_KEY or "dev-only").encode()
+    return hmac.new(key, f"unsub|{slug}|{email.lower()}".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def unsubscribe_url(brand: Brand, email: str) -> str:
+    import base64
+    if not config.PUBLIC_URL:
+        return ""
+    token = base64.urlsafe_b64encode(email.lower().encode()).decode().rstrip("=")
+    return f"{config.PUBLIC_URL}/u/{brand.slug}/{token}/{_sig(brand.slug, email)}"
+
+
+def read_unsubscribe(slug: str, token: str, sig: str) -> str | None:
+    """The email address in a genuine unsubscribe link, or None if the link was altered."""
+    import base64
+    import hmac
+    try:
+        email = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode()
+    except Exception:
+        return None
+    return email if EMAIL_RE.match(email) and hmac.compare_digest(sig, _sig(slug, email)) else None
+
+
+def unsubscribe(brand: Brand, email: str):
+    email = email.strip().lower()
+    if email in unsubscribed(brand):
+        return
+    brand.folder.mkdir(parents=True, exist_ok=True)
+    with open(_unsub_path(brand), "a", encoding="utf-8") as f:
+        f.write(email + "\n")
+
+
 # ---------- Rules that must pass before anything is scheduled ----------
 
 def blockers(draft: dict, brand: Brand) -> list[str]:
@@ -116,11 +156,11 @@ def blockers(draft: dict, brand: Brand) -> list[str]:
     if is_email(draft):
         cfg = sender(brand)
         if not cfg.get("mailing_address"):
-            out.append("Add the client's mailing address in Email settings. US law (CAN-SPAM) requires it in marketing email.")
+            out.append("Add your business mailing address under Email your customers on Home. The law requires it in marketing email.")
         if not cfg.get("reply_to"):
-            out.append("Add a reply-to address in Email settings so unsubscribe replies reach a person.")
+            out.append("Add the email address replies should go to, under Email your customers on Home.")
         if not contacts(brand):
-            out.append("Add contacts in Email settings. Only people who opted in.")
+            out.append("Add your customer email list under Email your customers on Home. Only people who agreed to get emails.")
     return out
 
 
@@ -133,17 +173,24 @@ def subject_for(draft: dict) -> str:
 def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMessage:
     s, cfg = smtp_settings(), sender(brand)
     reply_to = cfg.get("reply_to") or s["from"]
+    unsub = unsubscribe_url(brand, to)
     body = draft["body"].replace("{first_name}", first_name or "there").rstrip()
-    body += f"\n\n--\n{brand.name}\n{cfg.get('mailing_address', '')}\nTo stop these emails, reply with \"unsubscribe\".\n"
+    body += f"\n\n--\n{brand.name}\n{cfg.get('mailing_address', '')}\n"
+    body += f"Unsubscribe: {unsub}\n" if unsub else "To stop these emails, reply with \"unsubscribe\".\n"
     msg = EmailMessage()
     msg["Subject"] = subject_for(draft)
-    msg["From"] = formataddr((cfg.get("from_name") or brand.name, s["from"] or "dry-run@example.invalid"))
+    msg["From"] = formataddr((cfg.get("from_name") or brand.name, s["newsletter_from"] or "dry-run@example.invalid"))
     msg["To"] = to
     if reply_to:
         msg["Reply-To"] = reply_to
-        msg["List-Unsubscribe"] = f"<mailto:{reply_to}?subject=unsubscribe>"
+    links = ([f"<{unsub}>"] if unsub else []) + ([f"<mailto:{reply_to}?subject=unsubscribe>"] if reply_to else [])
+    if links:
+        msg["List-Unsubscribe"] = ", ".join(links)
+    if unsub:
+        msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"  # Gmail and Yahoo's one-click button
     msg["Date"] = formatdate(localtime=True)
-    msg["Message-ID"] = make_msgid(domain=(s["from"].split("@")[-1] if "@" in s["from"] else "localhost"))
+    frm = s["newsletter_from"]
+    msg["Message-ID"] = make_msgid(domain=(frm.split("@")[-1] if "@" in frm else "localhost"))
     msg.set_content(body)
     return msg
 
@@ -160,6 +207,8 @@ def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
         payload["reply_to"] = m["Reply-To"]
     if m["List-Unsubscribe"]:
         payload["headers"] = {"List-Unsubscribe": m["List-Unsubscribe"]}
+        if m["List-Unsubscribe-Post"]:
+            payload["headers"]["List-Unsubscribe-Post"] = m["List-Unsubscribe-Post"]
     req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
                                           "User-Agent": "Ravenmark/1.0"})

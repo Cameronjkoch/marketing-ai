@@ -45,7 +45,7 @@ _link_ips: dict[str, list[float]] = {}  # ip -> recent sign-in link requests
 _pw_ips: dict[str, list[float]] = {}  # ip -> recent wrong passwords
 _pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
 
-PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook"}
+PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook", "unsubscribe"}
 NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
 ADMIN_ONLY = {"check_page", "check_report", "admin_test_account"}
 
@@ -808,6 +808,7 @@ def client(slug: str):
         contacts_text="\n".join(f"{c['email']}, {c['first_name']}".rstrip(", ") for c in mailer.contacts(b, include_unsubscribed=True)),
         unsub_text="\n".join(sorted(mailer.unsubscribed(b))),
         contact_count=len(mailer.contacts(b)),
+        unsub_count=len(mailer.unsubscribed(b)),
     )
 
 
@@ -921,14 +922,36 @@ def scheduled_action(draft_id: int):
 def email_settings(slug: str):
     b = brands.load(slug)
     try:
-        mailer.save_sender(b, request.form)
-        saved, bad = mailer.save_contacts(b, request.form.get("contacts", ""), request.form.get("unsubscribed", ""))
+        form = request.form.to_dict()
+        if not g.admin:  # customers don't see the sender name or unsubscribe list, so keep what's there
+            form.setdefault("from_name", mailer.sender(b).get("from_name") or b.name)
+        mailer.save_sender(b, form)
+        unsub = request.form.get("unsubscribed") if g.admin else chr(10).join(mailer.unsubscribed(b))
+        saved, bad = mailer.save_contacts(b, request.form.get("contacts", ""), unsub or "")
         flash(f"Email settings saved. {saved} contact{'s' if saved != 1 else ''}." +
               (f" Skipped {len(bad)} line{'s' if len(bad) != 1 else ''} that weren't email addresses: {', '.join(bad[:3])}" if bad else ""),
               "bad" if bad else "")
     except ValueError as e:
         flash(str(e), "bad")
     return redirect(url_for("client", slug=slug) + "#email")
+
+
+@app.route("/u/<slug>/<token>/<sig>", methods=["GET", "POST"])
+def unsubscribe(slug: str, token: str, sig: str):
+    """Link at the bottom of every customer newsletter. Gmail and Yahoo also POST here for one-click."""
+    email = mailer.read_unsubscribe(slug, token, sig)
+    try:
+        b = brands.load(slug) if email else None
+    except FileNotFoundError:
+        b = None
+    if not b:
+        return render_template("unsubscribe.html", bad=True, bare=True), 404
+    if request.method == "POST":
+        mailer.unsubscribe(b, email)
+        if request.form.get("List-Unsubscribe") == "One-Click":
+            return "", 200
+        return render_template("unsubscribe.html", done=True, name=b.name, email=email, bare=True)
+    return render_template("unsubscribe.html", name=b.name, email=email, bare=True)
 
 
 @app.post("/client/<slug>/tracking")

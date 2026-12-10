@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Unsubscribe{% endblock %}
+{% block body %}
+<div style="max-width:420px;margin:14vh auto 0" class="card">
+  {% if bad %}
+    <h1 style="font-size:22px">This link doesn't work</h1>
+    <p class="small muted" style="margin:0">It may have been cut off. Reply to the email and ask to be removed instead.</p>
+  {% elif done %}
+    <h1 style="font-size:22px">You're unsubscribed</h1>
+    <p class="small muted" style="margin:0"><b>{{ email }}</b> won't get any more emails from {{ name }}.</p>
+  {% else %}
+    <h1 style="font-size:22px">Unsubscribe?</h1>
+    <p class="small muted" style="margin:0 0 16px">Stop emails from <b>{{ name }}</b> to <b>{{ email }}</b>.</p>
+    <form method="post"><button class="btn primary lg">Unsubscribe</button></form>
+  {% endif %}
+</div>
+{% endblock %}

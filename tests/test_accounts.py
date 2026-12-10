@@ -8,7 +8,8 @@ from datetime import datetime
 
 import pytest
 
-from marketing_ai import accounts, billing, config, store
+from marketing_ai import accounts, billing, config, mailer, store
+from marketing_ai import brand as brands
 
 ROOT_CLIENTS = config.ROOT / "clients"
 
@@ -294,3 +295,28 @@ def test_admin_can_make_a_test_customer(env):
     assert "Free account" in t.get("/billing").get_data(as_text=True)
     r = boss.post("/admin/test-account", data={"email": "boss@ravenmarkx.com", "password": "test account pw"})
     assert accounts.get_by_email("boss@ravenmarkx.com")["subscription_status"] != "comped"
+
+
+def test_unsubscribe_link_works_once_and_cant_be_forged(env, monkeypatch):
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
+    b = brands.load("alpha")
+    mailer.save_contacts(b, "pat@x.com, Pat\nlee@x.com", "")
+    url = mailer.unsubscribe_url(b, "pat@x.com")
+    msg = mailer.build({"kind": "newsletter", "title": "Hi", "body": "Hello {first_name}"}, b, "pat@x.com", "Pat")
+    assert url in msg.get_content() and url in msg["List-Unsubscribe"] and msg["List-Unsubscribe-Post"]
+    path = url.replace("https://app.ravenmarkx.com", "")
+    anon = env["as"](None)
+    assert "Unsubscribe?" in anon.get(path).get_data(as_text=True)
+    assert anon.post(path, data={"List-Unsubscribe": "One-Click"}).status_code == 200  # Gmail's one-click
+    assert [c["email"] for c in mailer.contacts(b)] == ["lee@x.com"]
+    forged = path.rsplit("/", 1)[0] + "/" + "0" * 24
+    assert anon.post(forged).status_code == 404
+
+
+def test_customer_saving_list_keeps_unsubscribes(env):
+    b = brands.load("alpha")
+    mailer.unsubscribe(b, "gone@x.com")
+    env["as"](env["alice"]).post("/client/alpha/email", data={
+        "contacts": "gone@x.com\nnew@x.com, New", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
+    assert [c["email"] for c in mailer.contacts(b)] == ["new@x.com"]
+    assert "gone@x.com" in mailer.unsubscribed(b)
