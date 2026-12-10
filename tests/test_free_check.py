@@ -55,7 +55,8 @@ def test_form_is_public(env):
 
 def test_questions_use_city_and_type():
     qs = free_check.questions("Fort Worth", "AC Repair Company")
-    assert len(qs) == 3 and all("ac repair company" in q and "Fort Worth" in q for q in qs)
+    assert len(qs) == 3 and all("AC repair company" in q and "Fort Worth" in q for q in qs)
+    assert "AI club" in free_check.questions("Fort Worth", "AI Club")[0]
 
 
 def test_email_gate_before_ai_and_full_report(env):
@@ -64,7 +65,7 @@ def test_email_gate_before_ai_and_full_report(env):
     assert env["audited"] == ["https://joesac.com"]
     gate = c.get(page_url).get_data(as_text=True)
     assert "Your email" in gate and "Named you" not in gate and env["asked"] == []  # nothing spent before the email
-    assert "best ac repair company in Fort Worth" in gate
+    assert "best AC repair company in Fort Worth" in gate
 
     r = c.post(page_url, data={"email": "Owner@JoesAC.com"})
     assert r.status_code == 302 and len(env["asked"]) == 1
