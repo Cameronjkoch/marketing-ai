@@ -49,10 +49,11 @@
       <div class="label">{{ p.label }}</div>
       <div class="price">${{ '{:,}'.format(p.amount // 100) }}<small> / {{ p.interval }}</small></div>
       <ul>
-        <li>One business</li>
-        <li>Visibility, Content and Ads agents, once a week</li>
-        <li>Weekly AI visibility tracking</li>
-        <li>Fact checked drafts and a review queue</li>
+        <li>Social posts and a customer email, written for you every week</li>
+        <li>We send your emails for you</li>
+        <li>A weekly check on whether ChatGPT and other AI apps recommend you</li>
+        <li>Everything checked against your own website, nothing made up</li>
+        <li>Nothing goes out until you say so</li>
       </ul>
       <form method="post" action="{{ url_for('billing_checkout') }}">
         <input type="hidden" name="plan" value="{{ key }}">

@@ -44,6 +44,9 @@
   details.more .sig { display: flex; gap: 8px; margin: 6px 0; }
   details.more .sig .src { color: var(--soft); margin-left: auto; text-align: right; }
   .change { font-size: 14px; margin: 0 0 12px; }
+  .email-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .email-grid input { width: 100%; }
+  @media (max-width: 700px) { .email-grid { grid-template-columns: 1fr; } }
 </style>
 
 <div class="hello">
@@ -71,7 +74,7 @@
     <span class="tile content">{{ icon('play', 22) }}</span>
     <div class="big">
       <h2>Make your first batch of marketing</h2>
-      <p>We'll write social posts, an email and ads for {{ b.name }}, and check how often AI recommends you. Takes about 5 to 10 minutes.</p>
+      <p>We'll write social posts and a customer email for {{ b.name }}, and check how often AI apps recommend you. Takes about 5 to 10 minutes.</p>
     </div>
     <form method="post" action="{{ url_for('run_client', slug=b.slug) }}"><button class="btn primary lg">{{ icon('play', 15) }} Make my marketing</button></form>
   {% elif next_run %}
@@ -84,7 +87,7 @@
     <span class="tile content">{{ icon('play', 22) }}</span>
     <div class="big">
       <h2>Make this week's marketing</h2>
-      <p>New social posts, an email and ads, each one checked against your website. Takes about 5 to 10 minutes.</p>
+      <p>New social posts and a customer email, each one checked against your website. Takes about 5 to 10 minutes.</p>
     </div>
     <form method="post" action="{{ url_for('run_client', slug=b.slug) }}"><button class="btn primary lg">{{ icon('play', 15) }} Make my marketing</button></form>
   {% endif %}
@@ -170,7 +173,7 @@
 {# ---------- Email list ---------- #}
 <section class="card simple rv" id="email" style="margin-top:16px;animation-delay:180ms">
   <div class="head"><span class="tile content">{{ icon('send', 16) }}</span><h2>Email your customers</h2></div>
-  <p class="sub">When you approve an email, we send it to your list for you. {% if contact_count %}You have <b>{{ contact_count }}</b> {{ 'person' if contact_count == 1 else 'people' }} on your list{% if unsub_count %}, and {{ unsub_count }} unsubscribed{% endif %}.{% else %}Add your list below to get started.{% endif %}
+  <p class="sub">When you click Send it on This week, we email your list for you. {% if contact_count %}You have <b>{{ contact_count }}</b> {{ 'person' if contact_count == 1 else 'people' }} on your list{% if unsub_count %}, and {{ unsub_count }} unsubscribed{% endif %}.{% else %}Add your list below to get started.{% endif %}
     {% if smtp.dry_run %}<br><b>Sending isn't switched on yet.</b> You can set everything up now.{% endif %}</p>
   <form method="post" action="{{ url_for('email_settings', slug=b.slug) }}" style="display:grid;gap:14px">
     <label class="field">Your customers' emails <span class="soft" style="font-weight:400">one per line, or copy and paste from a spreadsheet. Add a first name after a comma if you have it.</span>

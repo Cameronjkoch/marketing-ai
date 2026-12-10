@@ -679,8 +679,8 @@ HIDDEN_FROM_CUSTOMERS = ("ads",)  # running ads is its own skill; added back lat
 
 
 def _week_group(d: dict) -> str | None:
-    if d["agent"] in HIDDEN_FROM_CUSTOMERS or d["kind"] in mailer.ONE_TO_ONE:
-        return None
+    if d["agent"] in HIDDEN_FROM_CUSTOMERS or d["kind"] in mailer.ONE_TO_ONE + ("email_sequence",):
+        return None  # follow-up sequences need to go to new leads one by one, not to the whole list
     if mailer.is_email(d):
         return "email"
     if d["kind"] in WEBSITE_KINDS:
@@ -1015,9 +1015,11 @@ def run_client(slug: str):
         flash(f"You can make a new batch once a week. The next one opens {wait:%A, %B %d}.", "bad")
         return redirect(url_for("client", slug=slug))
     chosen = [a for a in request.form.getlist("agents") if a in AGENTS] or list(AGENTS)
-    job_id = _start_job(f"Run {', '.join(AGENT_LABELS[a] for a in chosen)} for {slug}",
+    if not g.admin:  # customers don't see ads yet, so don't pay to write them
+        chosen = [a for a in chosen if a not in HIDDEN_FROM_CUSTOMERS] or ["content"]
+    job_id = _start_job(f"Run {', '.join(AGENT_LABELS[a] for a in chosen)} for {slug}" if g.admin else "Writing your marketing",
                         lambda log: run_agents([slug], chosen, log=log),
-                        url_for("index", client=slug))
+                        url_for("index", client=slug) if g.admin else url_for("week"))
     return redirect(url_for("job", job_id=job_id))
 
 
