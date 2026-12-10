@@ -240,3 +240,15 @@ def test_audit_treats_www_and_bare_domain_as_one_site(monkeypatch):
     crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
     assert "https://www.joesac.com/services" in crawled
     assert not any("other.com" in u for u in crawled)
+
+
+def test_page_title_ignores_svg_icon_titles():
+    """Inline SVG icons often carry their own <title> ("Phone icon"). That text isn't the page
+    title, and adding it pushed a fine title over 60 characters, costing "Title and meta" points."""
+    html = ("<html><head><title>Joe's AC | Fort Worth HVAC</title></head><body>"
+            "<a href='tel:1'><svg><title>Phone icon</title><path d='M0'/></svg> Call</a>"
+            "<svg><title>Facebook logo, opens our Facebook page</title></svg><h1>Joe's AC</h1></body></html>")
+    p = site_audit._PageParser()
+    p.feed(html)
+    assert p.title == "Joe's AC | Fort Worth HVAC"
+    assert "Phone icon" not in " ".join(p.text_parts)

@@ -119,7 +119,8 @@ class _PageParser(HTMLParser):
         if not text or open_tags & {"script", "style", "noscript"}:
             return
         if "title" in open_tags:
-            self.title += text
+            if "svg" not in open_tags:  # an icon's <svg><title> labels the icon, not the page
+                self.title += text
             return
         for h in self.headings:  # text inside <h1><a>..</a></h1> still counts as the h1
             if h in open_tags:
