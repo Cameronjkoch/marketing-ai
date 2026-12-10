@@ -1,0 +1,33 @@
+{
+  "run_id": "social-2026-12-09-18",
+  "note": "GROWTH_API_TOKEN was missing and this session could not reach ravenmarkx.com or app.ravenmarkx.com. Facts come only from the repo files listed in sources. POST these to /api/growth/drafts once the token is set.",
+  "drafts": [
+    {
+      "kind": "instagram_post",
+      "title": "Tip: what does your page title say?",
+      "body": "Google your own business. Read the blue headline that shows up.\n\nThat line is your page title. Sometimes it just says \"Home\".\n\nAI tools and search engines read that line to figure out what you do and where. If it says \"Home\", they have to guess.\n\nHere's the fix. Make it say what you do and where you do it. Something like \"Emergency Plumbing in Fort Worth, TX | Smith Plumbing\". Then add a sentence or two under it that says the same thing in plain words.\n\nYour web person or website builder can change it.\n\nWant to see what else AI trips on? Our free check reads your site and tells you. Link in bio.\n\n#smallbusinesstips #localbusiness #fortworth #googlesearch",
+      "meta": {
+        "image_idea": "Phone screenshot style mockup of a search result. Top version with the headline \"Home\" crossed out in red, bottom version reading \"Emergency Plumbing in Fort Worth, TX\" with a green check. Fake business name, no real company.",
+        "sources": [
+          "marketing_ai/free_check.py (PLAIN_FIXES: 'Title and meta' fix text)",
+          "marketing_ai/templates/free_check.html",
+          "https://app.ravenmarkx.com/free-check"
+        ]
+      }
+    },
+    {
+      "kind": "linkedin_post",
+      "title": "How the free check works (building in public)",
+      "body": "I built a free tool for local business owners and wanted to share how it works.\n\nYou give it your website, your business name, what you do and your city. First it reads your site the plain way, no AI. It looks for basics like a clear headline, a page title that says what you do, and whether your site blocks AI tools from reading it.\n\nThen you leave your email, and it asks AI three questions a real customer in your city might ask. Stuff like \"What's the best roofer in Fort Worth?\" It shows you if your business got named, and who got named instead.\n\nThe whole thing takes about three minutes. It's free and there's no card.\n\nOne honest note. AI answers change, so the result is one snapshot, not a grade for life.\n\nRavenmark is brand new and based in Fort Worth. If you run a local business, try it at app.ravenmarkx.com/free-check and tell me what you think.\n\n#smallbusiness #buildinpublic",
+      "meta": {
+        "image_idea": "Simple three-step graphic. 1 We read your site. 2 We ask AI what your customers ask. 3 You see if it named you. Ravenmark colors, no stats.",
+        "sources": [
+          "marketing_ai/free_check.py (module docstring: flow and three buyer questions)",
+          "marketing_ai/templates/free_check.html (about three minutes, free, no card, one snapshot)",
+          "https://app.ravenmarkx.com/free-check",
+          "marketing_ai/free_check.py questions() templates"
+        ]
+      }
+    }
+  ]
+}
