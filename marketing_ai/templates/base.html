@@ -221,9 +221,9 @@
     <nav class="navlist" aria-label="Main">
       <a href="{{ url_for('home') }}" class="{% if request.endpoint == 'home' %}on{% endif %}">{{ icon('home') }} Home</a>
       <a href="{{ url_for('index', client=current_client) }}" class="{% if request.endpoint == 'index' %}on{% endif %}">
-        {{ icon('inbox') }} Review queue {% if pending_total %}<span class="count">{{ pending_total }}</span>{% endif %}</a>
+        {{ icon('inbox') }} {{ 'Ready for your OK' if solo else 'Review queue' }} {% if pending_total %}<span class="count">{{ pending_total }}</span>{% endif %}</a>
       <a href="{{ url_for('scheduled_page') }}" class="{% if request.endpoint == 'scheduled_page' %}on{% endif %}">
-        {{ icon('clock') }} Scheduled {% if scheduled_total %}<span class="count">{{ scheduled_total }}</span>{% endif %}</a>
+        {{ icon('clock') }} {{ 'Calendar' if solo else 'Scheduled' }} {% if scheduled_total %}<span class="count">{{ scheduled_total }}</span>{% endif %}</a>
       {% if current_client and not solo %}
       <a href="{{ url_for('client', slug=current_client) }}" class="{% if request.endpoint in ('client', 'doc', 'voice_page') %}on{% endif %}">
         {{ icon('grid') }} Overview</a>

@@ -289,7 +289,8 @@ def test_admin_can_make_a_test_customer(env):
     r = t.post("/login", data={"email": "boss+test@ravenmarkx.com", "password": "test account pw"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/")
     home = t.get("/").get_data(as_text=True)
-    assert "Your business" in home and "Demo Comfort" in home and "/client/alpha" not in home
+    assert "Your marketing" in home and "Demo Comfort" in home and "/client/alpha" not in home
+    assert "Make my marketing" in home and "GEO" not in home and "agents" not in home.lower().split("</style>")[-1]
     assert "Free account" in t.get("/billing").get_data(as_text=True)
     r = boss.post("/admin/test-account", data={"email": "boss@ravenmarkx.com", "password": "test account pw"})
     assert accounts.get_by_email("boss@ravenmarkx.com")["subscription_status"] != "comped"

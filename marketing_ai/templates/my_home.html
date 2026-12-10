@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}{{ b.name }} · Ravenmark{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .hello { margin-bottom: 22px; }
+  .hello h1 { margin: 4px 0 0; }
+  .next { padding: 28px; display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+  .next .big { flex: 1 1 320px; }
+  .next h2 { font-size: 22px; margin: 0 0 6px; }
+  .next p { margin: 0; color: var(--mute); font-size: 15px; line-height: 1.5; }
+  .next .btn { font-size: 15px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
+  .score { display: flex; gap: 18px; align-items: center; margin: 6px 0 14px; }
+  .score .num { font-size: 52px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .score .num small { font-size: 15px; font-weight: 500; color: var(--soft); margin-left: 4px; }
+  .score p { margin: 0; font-size: 15px; line-height: 1.5; }
+  .qs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .qs li { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.45; }
+  .qs .who { display: block; color: var(--soft); font-size: 13px; }
+  .yes { color: var(--good); } .no { color: var(--bad); }
+  .simple h2 { margin: 0 0 4px; }
+  .simple .sub { color: var(--mute); font-size: 14px; margin: 0 0 14px; line-height: 1.5; }
+  details.more { margin-top: 16px; font-size: 13.5px; }
+  details.more summary { cursor: pointer; color: var(--mute); }
+  details.more .sig { display: flex; gap: 8px; margin: 6px 0; }
+  details.more .sig .src { color: var(--soft); margin-left: auto; text-align: right; }
+  .change { font-size: 14px; margin: 0 0 12px; }
+</style>
+
+<div class="hello">
+  <div class="label">Your marketing</div>
+  <h1>{{ b.name }}</h1>
+</div>
+
+{# ---------- One clear next step ---------- #}
+<section class="card next rv">
+  {% if pending %}
+    <span class="tile content">{{ icon('inbox', 20) }}</span>
+    <div class="big">
+      <h2>{{ pending }} {{ 'post is' if pending == 1 else 'posts are' }} ready for your OK</h2>
+      <p>Read them, fix anything you want, then approve. Nothing goes out until you say so.</p>
+    </div>
+    <a class="btn primary lg" href="{{ url_for('index', client=b.slug) }}">Look them over {{ icon('arrow', 15) }}</a>
+  {% elif job_running %}
+    <span class="tile plain">{{ icon('clock', 20) }}</span>
+    <div class="big">
+      <h2>We're writing your marketing</h2>
+      <p>This takes about 5 to 10 minutes. You can leave this page. Your posts will be here when they're done.</p>
+    </div>
+    <a class="btn lg" href="{{ url_for('job', job_id=job_running) }}">Watch progress</a>
+  {% elif not runs %}
+    <span class="tile content">{{ icon('play', 20) }}</span>
+    <div class="big">
+      <h2>Make your first batch of marketing</h2>
+      <p>We'll write social posts, an email and ads for {{ b.name }}, and check how often AI recommends you. Takes about 5 to 10 minutes.</p>
+    </div>
+    <form method="post" action="{{ url_for('run_client', slug=b.slug) }}"><button class="btn primary lg">{{ icon('play', 15) }} Make my marketing</button></form>
+  {% elif next_run %}
+    <span class="tile plain">{{ icon('check', 20) }}</span>
+    <div class="big">
+      <h2>You're all caught up</h2>
+      <p>Your next batch can be made on <b>{{ next_run.strftime('%A, %B %d').replace(' 0', ' ') }}</b>. Approved posts are on your <a href="{{ url_for('scheduled_page') }}">calendar</a>.</p>
+    </div>
+  {% else %}
+    <span class="tile content">{{ icon('play', 20) }}</span>
+    <div class="big">
+      <h2>Make this week's marketing</h2>
+      <p>New social posts, an email and ads, each one checked against your website. Takes about 5 to 10 minutes.</p>
+    </div>
+    <form method="post" action="{{ url_for('run_client', slug=b.slug) }}"><button class="btn primary lg">{{ icon('play', 15) }} Make my marketing</button></form>
+  {% endif %}
+</section>
+
+<div class="cards">
+  {# ---------- AI recommendations ---------- #}
+  <section class="card simple rv" id="geo" style="animation-delay:60ms">
+    <h2>Does AI recommend you?</h2>
+    <p class="sub">More people now ask ChatGPT and other AI apps who to hire. We ask the questions your customers ask and see if your name comes up.</p>
+    {% if geo %}
+      {% set asked = geo.answers|length %}{% set named = geo.answers|selectattr('mentioned')|list|length %}
+      <div class="score">
+        <div class="num">{{ geo.score }}<small>/ 100</small></div>
+        <p>{% if asked %}AI named you in <b>{{ named }} of {{ asked }}</b> answers.{% endif %}
+          {% if geo.score < 40 %}There's lots of room to grow.{% elif geo.score < 70 %}You're showing up some of the time.{% else %}You're showing up well.{% endif %}</p>
+      </div>
+      {% if changed and changed.delta %}
+        <p class="change">{{ 'Up' if changed.delta > 0 else 'Down' }} <b>{{ changed.delta|abs }}</b> since {{ changed.since[:10] }}.</p>
+      {% endif %}
+      <ul class="qs">
+        {% for a in geo.answers %}
+        <li><span class="{{ 'yes' if a.mentioned else 'no' }}">{{ icon('check' if a.mentioned else 'x', 15) }}</span>
+          <span>"{{ a.query }}"{% if not a.mentioned and a.businesses %}<span class="who">Named instead: {{ a.businesses[:3]|join(', ') }}</span>{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="xs muted" style="margin:14px 0 0">We check again every {{ days[track.weekday] }}, so you can see it change.</p>
+      <details class="more">
+        <summary>See how the score is worked out</summary>
+        {% for name, g in geo.groups.items() %}
+          <div style="margin-top:10px"><b>{{ name }}</b> <span class="mono soft">{{ g.points }} / {{ g.max }}</span></div>
+          {% for s in g.signals %}<div class="sig"><span>{{ '✓' if s.points >= s.max else ('◐' if s.points > 0 else '✗') }}</span><span>{{ s.label }}</span><span class="src">{{ s.measured }}</span></div>{% endfor %}
+        {% endfor %}
+      </details>
+    {% else %}
+      <p class="small" style="margin:0">Not checked yet. It happens with your first batch of marketing.</p>
+    {% endif %}
+  </section>
+
+  <div style="display:grid;gap:16px;align-content:start">
+    {# ---------- What we know ---------- #}
+    <section class="card simple rv" style="animation-delay:100ms">
+      <h2>What we know about you</h2>
+      <p class="sub">We only write things your website backs up. Nothing is made up.</p>
+      {% if docs %}
+        <div class="doclist">{% for name in docs %}
+          <a href="{{ url_for('doc', slug=b.slug, name=name) }}"><span class="tile plain">{{ icon('file', 14) }}</span>{{ name.split('_', 1)[-1].replace('_', ' ').title() }}<span class="go">{{ icon('arrow', 14) }}</span></a>
+        {% endfor %}</div>
+      {% endif %}
+      {% if b.get('needs_confirmation') %}
+        <div class="note warn" style="margin-top:14px">{{ icon('help') }}<div><b>Your website didn't say ({{ b.get('needs_confirmation')|length }})</b>
+          <div class="xs" style="margin-top:2px">So we left these out. Add them to your website and we'll use them.</div>
+          <ul>{% for q in b.get('needs_confirmation')[:6] %}<li>{{ q }}</li>{% endfor %}</ul></div></div>
+      {% endif %}
+    </section>
+
+    {# ---------- How you write ---------- #}
+    <section class="card simple rv" id="voice" style="animation-delay:140ms">
+      <h2>Sound like you</h2>
+      {% if voice %}
+        <p class="sub">We write the way you do. Want to update it? Paste a few newer posts.</p>
+        <a class="btn" href="{{ url_for('voice_page', slug=b.slug) }}">{{ icon('mic', 15) }} Update</a>
+      {% else %}
+        <p class="sub">Paste 2 or 3 posts or emails you wrote yourself, and everything we write will sound like you.</p>
+        <a class="btn primary" href="{{ url_for('voice_page', slug=b.slug) }}">{{ icon('mic', 15) }} Show us how you write</a>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

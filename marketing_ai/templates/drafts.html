@@ -80,9 +80,10 @@
 
 <header class="page-head">
   <div class="lead">
-    <div class="label">Human review</div>
-    <h1 style="margin-top:6px">Review queue</h1>
-    <p>Every draft waits here for a person. Red marks claims the fact checker couldn't back up with {{ 'your' if solo else "the client's" }} own facts. Fix or cut them before you approve.</p>
+    <div class="label">{{ 'Your posts' if solo else 'Human review' }}</div>
+    <h1 style="margin-top:6px">{{ 'Ready for your OK' if solo else 'Review queue' }}</h1>
+    {% if solo %}<p>Read each one, change anything you like, then approve it. Anything in red is something we couldn't confirm from your website, so fix it or take it out.</p>
+    {% else %}<p>Every draft waits here for a person. Red marks claims the fact checker couldn't back up with the client's own facts. Fix or cut them before you approve.</p>{% endif %}
   </div>
   <a class="btn" href="{{ url_for('export', client=f.client, agent=f.agent) }}">{{ icon('download', 15) }} Export approved</a>
 </header>
@@ -248,7 +249,7 @@
 <div class="card empty">
   <div class="tile plain">{{ icon('inbox', 20) }}</div>
   <h2>{{ 'No flagged drafts here' if show_flagged else 'Nothing to review' }}</h2>
-  <p class="small" style="margin:0">{% if solo %}Go to <a href="{{ url_for('home') }}">Home</a> and run your agents. Drafts show up here for you to approve.{% else %}Open a client's Overview and run the agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.{% endif %}</p>
+  <p class="small" style="margin:0">{% if solo %}Go to <a href="{{ url_for('home') }}">Home</a> and click Make my marketing. Your posts show up here.{% else %}Open a client's Overview and run the agents, or run <code>python -m marketing_ai.run --client demo-hvac</code>.{% endif %}</p>
 </div>
 {% endfor %}
 

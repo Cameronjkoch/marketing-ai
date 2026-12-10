@@ -23,7 +23,7 @@
 <header class="page-head">
   <div class="lead">
     <div class="label">Publishing</div>
-    <h1 style="margin-top:6px">Scheduled</h1>
+    <h1 style="margin-top:6px">{{ 'Calendar' if solo else 'Scheduled' }}</h1>
     <p>Approved drafts with a send time. Emails go out on their own while the dashboard is running. Social posts show as due, and you post them yourself until auto-posting is connected.</p>
   </div>
   <a class="btn" href="{{ url_for('index', status='approved') }}">{{ icon('inbox', 15) }} Approved, not scheduled</a>

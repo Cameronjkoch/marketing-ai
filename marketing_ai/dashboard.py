@@ -783,13 +783,17 @@ def client(slug: str):
         b = brands.load(slug)
     except FileNotFoundError:
         abort(404)
+    if not g.admin and not tracking.settings(b).get("customer_default_set"):
+        tracking.save(b, enabled=True, customer_default_set=True)  # customers get weekly checks without a switch
     history = store.geo_history(slug)
     if history:  # older snapshots may list the client itself among the "others"
         for a in history[-1]["detail"].get("answers", []):
             a["businesses"] = [x for x in a.get("businesses") or [] if not geo._mentioned(b, x, [])]
+    job_running = next((j["id"] for j in _jobs.values() if j["status"] == "running"
+                        and j.get("owner") == (g.user or {}).get("id") and not g.admin), None)
     return render_template(
-        "client.html",
-        b=b,
+        "client.html" if g.admin else "my_home.html",
+        b=b, job_running=job_running,
         geo=history[-1]["detail"] if history else None,
         history=history[-12:],
         docs=b.docs(),
@@ -820,7 +824,7 @@ def run_client(slug: str):
     runs = store.list_runs(slug, limit=1)
     wait = _next_allowed(runs[0]["created_at"] if runs else None, RUN_EVERY)
     if wait:
-        flash(f"Your plan runs the agents once a week. Next run opens {wait:%a %b %d} at {wait:%I:%M %p}.", "bad")
+        flash(f"You can make a new batch once a week. The next one opens {wait:%A, %B %d}.", "bad")
         return redirect(url_for("client", slug=slug))
     chosen = [a for a in request.form.getlist("agents") if a in AGENTS] or list(AGENTS)
     job_id = _start_job(f"Run {', '.join(AGENT_LABELS[a] for a in chosen)} for {slug}",

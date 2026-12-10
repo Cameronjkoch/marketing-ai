@@ -4,7 +4,7 @@
 <div style="max-width:820px;margin:0 auto">
   <a class="crumb" href="{{ url_for('home') if solo else url_for('client', slug=b.slug) }}">{{ icon('back', 14) }} Back to {{ 'Home' if solo else 'overview' }}</a>
   <div class="label">Voice training</div>
-  <h1 style="margin-top:6px">Teach the voice for {{ b.name }}</h1>
+  <h1 style="margin-top:6px">{{ 'Show us how you write' if solo else 'Teach the voice for ' ~ b.name }}</h1>
   <p class="muted" style="margin:8px 0 20px">Paste 3 to 10 things the owner actually wrote, like Facebook posts, emails to customers, texts, or a bio. Skip anything a marketer wrote for them. At least 80 words.</p>
   {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
   <form class="card" method="post">
