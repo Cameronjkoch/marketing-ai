@@ -2,6 +2,7 @@
 
 Top unchecked item gets built next. REVIEW re-ranks this daily. Cameron can add or reorder anything.
 
+- [x] (BUILD 2026-12-10 06:41) Free check site audit compares hosts exactly, so for a site typed as `example.com` whose links point to `https://www.example.com/...` (or the reverse), it misses the linked FAQ page and counts 0 internal links, which lowers the score and says "none on the homepage or a linked FAQ page". Treat www and non-www (any letter case) as the same site in audit() and crawl(), and add a test.
 - [x] (BUILD 2026-12-10 05:41) robots.txt check behind the free check's "AI crawlers allowed" score missed lowercase bot names (`User-agent: gptbot`) and called a bot blocked by `User-agent: *` even when the site gave it its own group that allows it. Match names in any case, let a bot's own group win, add a test.
 - [x] (BUILD 2026-12-10 04:41) Growth API let two outreach drafts to the same address in one POST both through (already_contacted only checked the database). Dedupe within the call too, case-insensitive, and add a test.
 - [x] (BUILD 2026-12-10 03:41) Site check report (/check/<id>, admin) says answers came from "Claude with live web search", but geo.py only asks a ChatGPT model on Azure. Name the AI from the answers themselves and add a test.

@@ -185,6 +185,17 @@ def _blocked_ai_crawlers(robots: str) -> list[str]:
     return sorted(blocked)
 
 
+def _site_host(url: str) -> str:
+    """Host name for "is this link on the same site?". www.example.com and EXAMPLE.com count
+    as one site, so a homepage typed without www still finds its own www links."""
+    host = (urlparse(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def _same_site(url: str, other: str) -> bool:
+    return bool(_site_host(url)) and _site_host(url) == _site_host(other)
+
+
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
 
 
@@ -192,7 +203,6 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     """Homepage plus the most useful internal pages, as plain text. Used for onboarding."""
     if not urlparse(url).scheme:
         url = "https://" + url
-    host = urlparse(url).netloc
     status, html = _fetch(url)
     if not html:
         return []
@@ -204,7 +214,7 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     for link in home.links:
         full = urljoin(url, link).split("#")[0].rstrip("/")
         parsed = urlparse(full)
-        if parsed.netloc != host or full in candidates or full.rstrip("/") == url.rstrip("/"):
+        if not _same_site(url, full) or full in candidates or full.rstrip("/") == url.rstrip("/"):
             continue
         if parsed.path.lower().endswith((".pdf", ".jpg", ".png", ".zip")):
             continue
@@ -236,13 +246,12 @@ def audit(url: str) -> dict:
     p = _PageParser()
     p.feed(html)
     text = " ".join(p.text_parts)
-    host = urlparse(url).netloc
-    internal = {l for l in p.links if urlparse(urljoin(url, l)).netloc == host}
+    internal = {l for l in p.links if _same_site(url, urljoin(url, l))}
 
     # Many sites keep the FAQ on its own page. Follow the first internal link that looks like one.
     faq_page = None
     faq_link = next((urljoin(url, l) for l in p.links
-                     if urlparse(urljoin(url, l)).netloc == host
+                     if _same_site(url, urljoin(url, l))
                      and any(w in urlparse(urljoin(url, l)).path.lower() for w in ("faq", "frequently-asked", "questions"))), None)
     if faq_link:
         faq_status, faq_html = _fetch(faq_link)

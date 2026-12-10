@@ -212,3 +212,31 @@ def test_robots_check_matches_bot_names_in_any_case_and_respects_own_group():
     # Two names sharing one group are both blocked, and a partial path is not a full block
     assert blocked("User-agent: ClaudeBot\nUser-agent: PerplexityBot\nDisallow: /\n") == ["ClaudeBot", "PerplexityBot"]
     assert blocked("User-agent: *\nDisallow: /admin\n") == []
+
+
+def test_audit_treats_www_and_bare_domain_as_one_site(monkeypatch):
+    """Owner types joesac.com but the site links to https://www.joesac.com/... The FAQ page
+    and internal links were missed, so the report said there was no FAQ page."""
+    from marketing_ai import site_audit
+    home = ("<html><head><title>Joe's AC in Fort Worth</title></head><body>"
+            "<a href='https://www.JoesAC.com/faq'>FAQ</a><a href='https://www.joesac.com/services'>Services</a>"
+            "<a href='/about'>About</a><a href='https://other.com/x'>Other</a><a href='mailto:a@b.com'>Mail</a>"
+            "</body></html>")
+    faq = "<html><body>" + "".join(f"<details><summary>Question {i}?</summary>A</details>" for i in range(4)) + "</body></html>"
+    pages = {"https://joesac.com": home, "https://www.JoesAC.com/faq": faq, "https://www.joesac.com/faq": faq,
+             "https://www.joesac.com/services": "<html><body>Services</body></html>"}
+    seen = []
+
+    def fake_fetch(url, timeout=15):
+        seen.append(url)
+        return (200, pages[url]) if url in pages else (404, "")
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    a = site_audit.audit("joesac.com")
+    assert a["faq_page"]["url"] == "https://www.JoesAC.com/faq"
+    assert a["faq_page"]["found"] and a["faq_page"]["questions"] == 4
+    assert a["internal_links"] == 3  # faq, services, about. Not other.com or mailto
+
+    crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
+    assert "https://www.joesac.com/services" in crawled
+    assert not any("other.com" in u for u in crawled)
