@@ -496,3 +496,20 @@ def test_customer_pages_load_without_ai_jargon(env, path):
 def test_jargon_check_catches_visible_words_only():
     assert JARGON.findall(_visible_text("<p>Your visibility agent ran</p>"))
     assert not JARGON.findall(_visible_text('<div class="agent-card"><script>var agent=1</script>Ready for your OK</div>'))
+
+
+def test_site_check_report_names_the_ai_that_was_really_asked(env, monkeypatch):
+    from marketing_ai import check as site_check, geo, site_audit
+    monkeypatch.setattr(site_check, "CHECKS_DIR", config.DATA_DIR / "checks")
+    monkeypatch.setattr(site_audit, "audit", lambda url: {
+        "url": "https://joesac.com/", "https": True, "title_length": 30, "meta_description_length": 0,
+        "h1": ["Joe's AC"], "h2": [], "word_count": 120, "internal_links": 2, "images": 0, "images_missing_alt": 0,
+        "schema_types": [], "sitemap_found": False, "llms_txt_found": False, "robots_txt_found": True,
+        "ai_crawlers_blocked": []})
+    monkeypatch.setattr(geo, "ask_assistants", lambda brand: [
+        {"platform": geo.CORE_PLATFORM, "query": q, "answer": "Try Cool Breeze HVAC", "sources": [],
+         "mentioned": False, "businesses": ["Cool Breeze HVAC"]} for q in brand.get("geo_queries")])
+    check_id = site_check.run("https://joesac.com", "Joe's AC", ["Best AC repair in Fort Worth?"], log=lambda m: None)
+    page = env["as"](env["boss"]).get(f"/check/{check_id}").get_data(as_text=True)
+    assert "What AI said" in page and geo.CORE_PLATFORM in page
+    assert "Claude with live web search" not in page  # only ChatGPT models are asked today

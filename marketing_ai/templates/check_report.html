@@ -144,7 +144,7 @@
 
 {% if r.ai_measured %}
 <section class="card rv" style="margin-top:16px">
-  <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>What AI said</h2><div class="xs muted">Claude with live web search, asked fresh with no hints</div></div></div>
+  <div class="card-head"><span class="tile visibility">{{ icon('visibility') }}</span><div><h2>What AI said</h2><div class="xs muted">{{ r.answers|map(attribute='platform')|select|unique|join(', ') or 'AI' }}, asked fresh with no hints</div></div></div>
   <table>
     <thead><tr><th style="width:34px"></th><th>Question</th><th>Named instead</th></tr></thead>
     <tbody>
