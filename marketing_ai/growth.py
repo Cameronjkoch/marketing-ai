@@ -27,7 +27,9 @@ MAX_TITLE, MAX_BODY = 200, 20_000
 
 
 def token_ok(header: str) -> bool:
-    want = os.getenv("GROWTH_API_TOKEN", "")
+    want = os.getenv("GROWTH_API_TOKEN", "").strip().strip('"').strip("'")
+    if want.startswith("GROWTH_API_TOKEN="):  # the whole .env line pasted as the value
+        want = want[len("GROWTH_API_TOKEN="):].strip()
     got = header[7:] if header.startswith("Bearer ") else ""
     return len(want) >= 24 and hmac.compare_digest(got.encode(), want.encode())
 

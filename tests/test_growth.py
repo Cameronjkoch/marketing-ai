@@ -109,3 +109,10 @@ def test_status_has_counts_but_no_customer_emails(env):
     assert s["drafts_by_status"] == {"pending": 1} and s["email_blockers"] == []
     assert "signups_total" in s["funnel"] and s["auto_send"] is False
     assert "owner@joesac.com" not in json.dumps(s["funnel"])
+
+
+@pytest.mark.parametrize("pasted", [f" {TOKEN}
+", f"GROWTH_API_TOKEN={TOKEN}", f'"{TOKEN}"'])
+def test_token_survives_sloppy_pasting(env, monkeypatch, pasted):
+    monkeypatch.setenv("GROWTH_API_TOKEN", pasted)
+    assert env.get("/api/growth/status", headers=AUTH).status_code == 200
