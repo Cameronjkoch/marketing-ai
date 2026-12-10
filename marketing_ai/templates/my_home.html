@@ -3,6 +3,25 @@
 {% block body %}{% from "_icons.html" import icon %}
 <style>
   .hello { margin-bottom: 22px; }
+  .next { background: linear-gradient(120deg, var(--accent-soft), var(--panel) 70%); border-color: color-mix(in srgb, var(--accent) 25%, var(--line)); }
+  .next .tile { width: 52px; height: 52px; border-radius: 14px; }
+  .quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
+  .quick a { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: 14px; border: 1px solid var(--line); text-decoration: none; color: var(--ink); transition: transform .15s, box-shadow .15s; }
+  .quick a:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+  .quick .tile { width: 40px; height: 40px; border-radius: 11px; }
+  .quick b { display: block; font-size: 24px; line-height: 1.1; }
+  .quick span.t { font-size: 13px; color: var(--mute); }
+  .quick a.c-orange { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
+  .quick a.c-violet { background: var(--violet-soft); border-color: color-mix(in srgb, var(--violet) 22%, var(--line)); }
+  .quick a.c-aqua { background: var(--aqua-soft); border-color: color-mix(in srgb, var(--aqua) 22%, var(--line)); }
+  .quick a.c-green { background: var(--good-soft); border-color: var(--good-line); }
+  .tile.green { background: var(--good-soft); color: var(--good); }
+  .simple .head { display: flex; gap: 12px; align-items: center; margin-bottom: 4px; }
+  .simple .head h2 { margin: 0; }
+  .bar { height: 10px; border-radius: 99px; background: var(--stripe); overflow: hidden; margin: 4px 0 14px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--aqua), var(--good)); }
+  .bar i.low { background: linear-gradient(90deg, var(--bad), var(--warn)); }
+  .bar i.mid { background: linear-gradient(90deg, var(--warn), var(--aqua)); }
   .hello h1 { margin: 4px 0 0; }
   .next { padding: 28px; display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
   .next .big { flex: 1 1 320px; }
@@ -11,7 +30,7 @@
   .next .btn { font-size: 15px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px; }
   .score { display: flex; gap: 18px; align-items: center; margin: 6px 0 14px; }
-  .score .num { font-size: 52px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+  .score .num { font-size: 52px; color: var(--aqua); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
   .score .num small { font-size: 15px; font-weight: 500; color: var(--soft); margin-left: 4px; }
   .score p { margin: 0; font-size: 15px; line-height: 1.5; }
   .qs { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
@@ -35,34 +54,34 @@
 {# ---------- One clear next step ---------- #}
 <section class="card next rv">
   {% if pending %}
-    <span class="tile content">{{ icon('inbox', 20) }}</span>
+    <span class="tile content">{{ icon('inbox', 22) }}</span>
     <div class="big">
-      <h2>{{ pending }} {{ 'post is' if pending == 1 else 'posts are' }} ready for your OK</h2>
+      <h2>{{ pending }} {{ 'post is' if pending == 1 else 'posts are' }} waiting for your approval</h2>
       <p>Read them, fix anything you want, then approve. Nothing goes out until you say so.</p>
     </div>
     <a class="btn primary lg" href="{{ url_for('index', client=b.slug) }}">Look them over {{ icon('arrow', 15) }}</a>
   {% elif job_running %}
-    <span class="tile plain">{{ icon('clock', 20) }}</span>
+    <span class="tile ads">{{ icon('clock', 22) }}</span>
     <div class="big">
       <h2>We're writing your marketing</h2>
       <p>This takes about 5 to 10 minutes. You can leave this page. Your posts will be here when they're done.</p>
     </div>
     <a class="btn lg" href="{{ url_for('job', job_id=job_running) }}">Watch progress</a>
   {% elif not runs %}
-    <span class="tile content">{{ icon('play', 20) }}</span>
+    <span class="tile content">{{ icon('play', 22) }}</span>
     <div class="big">
       <h2>Make your first batch of marketing</h2>
       <p>We'll write social posts, an email and ads for {{ b.name }}, and check how often AI recommends you. Takes about 5 to 10 minutes.</p>
     </div>
     <form method="post" action="{{ url_for('run_client', slug=b.slug) }}"><button class="btn primary lg">{{ icon('play', 15) }} Make my marketing</button></form>
   {% elif next_run %}
-    <span class="tile plain">{{ icon('check', 20) }}</span>
+    <span class="tile green">{{ icon('check', 22) }}</span>
     <div class="big">
       <h2>You're all caught up</h2>
       <p>Your next batch can be made on <b>{{ next_run.strftime('%A, %B %d').replace(' 0', ' ') }}</b>. Approved posts are on your <a href="{{ url_for('scheduled_page') }}">calendar</a>.</p>
     </div>
   {% else %}
-    <span class="tile content">{{ icon('play', 20) }}</span>
+    <span class="tile content">{{ icon('play', 22) }}</span>
     <div class="big">
       <h2>Make this week's marketing</h2>
       <p>New social posts, an email and ads, each one checked against your website. Takes about 5 to 10 minutes.</p>
@@ -71,10 +90,21 @@
   {% endif %}
 </section>
 
+<div class="quick">
+  <a class="c-orange rv" href="{{ url_for('index', client=b.slug) }}" style="animation-delay:30ms"><span class="tile content">{{ icon('inbox', 18) }}</span>
+    <span><b>{{ pending or 0 }}</b><span class="t">to approve</span></span></a>
+  <a class="c-violet rv" href="{{ url_for('scheduled_page') }}" style="animation-delay:60ms"><span class="tile ads">{{ icon('clock', 18) }}</span>
+    <span><b>{{ scheduled_total or 0 }}</b><span class="t">on your calendar</span></span></a>
+  <a class="c-aqua rv" href="#geo" style="animation-delay:90ms"><span class="tile visibility">{{ icon('globe', 18) }}</span>
+    <span><b>{{ geo.score if geo else '?' }}{% if geo %}<small style="font-size:13px;font-weight:500;color:var(--soft)"> / 100</small>{% endif %}</b><span class="t">AI score</span></span></a>
+  <a class="c-green rv" href="#email" style="animation-delay:120ms"><span class="tile green">{{ icon('send', 18) }}</span>
+    <span><b>{{ contact_count or 0 }}</b><span class="t">on your email list</span></span></a>
+</div>
+
 <div class="cards">
   {# ---------- AI recommendations ---------- #}
   <section class="card simple rv" id="geo" style="animation-delay:60ms">
-    <h2>Does AI recommend you?</h2>
+    <div class="head"><span class="tile visibility">{{ icon('globe', 16) }}</span><h2>Does AI recommend you?</h2></div>
     <p class="sub">More people now ask ChatGPT and other AI apps who to hire. We ask the questions your customers ask and see if your name comes up.</p>
     {% if geo %}
       {% set asked = geo.answers|length %}{% set named = geo.answers|selectattr('mentioned')|list|length %}
@@ -83,6 +113,7 @@
         <p>{% if asked %}AI named you in <b>{{ named }} of {{ asked }}</b> answers.{% endif %}
           {% if geo.score < 40 %}There's lots of room to grow.{% elif geo.score < 70 %}You're showing up some of the time.{% else %}You're showing up well.{% endif %}</p>
       </div>
+      <div class="bar"><i class="{{ 'low' if geo.score < 40 else ('mid' if geo.score < 70 else '') }}" style="width: {{ [geo.score, 3]|max }}%"></i></div>
       {% if changed and changed.delta %}
         <p class="change">{{ 'Up' if changed.delta > 0 else 'Down' }} <b>{{ changed.delta|abs }}</b> since {{ changed.since[:10] }}.</p>
       {% endif %}
@@ -108,7 +139,7 @@
   <div style="display:grid;gap:16px;align-content:start">
     {# ---------- What we know ---------- #}
     <section class="card simple rv" style="animation-delay:100ms">
-      <h2>What we know about you</h2>
+      <div class="head"><span class="tile green">{{ icon('shield', 16) }}</span><h2>What we know about you</h2></div>
       <p class="sub">We only write things your website backs up. Nothing is made up.</p>
       {% if docs %}
         <div class="doclist">{% for name in docs %}
@@ -124,7 +155,7 @@
 
     {# ---------- How you write ---------- #}
     <section class="card simple rv" id="voice" style="animation-delay:140ms">
-      <h2>Sound like you</h2>
+      <div class="head"><span class="tile ads">{{ icon('mic', 16) }}</span><h2>Sound like you</h2></div>
       {% if voice %}
         <p class="sub">We write the way you do. Want to update it? Paste a few newer posts.</p>
         <a class="btn" href="{{ url_for('voice_page', slug=b.slug) }}">{{ icon('mic', 15) }} Update</a>
@@ -138,7 +169,7 @@
 
 {# ---------- Email list ---------- #}
 <section class="card simple rv" id="email" style="margin-top:16px;animation-delay:180ms">
-  <h2>Email your customers</h2>
+  <div class="head"><span class="tile content">{{ icon('send', 16) }}</span><h2>Email your customers</h2></div>
   <p class="sub">When you approve an email, we send it to your list for you. {% if contact_count %}You have <b>{{ contact_count }}</b> {{ 'person' if contact_count == 1 else 'people' }} on your list{% if unsub_count %}, and {{ unsub_count }} unsubscribed{% endif %}.{% else %}Add your list below to get started.{% endif %}
     {% if smtp.dry_run %}<br><b>Sending isn't switched on yet.</b> You can set everything up now.{% endif %}</p>
   <form method="post" action="{{ url_for('email_settings', slug=b.slug) }}" style="display:grid;gap:14px">

@@ -81,8 +81,8 @@
 <header class="page-head">
   <div class="lead">
     <div class="label">{{ 'Your posts' if solo else 'Human review' }}</div>
-    <h1 style="margin-top:6px">{{ 'Ready for your OK' if solo else 'Review queue' }}</h1>
-    {% if solo %}<p>Read each one, change anything you like, then approve it. Anything in red is something we couldn't confirm from your website, so fix it or take it out.</p>
+    <h1 style="margin-top:6px">{{ 'Approve posts' if solo else 'Review queue' }}</h1>
+    {% if solo %}<p>We wrote these posts, emails and ads for you. Nothing goes out until you approve it. Read each one, change anything you like, then click Approve. Anything in red is something we couldn't confirm from your website, so fix it or take it out.</p>
     {% else %}<p>Every draft waits here for a person. Red marks claims the fact checker couldn't back up with the client's own facts. Fix or cut them before you approve.</p>{% endif %}
   </div>
   <a class="btn" href="{{ url_for('export', client=f.client, agent=f.agent) }}">{{ icon('download', 15) }} Export approved</a>
