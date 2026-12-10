@@ -23,6 +23,8 @@
 
 {% if admin and not u %}
   <div class="card"><p style="margin:0">You're signed in as an admin with the password, so there's nothing to bill. Customers see their plan here.</p></div>
+{% elif admin and not (u.subscription_id and active) %}
+  <div class="card"><p style="margin:0">This is an admin account, so there's nothing to bill. Customers see their plan here.</p></div>
 {% elif u and u.subscription_status == 'comped' %}
   <div class="card status"><h2 style="margin:0">Free account <span class="pill scheduled" style="margin-left:6px">Test</span></h2>
     <p class="small muted" style="margin:8px 0 0">Ravenmark gave this account free access, so there's nothing to bill.</p></div>
