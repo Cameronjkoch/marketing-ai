@@ -40,6 +40,7 @@
             background: var(--wash); border: 1px dashed var(--line); font-size: 13px; }
   .extras dt { color: var(--soft); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding-top: 2px; }
   .extras dd { margin: 0; color: var(--ink-2); }
+  .extras .sources { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; align-items: center; }
   .actions .grow { flex: 1; }
   .split { display: inline-flex; }
@@ -164,8 +165,13 @@
   {% for key, label in [('visual', 'Shoot'), ('image_idea', 'Image'), ('suggested_day', 'Post on'), ('send_timing', 'Send'), ('preview_text', 'Preview'), ('reviewer_notes', 'Before launch')] %}
     {% if d.meta[key] %}{% set _ = extras.append((label, d.meta[key])) %}{% endif %}
   {% endfor %}
-  {% if extras %}
-  <dl class="extras">{% for label, val in extras %}<dt>{{ label }}</dt><dd>{{ val }}</dd>{% endfor %}</dl>
+  {% set srcs = d.meta.sources if d.meta.sources is iterable and d.meta.sources is not string and d.meta.sources is not mapping else ([d.meta.sources] if d.meta.sources else []) %}
+  {% if extras or srcs %}
+  <dl class="extras">{% for label, val in extras %}<dt>{{ label }}</dt><dd>{{ val }}</dd>{% endfor %}
+    {% if srcs %}<dt>Sources</dt><dd><ul class="sources">{% for s in srcs %}{% set s = s|string %}
+      <li>{% if s.startswith('https://') or s.startswith('http://') %}<a href="{{ s }}" target="_blank" rel="noopener noreferrer nofollow">{{ s }}</a>{% else %}{{ s }}{% endif %}</li>
+    {% endfor %}</ul></dd>{% endif %}
+  </dl>
   {% endif %}
 
 

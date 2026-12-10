@@ -115,3 +115,17 @@ def test_status_has_counts_but_no_customer_emails(env):
 def test_token_survives_sloppy_pasting(env, monkeypatch, pasted):
     monkeypatch.setenv("GROWTH_API_TOKEN", pasted)
     assert env.get("/api/growth/status", headers=AUTH).status_code == 200
+
+
+def test_draft_card_shows_image_idea_and_sources(env):
+    post = {"kind": "instagram_post", "title": "Page title tip", "body": "Post text",
+            "meta": {"image_idea": "A phone showing a Google result",
+                     "sources": ["https://example.com/study", "javascript:alert(1)"]}}
+    one = {"kind": "linkedin_post", "title": "One source", "body": "Text", "meta": {"sources": "https://example.org/a"}}
+    assert env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [post, one]}).get_json()["added"] == 2
+    with env.session_transaction() as s:
+        s["ok"] = True  # signed in as admin, the only one who sees Ravenmark's own queue
+    page = env.get("/drafts?client=ravenmark").get_data(as_text=True)
+    assert "A phone showing a Google result" in page and "Sources" in page
+    assert '<a href="https://example.com/study"' in page and '<a href="https://example.org/a"' in page
+    assert 'href="javascript:' not in page and "javascript:alert(1)" in page  # shown as text, never a link
