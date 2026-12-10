@@ -19,7 +19,8 @@ from email.utils import formataddr, formatdate, make_msgid
 from . import config
 from .brand import Brand
 
-EMAIL_KINDS = ("newsletter", "email_sequence")
+EMAIL_KINDS = ("newsletter", "email_sequence", "outreach_email")
+ONE_TO_ONE = ("outreach_email",)  # goes to meta["to"] only, not the contact list
 OUTBOX = config.DATA_DIR / "outbox"
 EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
 PLACEHOLDER_RE = re.compile(r"\[CONFIRM[^\]]*\]", re.I)
@@ -27,6 +28,14 @@ PLACEHOLDER_RE = re.compile(r"\[CONFIRM[^\]]*\]", re.I)
 
 def is_email(draft: dict) -> bool:
     return draft["kind"] in EMAIL_KINDS
+
+
+def recipients(draft: dict, brand: Brand) -> list[dict]:
+    if draft["kind"] in ONE_TO_ONE:
+        to = str(draft.get("meta", {}).get("to", "")).strip().lower()
+        ok = EMAIL_RE.match(to) and to not in unsubscribed(brand)
+        return [{"email": to, "first_name": draft.get("meta", {}).get("first_name", "")}] if ok else []
+    return contacts(brand)
 
 
 def smtp_settings() -> dict:
@@ -159,7 +168,10 @@ def blockers(draft: dict, brand: Brand) -> list[str]:
             out.append("Add your business mailing address under Email your customers on Home. The law requires it in marketing email.")
         if not cfg.get("reply_to"):
             out.append("Add the email address replies should go to, under Email your customers on Home.")
-        if not contacts(brand):
+        if draft["kind"] in ONE_TO_ONE:
+            if not recipients(draft, brand):
+                out.append("This email has no valid recipient, or they unsubscribed.")
+        elif not contacts(brand):
             out.append("Add your customer email list under Email your customers on Home. Only people who agreed to get emails.")
     return out
 
@@ -296,7 +308,7 @@ def send_draft(draft: dict, brand: Brand) -> dict:
     problems = blockers(draft, brand)
     if problems:
         raise ValueError(" ".join(problems))
-    people = contacts(brand)
+    people = recipients(draft, brand)
     log = _deliver([build(draft, brand, c["email"], c["first_name"]) for c in people])
     log["recipients"] = len(people)
     return log

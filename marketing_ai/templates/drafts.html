@@ -138,6 +138,7 @@
         <span class="mono xs soft">{{ d.created_at.replace('T', ' ')[:16] }}</span>
       </div>
       <input class="title" name="title" value="{{ d.title }}" aria-label="Title">
+      {% if d.meta.to %}<div class="xs soft">To {{ d.meta.to }}{% if d.meta.why %} · {{ d.meta.why }}{% endif %}{% if d.status == 'pending' %} · approving sends it{% endif %}</div>{% endif %}
     </div>
     <span class="pill {{ d.status }}">{{ d.status|capitalize }}</span>
   </div>

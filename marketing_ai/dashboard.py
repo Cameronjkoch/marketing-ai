@@ -17,7 +17,7 @@ from flask import Flask, Response, abort, flash, g, redirect, render_template, r
 
 from . import brand as brands
 from . import onboard as onboarding
-from . import accounts, billing, config, geo, images, llm, mailer, store, tracking, voice
+from . import accounts, billing, config, geo, growth, images, llm, mailer, store, tracking, voice
 from . import check as site_check
 from . import free_check, site_audit
 from .agents import AGENTS
@@ -48,7 +48,8 @@ _pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
 _free_ips: dict[str, list[float]] = {}  # ip -> recent free website checks (the no-AI part)
 
 PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook", "unsubscribe",
-                    "free_check_page", "free_check_view", "free_check_email"}
+                    "free_check_page", "free_check_view", "free_check_email",
+                    "growth_add_drafts", "growth_status"}  # these check their own secret token
 NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
 ADMIN_ONLY = {"check_page", "check_report", "admin_test_account", "free_check_leads"}
 
@@ -428,6 +429,26 @@ def _next_allowed(last_iso: str | None, every: timedelta) -> datetime | None:
 def healthz():
     return {"ok": True}
 
+
+# ---------- Growth agent (Ravenmark marketing itself, see growth.py) ----------
+
+@app.post("/api/growth/drafts")
+def growth_add_drafts():
+    if not growth.token_ok(request.headers.get("Authorization", "")):
+        abort(404)
+    data = request.get_json(silent=True) or {}
+    try:
+        return growth.add(data.get("drafts"), str(data.get("run_id", ""))[:60])
+    except ValueError as e:
+        return {"error": str(e)}, 400
+
+
+@app.get("/api/growth/status")
+def growth_status():
+    if not growth.token_ok(request.headers.get("Authorization", "")):
+        abort(404)
+    return growth.status()
+
 AGENT_LABELS = {"visibility": "Visibility", "content": "Content", "ads": "Ads"}
 
 # Background jobs (onboarding, agent runs). One at a time so cost tracking stays per job.
@@ -555,7 +576,7 @@ def _schedule_info(d: dict, brand_cache: dict) -> dict:
         brand_cache[d["client"]] = brands.load(d["client"])
     b = brand_cache[d["client"]]
     email = mailer.is_email(d)
-    return {"email": email, "blockers": mailer.blockers(d, b), "contacts": len(mailer.contacts(b)) if email else 0,
+    return {"email": email, "blockers": mailer.blockers(d, b), "contacts": len(mailer.recipients(d, b)) if email else 0,
             "default_when": _default_when(), "due": _is_due(d) and d["status"] == "scheduled"}
 
 
@@ -697,6 +718,11 @@ def update_draft(draft_id: int):
             flash(f"Test failed: {e}", "bad")
     elif action == "posted":
         store.mark_posted(draft_id)
+    elif action == "approved" and d["meta"].get("auto_schedule") and d["status"] == "pending":
+        if growth.schedule_outreach(d):
+            flash(f"Approved. Sending to {d['meta'].get('to')} in about a minute.")
+        else:
+            flash("Not sent. " + " ".join(mailer.blockers(d, b)), "bad")
     elif action in ("approved", "rejected", "pending"):
         if d["status"] == "scheduled":
             store.unschedule(draft_id, action)

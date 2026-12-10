@@ -1,0 +1,10 @@
+# Ravenmark itself, so the growth agent's drafts have a home in the review queue.
+# Set the email footer (mailing address, reply-to) on this business's Home page in the app.
+
+name: Ravenmark
+owner: ''
+industry: AI marketing service for small local businesses
+city: Fort Worth, TX
+website: https://ravenmarkx.com
+description: Marketing that checks its facts
+services: []

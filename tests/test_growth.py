@@ -1,0 +1,111 @@
+"""The growth agent's door into Ravenmark: secret token, review queue, one-tap outreach sends."""
+import json
+
+import pytest
+
+from marketing_ai import config, growth, mailer, store
+
+TOKEN = "t" * 32
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+def email(to="owner@joesac.com", **meta):
+    return {"kind": "outreach_email", "title": "Quick question about Joe's AC",
+            "body": "Hi {first_name}, I ran your site through our free check.", "meta": {"to": to, **meta}}
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("MARKETING_AI_MOCK", "1")
+    monkeypatch.setenv("GROWTH_API_TOKEN", TOKEN)
+    monkeypatch.setenv("EMAIL_DRY_RUN", "1")
+    for k in ("GROWTH_AUTO_SEND", "OUTREACH_DAILY_CAP"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(config, "APP_PASSWORD", "")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "data" / "drafts.db")
+    monkeypatch.setattr(config, "CLIENTS_DIR", tmp_path / "clients")
+    monkeypatch.setattr(mailer, "OUTBOX", tmp_path / "outbox")
+    folder = tmp_path / "clients" / "ravenmark"
+    folder.mkdir(parents=True)
+    (folder / "profile.yaml").write_text("name: Ravenmark\nwebsite: https://ravenmarkx.com\n", encoding="utf-8")
+    (folder / "email_settings.json").write_text(json.dumps(
+        {"from_name": "Ravenmark", "reply_to": "hello@ravenmarkx.com", "mailing_address": "1 Main St, Fort Worth, TX"}))
+    from marketing_ai import dashboard
+    dashboard.app.config["TESTING"] = True
+    monkeypatch.setattr(dashboard, "open_locally", lambda: False)
+    return dashboard.app.test_client()
+
+
+def test_wrong_or_missing_token_looks_like_nothing_is_there(env):
+    assert env.post("/api/growth/drafts", json={"drafts": [email()]}).status_code == 404
+    assert env.get("/api/growth/status", headers={"Authorization": "Bearer nope"}).status_code == 404
+
+
+def test_short_server_token_is_refused(env, monkeypatch):
+    monkeypatch.setenv("GROWTH_API_TOKEN", "short")
+    assert env.get("/api/growth/status", headers={"Authorization": "Bearer short"}).status_code == 404
+
+
+def test_drafts_land_pending_in_ravenmark_queue(env):
+    post = {"kind": "linkedin_post", "title": "Why AI answers skip local shops", "body": "Post text"}
+    r = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), post, {"kind": "tweet", "title": "x", "body": "y"}]})
+    out = r.get_json()
+    assert r.status_code == 200 and out["added"] == 2 and out["auto_scheduled"] == 0
+    assert out["skipped"][0]["reason"].startswith("kind must be")
+    rows = store.list_drafts(client="ravenmark")
+    assert {d["status"] for d in rows} == {"pending"} and {d["agent"] for d in rows} == {"growth"}
+
+
+def test_never_emails_the_same_person_twice(env):
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]})
+    out = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(to="OWNER@joesac.com")]}).get_json()
+    assert out["added"] == 0 and out["skipped"][0]["reason"] == "already contacted"
+
+
+def test_outreach_needs_a_real_address(env):
+    out = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(to="not-an-email")]}).get_json()
+    assert out["added"] == 0
+
+
+def test_approving_outreach_schedules_it_and_sends_to_one_person(env, monkeypatch):
+    from marketing_ai import dashboard
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(first_name="Joe")]}).get_json()["ids"]
+    with env.session_transaction() as s:
+        s["ok"] = True  # admin
+    d = store.get(did)
+    env.post(f"/draft/{did}", data={"action": "approved", "title": d["title"], "body": d["body"]})
+    d = store.get(did)
+    assert d["status"] == "scheduled"
+    monkeypatch.setattr(dashboard, "_is_due", lambda d, now=None: True)
+    assert dashboard.send_due_now() == 1
+    d = store.get(did)
+    assert d["status"] == "posted" and d["send_log"]["recipients"] == 1
+    (eml,) = list(mailer.OUTBOX.glob("*.eml"))
+    text = eml.read_text()
+    assert "owner@joesac.com" in text and "Hi Joe" in text and "Unsubscribe" in text
+
+
+def test_unsubscribed_person_is_blocked(env):
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]}).get_json()["ids"]
+    from marketing_ai import brand
+    mailer.unsubscribe(brand.load("ravenmark"), "owner@joesac.com")
+    assert growth.schedule_outreach(store.get(did)) is False
+
+
+def test_auto_send_respects_daily_cap(env, monkeypatch):
+    monkeypatch.setenv("GROWTH_AUTO_SEND", "1")
+    monkeypatch.setenv("OUTREACH_DAILY_CAP", "2")
+    drafts = [email(to=f"owner{i}@shop{i}.com") for i in range(4)]
+    out = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": drafts}).get_json()
+    assert out["added"] == 4 and out["auto_scheduled"] == 2
+    statuses = sorted(d["status"] for d in store.list_drafts(client="ravenmark"))
+    assert statuses == ["pending", "pending", "scheduled", "scheduled"]
+
+
+def test_status_has_counts_but_no_customer_emails(env):
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]})
+    s = env.get("/api/growth/status", headers=AUTH).get_json()
+    assert s["drafts_by_status"] == {"pending": 1} and s["email_blockers"] == []
+    assert "signups_total" in s["funnel"] and s["auto_send"] is False
+    assert "owner@joesac.com" not in json.dumps(s["funnel"])

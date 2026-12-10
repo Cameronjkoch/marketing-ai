@@ -1,0 +1,152 @@
+"""Ravenmark markets itself: the cloud growth agent hands its drafts in here.
+
+The agent runs on a schedule in the cloud (see growth/AGENT.md). It can't sign in like a
+person, so it calls two small endpoints with a secret token (GROWTH_API_TOKEN):
+
+    POST /api/growth/drafts   add drafts to Ravenmark's own review queue
+    GET  /api/growth/status   counts the agent learns from (no customer emails or names)
+
+Drafts land on the "ravenmark" business and wait for approval like any other draft.
+Approving a one-to-one outreach email schedules it right away, so it's one tap.
+GROWTH_AUTO_SEND=1 skips the wait for outreach emails, up to OUTREACH_DAILY_CAP a day.
+Social posts always wait, since they're posted by hand.
+"""
+import hmac
+import os
+import sqlite3
+from datetime import datetime, timedelta
+
+from . import config, mailer, store
+
+CLIENT = os.getenv("GROWTH_CLIENT", "ravenmark")
+AGENT = "growth"
+KINDS = {"outreach_email", "instagram_post", "instagram_carousel", "instagram_reel", "linkedin_post", "newsletter",
+         "blog_post", "note"}
+MAX_PER_CALL = 20
+MAX_TITLE, MAX_BODY = 200, 20_000
+
+
+def token_ok(header: str) -> bool:
+    want = os.getenv("GROWTH_API_TOKEN", "")
+    got = header[7:] if header.startswith("Bearer ") else ""
+    return len(want) >= 24 and hmac.compare_digest(got.encode(), want.encode())
+
+
+def auto_send() -> bool:
+    return os.getenv("GROWTH_AUTO_SEND", "0") == "1"
+
+
+def daily_cap() -> int:
+    return int(os.getenv("OUTREACH_DAILY_CAP", "10"))
+
+
+def _clean(d: dict) -> tuple[dict | None, str]:
+    if not isinstance(d, dict):
+        return None, "each draft must be an object"
+    kind, title, body = d.get("kind"), str(d.get("title", "")).strip(), str(d.get("body", "")).strip()
+    meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
+    if kind not in KINDS:
+        return None, f"kind must be one of {sorted(KINDS)}"
+    if not title or not body or len(title) > MAX_TITLE or len(body) > MAX_BODY:
+        return None, "title and body are required and must be a sensible length"
+    if kind == "outreach_email":
+        to = str(meta.get("to", "")).strip().lower()
+        if not mailer.EMAIL_RE.match(to):
+            return None, "outreach_email needs meta.to with one valid email address"
+        meta["to"] = to
+        meta["auto_schedule"] = True  # approving it sends it, no second step
+    return {"kind": kind, "title": title, "body": body, "meta": meta}, ""
+
+
+def already_contacted(email: str) -> bool:
+    """Anyone emailed or queued before is never emailed again by the agent."""
+    with store.connect() as conn:
+        rows = conn.execute("SELECT meta FROM drafts WHERE client = ? AND kind = 'outreach_email' AND status != 'rejected'",
+                            (CLIENT,)).fetchall()
+    import json
+    return any(json.loads(r["meta"]).get("to") == email for r in rows)
+
+
+def sent_today() -> int:
+    start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
+    with store.connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM drafts WHERE client = ? AND kind = 'outreach_email'"
+                            " AND status IN ('scheduled', 'sending', 'posted') AND updated_at >= ?",
+                            (CLIENT, start)).fetchone()[0]
+
+
+def add(drafts: list, run_id: str) -> dict:
+    if not isinstance(drafts, list) or not drafts:
+        raise ValueError("send {\"drafts\": [...]}")
+    if len(drafts) > MAX_PER_CALL:
+        raise ValueError(f"at most {MAX_PER_CALL} drafts per call")
+    accepted, skipped = [], []
+    for raw in drafts:
+        d, err = _clean(raw)
+        if err:
+            skipped.append({"title": str((raw or {}).get("title", ""))[:80] if isinstance(raw, dict) else "", "reason": err})
+            continue
+        if d["kind"] == "outreach_email" and already_contacted(d["meta"]["to"]):
+            skipped.append({"title": d["title"][:80], "reason": "already contacted"})
+            continue
+        accepted.append(d)
+    if not accepted:
+        return {"added": 0, "ids": [], "skipped": skipped, "auto_scheduled": 0}
+    with store.connect() as conn:
+        before = conn.execute("SELECT COALESCE(MAX(id), 0) FROM drafts").fetchone()[0]
+    store.add_drafts(CLIENT, AGENT, run_id or "growth", accepted)
+    with store.connect() as conn:
+        ids = [r[0] for r in conn.execute("SELECT id FROM drafts WHERE id > ? AND client = ? AND agent = ? ORDER BY id",
+                                          (before, CLIENT, AGENT))]
+    auto = 0
+    if auto_send():
+        for i in ids:
+            d = store.get(i)
+            if d["kind"] == "outreach_email" and sent_today() < daily_cap() and schedule_outreach(d):
+                auto += 1
+    return {"added": len(ids), "ids": ids, "skipped": skipped, "auto_scheduled": auto}
+
+
+def schedule_outreach(d: dict) -> bool:
+    """Approve and queue a one-to-one email for the next minute. False if a rule blocks it."""
+    from . import brand as brands
+    if mailer.blockers(d, brands.load(d["client"])):
+        return False
+    store.update(d["id"], status="approved")
+    store.schedule(d["id"], (datetime.now() + timedelta(minutes=1)).isoformat(timespec="minutes"))
+    return True
+
+
+def status() -> dict:
+    """What the agent needs to learn from. Counts only, plus its own drafts' titles and outcomes."""
+    week_ago = (datetime.now() - timedelta(days=7)).isoformat(timespec="seconds")
+    with store.connect() as conn:
+        mine = [dict(r) for r in conn.execute(
+            "SELECT id, kind, title, status, created_at, sent_at FROM drafts WHERE client = ? AND agent = ?"
+            " ORDER BY id DESC LIMIT 60", (CLIENT, AGENT))]
+        counts = {r[0]: r[1] for r in conn.execute(
+            "SELECT status, COUNT(*) FROM drafts WHERE client = ? AND agent = ? GROUP BY status", (CLIENT, AGENT))}
+
+        def count(sql: str, *args) -> int | None:
+            try:
+                return conn.execute(sql, args).fetchone()[0]
+            except sqlite3.OperationalError:  # table not made yet on a fresh disk
+                return None
+        funnel = {
+            "free_checks_7d": count("SELECT COUNT(*) FROM free_checks WHERE created_at >= ?", week_ago),
+            "free_check_emails_7d": count("SELECT COUNT(*) FROM free_checks WHERE email IS NOT NULL AND created_at >= ?", week_ago),
+            "free_checks_total": count("SELECT COUNT(*) FROM free_checks"),
+            "signups_total": count("SELECT COUNT(*) FROM users"),
+            "signups_7d": count("SELECT COUNT(*) FROM users WHERE created_at >= ?", week_ago),
+            "paying_or_trialing": count("SELECT COUNT(*) FROM users WHERE subscription_status IN ('active', 'trialing')"),
+        }
+    from . import brand as brands
+    try:
+        b = brands.load(CLIENT)
+        email_blockers = mailer.blockers({"kind": "outreach_email", "title": "", "body": "", "meta": {"to": "x@example.com"}}, b)
+    except FileNotFoundError:
+        email_blockers = [f"No business called {CLIENT} yet."]
+    return {"client": CLIENT, "auto_send": auto_send(), "outreach_daily_cap": daily_cap(),
+            "outreach_sent_today": sent_today(), "drafts_by_status": counts, "recent_drafts": mine,
+            "funnel": funnel, "email_blockers": email_blockers, "dry_run": mailer.smtp_settings()["dry_run"],
+            "at": datetime.now().isoformat(timespec="seconds")}
