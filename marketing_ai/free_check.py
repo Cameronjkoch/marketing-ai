@@ -1,0 +1,295 @@
+"""Free public "Does AI recommend you?" check, the lead magnet on app.ravenmarkx.com/free-check.
+
+Flow, built so AI money is only spent on people who leave an email:
+  1. Visitor gives a website, business name, city and business type. We run the free
+     website audit (plain HTTP requests, no AI) and save a row.
+  2. Visitor gives an email. That row becomes a lead. If the caps allow, we ask AI three
+     buyer questions in the background.
+  3. The report page shows whether AI named them, who it named instead, and the top fixes.
+
+Caps (each AI check costs a few cents on Azure), counted in SQLite so a restart can't reset them:
+  FREE_CHECK_DAILY_CAP   AI checks per day for everyone together (default 25)
+  FREE_CHECK_PER_IP      AI checks per visitor IP per 24 hours (default 2)
+  FREE_CHECK_PER_EMAIL   AI checks per email per 24 hours (default 2)
+  FREE_CHECK_AUDIT_CAP   free website audits per day for everyone together (default 300)
+"""
+import json
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import traceback
+from datetime import datetime, timedelta
+
+from . import config, geo, llm
+from .brand import Brand
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS free_checks (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    ip TEXT NOT NULL,
+    url TEXT NOT NULL,
+    business_name TEXT NOT NULL,
+    city TEXT NOT NULL,
+    business_type TEXT NOT NULL,
+    audit TEXT NOT NULL,
+    email TEXT,
+    email_at TEXT,
+    status TEXT NOT NULL DEFAULT 'new',
+    ai_started_at TEXT,
+    result TEXT,
+    error TEXT NOT NULL DEFAULT '',
+    cost_usd REAL NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_free_checks_ip ON free_checks(ip, ai_started_at);
+CREATE INDEX IF NOT EXISTS idx_free_checks_email ON free_checks(email);
+"""
+
+STALE_MINUTES = 10  # a check still "running" after this died with a restart; show what we have
+_ai_lock = threading.Lock()  # one AI check at a time: keeps cost tracking clean and spreads load
+
+# Plain-English fixes for business owners. Keyed by the start of the signal label in geo.score().
+PLAIN_FIXES = {
+    "Business schema": ("Add your business details in a format AI can read",
+                        "Ask whoever runs your website to add your business name, address, phone number and hours to the "
+                        "homepage in the standard format search engines read (it's called schema markup). It helps AI "
+                        "tools confirm who you are."),
+    "AI crawlers allowed": ("Let AI tools read your website",
+                            "Your website tells AI tools like ChatGPT to stay out. Ask your web person to remove that "
+                            "block so they can read your pages."),
+    "Sitemap": ("Add a list of your pages",
+                "A sitemap is a simple list of every page on your site. It helps search engines and AI tools find all "
+                "of them. Your web person or website builder can create one."),
+    "llms.txt": ("Add a short summary written for AI",
+                 "Add a small text file to your site that says who you are, what you do and where you work. It gives "
+                 "AI tools a quick, accurate summary of your business."),
+    "HTTPS": ("Make your site secure",
+              "Your site doesn't use a secure connection (the lock icon in the browser). Browsers warn visitors about "
+              "sites without it."),
+    "robots.txt": ("Add a robots file",
+                   "This small file tells search engines and AI tools which pages they may read and where to find your "
+                   "list of pages."),
+    "Title and meta": ("Fix how your site shows up in search results",
+                       "Your page title and the short description under it should say what you do and where, in a "
+                       "sentence or two."),
+    "Clear H1": ("Add a clear headline",
+                 "Your homepage should open with one headline that says what you do and where."),
+    "Enough text": ("Say more on your homepage",
+                    "AI tools can only repeat what they can read. Add a few short paragraphs about your services, the "
+                    "area you serve and what makes you different."),
+    "FAQ content": ("Answer the questions customers ask",
+                    "Add a section with the questions customers really ask you, and your answers. AI tools often pull "
+                    "answers from sections like this."),
+    "Image alt text": ("Describe your photos",
+                       "Add a short description to each photo on your site so search engines and AI tools know what it "
+                       "shows."),
+    "Internal links": ("Link to your main pages",
+                       "Link your homepage to your services, about and contact pages so every page gets found."),
+}
+
+_TEXT_RE = re.compile(r"^[\w .,&'/()+-]+$", re.UNICODE)
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, default))
+    except ValueError:
+        return default
+
+
+def caps() -> dict:
+    return {"daily": _int_env("FREE_CHECK_DAILY_CAP", 25), "per_ip": _int_env("FREE_CHECK_PER_IP", 2),
+            "per_email": _int_env("FREE_CHECK_PER_EMAIL", 2), "audits": _int_env("FREE_CHECK_AUDIT_CAP", 300)}
+
+
+def connect() -> sqlite3.Connection:
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(config.DB_PATH, timeout=10, isolation_level=None)  # we manage transactions ourselves
+    conn.row_factory = sqlite3.Row
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def _now() -> datetime:
+    return datetime.now()
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat(timespec="seconds")
+
+
+# ---------- Inputs ----------
+
+def clean_inputs(form) -> tuple[dict, str]:
+    """Returns (values, error). Error is a plain sentence for the visitor, or ''."""
+    v = {k: " ".join((form.get(k) or "").split()) for k in ("url", "business_name", "city", "business_type")}
+    if not v["url"] or not v["business_name"] or not v["city"] or not v["business_type"]:
+        return v, "Fill in all four boxes so we know what to ask AI."
+    url = v["url"]
+    if " " in url or "." not in url or len(url) > 200:
+        return v, "That website doesn't look right. Try something like yourbusiness.com."
+    if not url.lower().startswith(("http://", "https://")):
+        url = "https://" + url
+    v["url"] = url
+    for key, label, most in (("business_name", "business name", 80), ("city", "city", 60), ("business_type", "type of business", 60)):
+        if len(v[key]) > most or not _TEXT_RE.match(v[key]):
+            return v, f"Please keep the {label} to plain words, under {most} characters."
+    return v, ""
+
+
+def questions(city: str, business_type: str) -> list[str]:
+    """Three questions a customer might type into ChatGPT. Templates, so they cost nothing to make."""
+    t, c = business_type.strip().lower(), city.strip()
+    return [f"What's the best {t} in {c}?",
+            f"Can you recommend a good {t} near {c}?",
+            f"Which {t} in {c} has the best reviews?"]
+
+
+# ---------- Storage and caps ----------
+
+def audits_today() -> int:
+    start = _iso(_now().replace(hour=0, minute=0, second=0, microsecond=0))
+    with connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM free_checks WHERE created_at >= ?", (start,)).fetchone()[0]
+
+
+def create(values: dict, ip: str, audit: dict) -> str:
+    check_id = secrets.token_urlsafe(12)
+    audit = {k: v for k, v in audit.items() if k != "visible_text_sample"}
+    with connect() as conn:
+        conn.execute("INSERT INTO free_checks (id, created_at, ip, url, business_name, city, business_type, audit) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                     (check_id, _iso(_now()), ip, values["url"], values["business_name"], values["city"],
+                      values["business_type"], json.dumps(audit)))
+    return check_id
+
+
+def get(check_id: str) -> dict | None:
+    if not check_id or len(check_id) > 40:
+        return None
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM free_checks WHERE id = ?", (check_id,)).fetchone()
+    if not row:
+        return None
+    r = dict(row)
+    r["audit"] = json.loads(r["audit"])
+    r["result"] = json.loads(r["result"]) if r["result"] else None
+    if r["status"] == "running" and r["ai_started_at"] and \
+            datetime.fromisoformat(r["ai_started_at"]) < _now() - timedelta(minutes=STALE_MINUTES):
+        r["status"], r["error"] = "failed", r["error"] or "The check stopped before it finished."
+    return r
+
+
+def claim_ai(check_id: str, email: str) -> str:
+    """Save the email (the lead) and, if every cap allows, mark the AI check as running.
+    Returns "start" when the AI check may start now, "" when it already started earlier,
+    or the reason it can't ("daily", "visitor", "missing"). Done in one locked
+    transaction so two visitors can't both take the last slot of the day."""
+    c, now = caps(), _now()
+    day_start, day_ago = _iso(now.replace(hour=0, minute=0, second=0, microsecond=0)), _iso(now - timedelta(hours=24))
+    conn = connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT ip, status, email FROM free_checks WHERE id = ?", (check_id,)).fetchone()
+        if not row:
+            conn.execute("ROLLBACK")
+            return "missing"
+        if row["status"] != "new":  # already started or done; keep the first email
+            conn.execute("ROLLBACK")
+            return ""
+        conn.execute("UPDATE free_checks SET email = ?, email_at = ? WHERE id = ?", (email, _iso(now), check_id))
+        count = lambda sql, *a: conn.execute(sql, a).fetchone()[0]  # noqa: E731
+        reason = ""
+        if c["daily"] <= 0 or count("SELECT COUNT(*) FROM free_checks WHERE ai_started_at >= ?", day_start) >= c["daily"]:
+            reason = "daily"
+        elif count("SELECT COUNT(*) FROM free_checks WHERE ip = ? AND ai_started_at >= ?", row["ip"], day_ago) >= c["per_ip"]:
+            reason = "visitor"
+        elif count("SELECT COUNT(*) FROM free_checks WHERE email = ? AND ai_started_at >= ?", email, day_ago) >= c["per_email"]:
+            reason = "visitor"
+        if reason:
+            conn.execute("UPDATE free_checks SET status = 'capped', error = ? WHERE id = ?", (reason, check_id))
+        else:
+            conn.execute("UPDATE free_checks SET status = 'running', ai_started_at = ? WHERE id = ?", (_iso(now), check_id))
+        conn.execute("COMMIT")
+        return reason or "start"
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
+
+
+def _finish(check_id: str, status: str, result: dict | None = None, error: str = "", cost: float = 0.0):
+    with connect() as conn:
+        conn.execute("UPDATE free_checks SET status = ?, result = ?, error = ?, cost_usd = ? WHERE id = ?",
+                     (status, json.dumps(result) if result is not None else None, error[:500], cost, check_id))
+
+
+def leads(limit: int = 1000) -> list[dict]:
+    with connect() as conn:
+        rows = conn.execute("SELECT id, email, email_at, business_name, url, city, business_type, status, cost_usd, ip "
+                            "FROM free_checks WHERE email IS NOT NULL ORDER BY email_at DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+# ---------- The AI part ----------
+
+def _brand(r: dict) -> Brand:
+    return Brand("free-check", {"name": r["business_name"], "website": r["url"], "city": r["city"],
+                                "geo_queries": questions(r["city"], r["business_type"])})
+
+
+def run_ai(check_id: str):
+    """Ask AI the three questions and save the answers. Runs in a background thread."""
+    r = get(check_id)
+    if not r or r["status"] != "running":
+        return
+    try:
+        with _ai_lock:
+            before = llm.usage_summary()["cost_usd"]
+            answers = geo.ask_assistants(_brand(r))
+            cost = round(llm.usage_summary()["cost_usd"] - before, 4)
+        slim = [{"query": a["query"], "mentioned": bool(a["mentioned"]), "businesses": (a.get("businesses") or [])[:5]}
+                for a in answers]
+        _finish(check_id, "done", {"answers": slim}, cost=cost)
+    except Exception as e:
+        traceback.print_exc()
+        _finish(check_id, "failed", error=str(e))
+
+
+def spawn(check_id: str):
+    threading.Thread(target=run_ai, args=(check_id,), daemon=True).start()
+
+
+# ---------- What the visitor sees ----------
+
+def fixes(r: dict, limit: int = 3) -> list[dict]:
+    """Top website fixes, biggest first, in plain words."""
+    scored = geo.score(_brand(r), r["audit"], [])
+    out = []
+    for group in ("Technical setup", "Content readiness"):
+        for s in scored["groups"][group]["signals"]:
+            if s["points"] < s["max"]:
+                plain = next((v for k, v in PLAIN_FIXES.items() if s["label"].startswith(k)), None)
+                if plain:
+                    out.append({"title": plain[0], "how": plain[1], "lost": s["max"] - s["points"]})
+    out.sort(key=lambda f: -f["lost"])
+    return out[:limit]
+
+
+def fix_count(r: dict) -> int:
+    return len(fixes(r, limit=99))
+
+
+def summary(r: dict) -> dict:
+    """Headline numbers for the report."""
+    answers = (r.get("result") or {}).get("answers") or []
+    hits = sum(a["mentioned"] for a in answers)
+    others = []
+    for a in answers:
+        for b in a["businesses"]:
+            if b not in others:
+                others.append(b)
+    return {"answers": answers, "asked": len(answers), "hits": hits, "others": others[:6]}

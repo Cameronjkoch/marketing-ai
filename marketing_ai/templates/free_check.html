@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Does AI recommend your business? Free check · Ravenmark{% endblock %}
+{% block head %}{% if step == 'running' %}<meta http-equiv="refresh" content="5">{% endif %}
+<meta name="description" content="Free check. See if AI like ChatGPT recommends your business when customers in your city ask, and get simple fixes for your website.">
+{% if step != 'start' %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .fc { max-width: 640px; margin: 7vh auto 60px; }
+  .fc .brand { padding: 0; margin-bottom: 26px; }
+  .fc h1 { font-size: clamp(28px, 4.4vw, 38px); margin: 8px 0 10px; }
+  .fc .lede { color: var(--mute); font-size: 16px; margin: 0 0 22px; }
+  .fc form { display: grid; gap: 14px; }
+  .fc input { width: 100%; height: 44px; font-size: 15px; }
+  .fc .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 560px) { .fc .two { grid-template-columns: 1fr; } }
+  .fc .btn { justify-content: center; }
+  .fc .fine { font-size: 12.5px; color: var(--soft); margin: 4px 0 0; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .qs { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
+  .qs li { padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--wash); font-size: 14.5px; }
+  .big { display: flex; gap: 16px; align-items: center; }
+  .big .tile { flex: none; }
+  .verdict { font: 700 26px "Sora", sans-serif; letter-spacing: -.02em; margin: 0; }
+  .verdict.no { color: var(--bad); } .verdict.yes { color: var(--good); } .verdict.some { color: var(--warn); }
+  .ans { display: grid; gap: 10px; margin-top: 18px; }
+  .ans .a { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .ans .q { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-weight: 600; font-size: 14.5px; }
+  .ans .pill { flex: none; }
+  .ans .who { margin-top: 6px; font-size: 13.5px; color: var(--mute); }
+  .fixlist { list-style: none; margin: 0; padding: 0; counter-reset: f; }
+  .fixlist li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); counter-increment: f; }
+  .fixlist li:first-child { border-top: 0; padding-top: 2px; }
+  .fixlist li::before { content: counter(f); width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+                        font: 600 12px "JetBrains Mono", monospace; background: var(--accent-soft); color: var(--accent); }
+  .fixlist b { font-size: 14.5px; } .fixlist p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-2); }
+  .cta { text-align: center; background: var(--ink); color: var(--bg); border-radius: 16px; padding: 30px 24px; margin-top: 18px; }
+  .cta h2 { color: var(--bg); font-size: 22px; margin: 0 0 8px; }
+  .cta p { margin: 0 auto 18px; max-width: 46ch; opacity: .8; font-size: 14.5px; }
+  .cta .btn { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .cta .fine { color: inherit; opacity: .6; margin-top: 12px; }
+  .spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--stripe); border-top-color: var(--accent); animation: sp 1s linear infinite; margin: 6px auto 16px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .card + .card { margin-top: 16px; }
+</style>
+<div class="fc">
+  <a class="brand" href="https://ravenmarkx.com" style="text-decoration:none"><span class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M14 40c6-14 18-22 34-22l-8 7 10 1-12 6c-4 8-12 12-24 12l6-6z" fill="currentColor"/><circle cx="38" cy="27" r="2.6" fill="var(--accent)"/></svg></span><span><b>Ravenmark</b><small>Marketing that checks its facts</small></span></a>
+
+  {% if step == 'start' %}
+  <div class="label">Free check</div>
+  <h1>Does AI recommend your business?</h1>
+  <p class="lede">More customers now ask ChatGPT who to hire. Tell us about your business and we'll ask AI the questions your customers ask, then show you if it names you.</p>
+  <div class="card">
+    {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
+    <form method="post" action="{{ url_for('free_check_page') }}">
+      <label class="field">Your website<input type="text" name="url" required placeholder="yourbusiness.com" value="{{ values.url or '' }}" autofocus inputmode="url" autocomplete="url"></label>
+      <label class="field">Business name<input type="text" name="business_name" required maxlength="80" placeholder="Comfort Heating & Air" value="{{ values.business_name or '' }}" autocomplete="organization"></label>
+      <div class="two">
+        <label class="field">What you do<input type="text" name="business_type" required maxlength="60" placeholder="AC repair company" value="{{ values.business_type or '' }}"></label>
+        <label class="field">City<input type="text" name="city" required maxlength="60" placeholder="Fort Worth, TX" value="{{ values.city or '' }}"></label>
+      </div>
+      <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="company_site" tabindex="-1" autocomplete="off"></label></div>
+      <button class="btn primary lg">Check my business {{ icon('arrow', 15) }}</button>
+      <p class="fine">Free. No card needed. It takes about a minute.</p>
+    </form>
+  </div>
+
+  {% elif step == 'email' %}
+  <div class="label">Free check · {{ domain }}</div>
+  <h1>We read your website. Now let's ask AI.</h1>
+  <p class="lede">{% if fix_count %}We found <b>{{ fix_count }} thing{{ 's' if fix_count != 1 }}</b> on {{ domain }} that make{{ 's' if fix_count == 1 }} it harder for AI to recommend you.{% else %}Your website has the basics AI looks for. Nice work.{% endif %} Next we'll ask AI these questions, the way a customer in {{ r.city }} would.</p>
+  <ul class="qs">{% for q in questions %}<li>“{{ q }}”</li>{% endfor %}</ul>
+  <div class="card">
+    {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
+    <form method="post" action="{{ url_for('free_check_email', check_id=r.id) }}">
+      <label class="field">Your email<input type="email" name="email" required placeholder="you@business.com" autocomplete="email" autofocus></label>
+      <button class="btn primary lg">Show my report {{ icon('arrow', 15) }}</button>
+      <p class="fine">We only use your email to follow up about your results. No spam.</p>
+    </form>
+  </div>
+
+  {% elif step == 'running' %}
+  <div class="card" style="text-align:center;padding:36px 24px">
+    <div class="spin" aria-hidden="true"></div>
+    <h1 style="font-size:24px">Asking AI about {{ r.business_name }}</h1>
+    <p class="muted" style="margin:0">We're asking {{ questions|length }} customer questions and reading every answer. This usually takes a minute or two. The page updates on its own.</p>
+  </div>
+
+  {% else %}
+  <div class="label">Free check · {{ domain }}</div>
+  <h1>Does AI recommend {{ r.business_name }}?</h1>
+  <div class="card">
+    {% if r.status == 'done' and s.asked %}
+      {% set cls = 'yes' if s.hits == s.asked else ('some' if s.hits else 'no') %}
+      <p class="verdict {{ cls }}">{% if s.hits == s.asked %}Yes, in all {{ s.asked }} answers.{% elif s.hits %}Sometimes. It named you in {{ s.hits }} of {{ s.asked }} answers.{% else %}Not yet. It didn't name you in any of {{ s.asked }} answers.{% endif %}</p>
+      <p class="small muted" style="margin:8px 0 0">We asked an AI model from the same family that powers ChatGPT, searching the web live, what a customer in {{ r.city }} might ask. Answers change over time, so this is one snapshot.</p>
+      <div class="ans">
+        {% for a in s.answers %}
+        <div class="a">
+          <div class="q"><span>“{{ a.query }}”</span>{% if a.mentioned %}<span class="pill" style="background:var(--good-soft);color:var(--good)">Named you</span>{% else %}<span class="pill" style="background:var(--bad-soft);color:var(--bad)">Not named</span>{% endif %}</div>
+          {% if a.businesses %}<div class="who">{{ 'It also named' if a.mentioned else 'Instead it named' }} {{ a.businesses|join(', ') }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% elif r.status == 'capped' %}
+      <div class="note warn">{{ icon('alert') }}<div>{% if r.error == 'daily' %}Our free AI checks are full for today, so we couldn't ask AI about you this time. Your website results are below. Try again tomorrow, or start a free trial and Ravenmark will check for you every week.{% else %}You've used your free AI checks for today. Your website results are below.{% endif %}</div></div>
+    {% else %}
+      <div class="note warn">{{ icon('alert') }}<div>Something went wrong while we asked AI, so we couldn't finish that part. Your website results are below. Try again later.</div></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>{% if fixes %}{{ fixes|length }} quick fix{{ 'es' if fixes|length != 1 }} for your website{% else %}Your website{% endif %}</h2></div>
+    {% if fixes %}
+    <ol class="fixlist">{% for f in fixes %}<li><div><b>{{ f.title }}</b><p>{{ f.how }}</p></div></li>{% endfor %}</ol>
+    {% else %}
+    <p class="small muted" style="margin:0">Your homepage has the basics AI tools look for. The next step is getting other sites to mention you, like review sites and local directories.</p>
+    {% endif %}
+  </div>
+
+  <div class="cta">
+    <h2>Get found by AI, every week</h2>
+    <p>Ravenmark asks AI about your business every week, shows you what it said, and drafts the marketing to help you show up. Nothing goes out until you approve it.</p>
+    <a class="btn lg" href="{{ url_for('signup') }}">Start your 7-day free trial {{ icon('arrow', 15) }}</a>
+    <p class="fine">$199 a month after the trial, or $1,999 a year. A card is needed to start. Cancel any time.</p>
+  </div>
+  <p class="fine" style="text-align:center;margin-top:18px"><a href="{{ url_for('free_check_page') }}">Check another business</a></p>
+  {% endif %}
+</div>
+{% endblock %}

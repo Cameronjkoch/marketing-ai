@@ -19,6 +19,7 @@ from . import brand as brands
 from . import onboard as onboarding
 from . import accounts, billing, config, geo, images, llm, mailer, store, tracking, voice
 from . import check as site_check
+from . import free_check, site_audit
 from .agents import AGENTS
 from .run import run_agents
 
@@ -44,10 +45,12 @@ _scheduler_lock = threading.Lock()
 _link_ips: dict[str, list[float]] = {}  # ip -> recent sign-in link requests
 _pw_ips: dict[str, list[float]] = {}  # ip -> recent wrong passwords
 _pw_failed: dict[str, list[float]] = {}  # email -> recent wrong passwords
+_free_ips: dict[str, list[float]] = {}  # ip -> recent free website checks (the no-AI part)
 
-PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook", "unsubscribe"}
+PUBLIC_ENDPOINTS = {"login", "login_verify", "signup", "forgot", "healthz", "static", "stripe_webhook", "unsubscribe",
+                    "free_check_page", "free_check_view", "free_check_email"}
 NO_PLAN_ENDPOINTS = {"billing_page", "billing_checkout", "billing_success", "billing_portal", "logout", "account_password"}
-ADMIN_ONLY = {"check_page", "check_report", "admin_test_account"}
+ADMIN_ONLY = {"check_page", "check_report", "admin_test_account", "free_check_leads"}
 
 
 def open_locally() -> bool:
@@ -892,6 +895,75 @@ def check_page():
 def check_report(check_id: str):
     r = site_check.load(check_id) if check_id.replace("-", "").isalnum() else None
     return render_template("check_report.html", r=r) if r else abort(404)
+
+
+# ---------- Free public check: "Does AI recommend you?" (the lead magnet) ----------
+
+def _free_page(**kw):
+    kw.setdefault("error", "")
+    kw.setdefault("values", {})
+    return render_template("free_check.html", bare=True, **kw)
+
+
+@app.route("/free-check", methods=["GET", "POST"])
+def free_check_page():
+    if request.method == "GET":
+        return _free_page(step="start")
+    if request.form.get("company_site"):  # hidden box only bots fill in
+        abort(400)
+    values, error = free_check.clean_inputs(request.form)
+    if error:
+        return _free_page(step="start", values=values, error=error), 400
+    ip = request.remote_addr or "?"
+    if not _rate_ok(_free_ips, ip, 6, 3600) or free_check.audits_today() >= free_check.caps()["audits"]:
+        return _free_page(step="start", values=values,
+                          error="You've run a lot of checks in a short time. Please try again in an hour."), 429
+    _free_ips.setdefault(ip, []).append(time.time())
+    audit = site_audit.audit(values["url"])
+    if "error" in audit:
+        return _free_page(step="start", values=values,
+                          error="We couldn't open that website. Check the address and try again."), 400
+    values["url"] = audit.get("url") or values["url"]
+    return redirect(url_for("free_check_view", check_id=free_check.create(values, ip, audit)))
+
+
+@app.get("/free-check/<check_id>")
+def free_check_view(check_id: str):
+    r = free_check.get(check_id) or abort(404)
+    common = {"r": r, "domain": r["url"].split("://", 1)[-1].split("/")[0].removeprefix("www."),
+              "questions": free_check.questions(r["city"], r["business_type"])}
+    if r["status"] == "new":
+        return _free_page(step="email", fix_count=free_check.fix_count(r), **common)
+    if r["status"] == "running":
+        return _free_page(step="running", **common)
+    return _free_page(step="report", fixes=free_check.fixes(r), s=free_check.summary(r), **common)
+
+
+@app.post("/free-check/<check_id>")
+def free_check_email(check_id: str):
+    r = free_check.get(check_id) or abort(404)
+    email = accounts.normalize_email(request.form.get("email", ""))
+    if not mailer.EMAIL_RE.match(email):
+        return _free_page(step="email", r=r, fix_count=free_check.fix_count(r),
+                          domain=r["url"].split("://", 1)[-1].split("/")[0].removeprefix("www."),
+                          questions=free_check.questions(r["city"], r["business_type"]),
+                          error="Enter a valid email address."), 400
+    if free_check.claim_ai(check_id, email) == "start":
+        free_check.spawn(check_id)
+    return redirect(url_for("free_check_view", check_id=check_id))
+
+
+@app.get("/admin/leads.csv")
+def free_check_leads():
+    buf = io.StringIO()
+    rows = free_check.leads()
+    cols = ["email_at", "email", "business_name", "url", "city", "business_type", "status", "cost_usd", "id"]
+    w = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
+    w.writeheader()
+    # A cell starting with = + - @ runs as a formula in Excel, so make it plain text.
+    w.writerows([{k: ("'" + v if isinstance(v, str) and v[:1] in "=+-@" else v) for k, v in row.items()} for row in rows])
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=ravenmark-free-check-leads.csv"})
 
 
 @app.get("/scheduled")

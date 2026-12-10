@@ -1,0 +1,171 @@
+"""The free public "Does AI recommend you?" check: email gate, caps, report.
+
+    python -m pytest tests -q
+"""
+import csv
+import io
+
+import pytest
+
+from marketing_ai import config, free_check, geo, site_audit
+
+AUDIT = {"url": "https://joesac.com/", "https": True, "title_length": 30, "meta_description_length": 0,
+         "h1": ["Joe's AC"], "word_count": 120, "internal_links": 2, "images": 0, "images_missing_alt": 0,
+         "schema_types": [], "sitemap_found": False, "llms_txt_found": False, "robots_txt_found": True,
+         "ai_crawlers_blocked": [], "h2": [], "visible_text_sample": "hi"}
+FORM = {"url": "joesac.com", "business_name": "Joe's AC", "city": "Fort Worth", "business_type": "AC repair company"}
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("MARKETING_AI_MOCK", "1")
+    monkeypatch.setenv("ADMIN_EMAILS", "boss@ravenmarkx.com")
+    for k in ("FREE_CHECK_DAILY_CAP", "FREE_CHECK_PER_IP", "FREE_CHECK_PER_EMAIL", "FREE_CHECK_AUDIT_CAP"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(config, "APP_PASSWORD", "")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "data" / "drafts.db")
+    from marketing_ai import dashboard
+    dashboard.app.config["TESTING"] = True
+    dashboard._free_ips.clear()
+
+    audited = []
+    monkeypatch.setattr(site_audit, "audit", lambda url: audited.append(url) or dict(AUDIT))
+    asked = []
+
+    def fake_ask(brand):
+        asked.append(brand.get("geo_queries"))
+        return [{"platform": geo.CORE_PLATFORM, "query": q, "answer": "", "sources": [],
+                 "mentioned": i == 0, "businesses": ["Cool Breeze HVAC"]} for i, q in enumerate(brand.get("geo_queries"))]
+    monkeypatch.setattr(geo, "ask_assistants", fake_ask)
+    monkeypatch.setattr(free_check, "spawn", free_check.run_ai)  # run inline instead of in a thread
+    return {"c": dashboard.app.test_client(), "asked": asked, "audited": audited}
+
+
+def start(c, ip="1.1.1.1", **over):
+    r = c.post("/free-check", data={**FORM, **over}, environ_base={"REMOTE_ADDR": ip})
+    assert r.status_code == 302, r.get_data(as_text=True)[:400]
+    return r.headers["Location"]
+
+
+def test_form_is_public(env):
+    r = env["c"].get("/free-check")
+    assert r.status_code == 200 and "Does AI recommend your business?" in r.get_data(as_text=True)
+
+
+def test_questions_use_city_and_type():
+    qs = free_check.questions("Fort Worth", "AC Repair Company")
+    assert len(qs) == 3 and all("ac repair company" in q and "Fort Worth" in q for q in qs)
+
+
+def test_email_gate_before_ai_and_full_report(env):
+    c = env["c"]
+    page_url = start(c)
+    assert env["audited"] == ["https://joesac.com"]
+    gate = c.get(page_url).get_data(as_text=True)
+    assert "Your email" in gate and "Named you" not in gate and env["asked"] == []  # nothing spent before the email
+    assert "best ac repair company in Fort Worth" in gate
+
+    r = c.post(page_url, data={"email": "Owner@JoesAC.com"})
+    assert r.status_code == 302 and len(env["asked"]) == 1
+    report = c.get(page_url).get_data(as_text=True)
+    assert "It named you in 1 of 3 answers" in report
+    assert "Cool Breeze HVAC" in report
+    assert "Start your 7-day free trial" in report and 'href="/signup"' in report
+    assert "Add a list of your pages" in report  # plain-English fix for the missing sitemap
+    for jargon in ("GEO", "agent", "JSON-LD", "llms.txt"):
+        assert jargon not in report
+
+    lead = free_check.leads()[0]
+    assert lead["email"] == "owner@joesac.com" and lead["business_name"] == "Joe's AC" and lead["status"] == "done"
+
+
+def test_bad_email_is_rejected_and_nothing_spent(env):
+    c = env["c"]
+    page_url = start(c)
+    assert c.post(page_url, data={"email": "nope"}).status_code == 400
+    assert env["asked"] == [] and free_check.leads() == []
+
+
+def test_second_email_post_does_not_rerun_ai(env):
+    c = env["c"]
+    page_url = start(c)
+    c.post(page_url, data={"email": "a@b.com"})
+    c.post(page_url, data={"email": "a@b.com"})
+    assert len(env["asked"]) == 1
+
+
+def test_per_ip_cap(env, monkeypatch):
+    monkeypatch.setenv("FREE_CHECK_PER_IP", "2")
+    c = env["c"]
+    for i in range(3):
+        c.post(start(c, ip="9.9.9.9"), data={"email": f"p{i}@x.com"})
+    assert len(env["asked"]) == 2
+    report = c.get(start(c, ip="9.9.9.9")).get_data(as_text=True)  # a 4th still gets the website part
+    assert "Your email" in report
+    capped = [l for l in free_check.leads() if l["status"] == "capped"]
+    assert len(capped) == 1  # the lead is still saved
+
+
+def test_per_email_cap(env, monkeypatch):
+    monkeypatch.setenv("FREE_CHECK_PER_EMAIL", "1")
+    c = env["c"]
+    c.post(start(c, ip="1.0.0.1"), data={"email": "same@x.com"})
+    page_url = start(c, ip="1.0.0.2")
+    c.post(page_url, data={"email": "same@x.com"})
+    assert len(env["asked"]) == 1
+    assert "used your free AI checks for today" in c.get(page_url).get_data(as_text=True)
+
+
+def test_daily_cap_across_everyone(env, monkeypatch):
+    monkeypatch.setenv("FREE_CHECK_DAILY_CAP", "2")
+    c = env["c"]
+    for i in range(3):
+        last = start(c, ip=f"2.0.0.{i}")
+        c.post(last, data={"email": f"d{i}@x.com"})
+    assert len(env["asked"]) == 2
+    assert "full for today" in c.get(last).get_data(as_text=True)
+
+
+def test_hourly_ip_limit_on_website_checks(env):
+    c = env["c"]
+    for _ in range(6):
+        start(c, ip="3.3.3.3")
+    r = c.post("/free-check", data=FORM, environ_base={"REMOTE_ADDR": "3.3.3.3"})
+    assert r.status_code == 429 and len(env["audited"]) == 6
+
+
+def test_honeypot_and_bad_input(env):
+    c = env["c"]
+    assert c.post("/free-check", data={**FORM, "company_site": "spam"}).status_code == 400
+    assert c.post("/free-check", data={**FORM, "city": ""}).status_code == 400
+    assert c.post("/free-check", data={**FORM, "url": "not a site"}).status_code == 400
+    assert c.post("/free-check", data={**FORM, "city": "<script>"}).status_code == 400
+    assert env["audited"] == []
+
+
+def test_ai_failure_still_shows_website_fixes(env, monkeypatch):
+    def boom(brand):
+        raise RuntimeError("Azure down")
+    monkeypatch.setattr(geo, "ask_assistants", boom)
+    c = env["c"]
+    page_url = start(c)
+    c.post(page_url, data={"email": "x@y.com"})
+    page = c.get(page_url).get_data(as_text=True)
+    assert "Something went wrong" in page and "Add a list of your pages" in page and "Azure down" not in page
+
+
+def test_unknown_check_is_404(env):
+    assert env["c"].get("/free-check/doesnotexist").status_code == 404
+
+
+def test_leads_csv_is_admin_only(env):
+    c = env["c"]
+    c.post(start(c), data={"email": "=cmd@x.com"})
+    from marketing_ai import accounts
+    boss = accounts.get_or_create("boss@ravenmarkx.com")
+    assert c.get("/admin/leads.csv").status_code in (302, 404)  # signed out
+    with c.session_transaction() as s:
+        s["uid"] = boss["id"]
+    rows = list(csv.DictReader(io.StringIO(c.get("/admin/leads.csv").get_data(as_text=True))))
+    assert rows[0]["email"] == "'=cmd@x.com"

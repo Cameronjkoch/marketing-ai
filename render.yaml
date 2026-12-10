@@ -33,6 +33,8 @@ services:
         sync: false
       - key: AZURE_OPENAI_DEPLOYMENT
         value: gpt-5-mini
+      - key: FREE_CHECK_DAILY_CAP   # free public AI checks per day for everyone together (each costs cents on Azure)
+        value: "25"
       - key: MARKETING_AI_MOCK
         value: "0"
       - key: EMAIL_DRY_RUN     # stays on until a test send looks right
