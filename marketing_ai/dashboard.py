@@ -817,6 +817,13 @@ def week():
     for d in todo:
         if d["group"] == "email":
             d["sched"] = _schedule_info(d, {d["client"]: b})
+            others = [p for p in d["sched"]["blockers"] if not p.startswith("Fill in the blanks")]
+            d["setup_needed"] = [p for p in others if "Email your customers on Home" in p]
+            d["other_blockers"] = [p for p in others if p not in d["setup_needed"]]
+            need = [w for w, hit in (("your customer list", any("email list" in p for p in d["setup_needed"])),
+                                     ("your mailing address", any("mailing address" in p for p in d["setup_needed"])),
+                                     ("where replies should go", any("replies" in p for p in d["setup_needed"]))) if hit]
+            d["setup_text"] = ", ".join(need[:-1]) + (" and " if len(need) > 1 else "") + need[-1] if need else ""
     sending = [d for d in items if d["status"] in ("scheduled", "sending")]
     done = sorted((d for d in items if d["status"] == "posted"), key=lambda d: d.get("sent_at") or "", reverse=True)[:12]
     return render_template("week.html", b=b, todo=todo, sending=sending, done=done, default_when=_default_when(),

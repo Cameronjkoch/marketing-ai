@@ -135,9 +135,11 @@
   {# ---------- The one main action ---------- #}
   {% if d.group == 'email' %}
   <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}" style="display:grid;gap:12px">
-    {% set others = d.sched.blockers|reject('equalto', 'Fill in the blanks in [brackets] first.')|list %}
-    {% if others %}<div class="check"><b>Before it can send</b><ul>{% for p in others %}<li>{{ p }}</li>{% endfor %}</ul>
-      {% if not contact_count or 'address' in others|join %}<a class="btn" style="margin-top:8px" href="{{ url_for('home') }}#email">Set up my email list</a>{% endif %}</div>{% endif %}
+    {% set setup = d.setup_needed %}{% set rest = d.other_blockers %}
+    {% if setup %}<div class="check"><b>One-time setup before your first email</b>
+      Add {{ d.setup_text or 'your email details' }}. It takes 2 minutes and you only do it once.
+      <div><a class="btn" style="margin-top:10px" href="{{ url_for('home') }}#email">{{ icon('send', 14) }} Set up my email list</a></div></div>{% endif %}
+    {% if rest %}<div class="check"><b>Before it can send</b><ul>{% for p in rest %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
     {% if d.meta.claims %}<label class="when"><input type="checkbox" name="claims_ok" value="1"> I checked the lines above</label>{% endif %}
     <div class="acts">
       <button class="btn primary big" name="action" value="send" {% if d.sched.blockers %}disabled title="{{ d.sched.blockers|join(' ') }}"{% endif %}>{{ icon('send', 16) }} Send it now</button>
