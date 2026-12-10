@@ -203,7 +203,10 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     unsub = unsubscribe_url(brand, to)
     body = draft["body"].replace("{first_name}", first_name or "there").rstrip()
     body += f"\n\n--\n{brand.name}\n{cfg.get('mailing_address', '')}\n"
-    body += f"Unsubscribe: {unsub}\n" if unsub else "To stop these emails, reply with \"unsubscribe\".\n"
+    if draft["kind"] in ONE_TO_ONE:  # a personal note reads better with a reply opt out; the header link still covers inbox buttons
+        body += "Not interested? Just reply and say so, and I won't email you again.\n"
+    else:
+        body += f"Unsubscribe: {unsub}\n" if unsub else "To stop these emails, reply with \"unsubscribe\".\n"
     msg = EmailMessage()
     msg["Subject"] = subject_for(draft)
     msg["From"] = formataddr((cfg.get("from_name") or brand.name, s["newsletter_from"] or "dry-run@example.invalid"))

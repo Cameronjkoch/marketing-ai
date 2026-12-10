@@ -91,7 +91,8 @@ def test_approving_outreach_schedules_it_and_sends_to_one_person(env, monkeypatc
     assert d["status"] == "posted" and d["send_log"]["recipients"] == 1
     (eml,) = list(mailer.OUTBOX.glob("*.eml"))
     text = eml.read_text()
-    assert "owner@joesac.com" in text and "Hi Joe" in text and "Unsubscribe" in text
+    assert "owner@joesac.com" in text and "Hi Joe" in text and "Not interested? Just reply" in text and "Unsubscribe: http" not in text
+    assert "List-Unsubscribe: <" in text  # the hidden inbox unsubscribe button still works
 
 
 def test_unsubscribed_person_is_blocked(env):
