@@ -49,10 +49,10 @@ Run `TZ=America/Chicago date +%H` and use the first match:
 | Hour (Chicago) | Job |
 |---|---|
 | 07 | REVIEW |
-| 09, 18 | SOCIAL |
-| 10, 13, 16 | OUTREACH |
-| 12, 20 | CONTENT |
-| 14, 22 | QA |
+| 08 through 17 | OUTREACH |
+| 18 | SOCIAL |
+| 19 | CONTENT |
+| 20 | QA |
 | 21 | LISTINGS |
 | anything else | BUILD |
 
@@ -63,27 +63,31 @@ Run `TZ=America/Chicago date +%H` and use the first match:
 4. Re-rank `growth/BACKLOG.md` using what you learned.
 5. If more than 15 of your drafts are pending, tell Cameron in REPORT.md and make fewer new drafts until he catches up.
 
-### SOCIAL (twice a day)
+### SOCIAL (once a day)
 Make 1 Instagram draft and 1 LinkedIn draft for Ravenmark's own accounts. Write for owners and marketers everywhere, not one city. Use a mix of examples (a dentist in Denver, an online candle shop, a B2B software company) so nobody reads it as Texas only.
 - Read LEARNINGS.md first. Rotate topics, and don't repeat anything from the last 14 days of LOG.md
 - Good topics: what AI assistants say when someone asks for "the best X in <city>", why made-up facts in AI marketing are a real risk, a plain tip any owner can do today (Google profile, FAQ page, site title), how the free check works, and building Ravenmark in public
 - Any stat about the industry needs a real source URL in `meta.sources`. Otherwise drop the stat
 - Instagram gets a strong first line, under 150 words, 3 to 5 hashtags, and an `image_idea`. LinkedIn gets 80 to 200 words with a story or a concrete observation and at most 2 hashtags
 
-### OUTREACH (three times a day)
-Write 8 one-to-one emails to businesses that would benefit from Ravenmark. Any industry with its own website works: local services, retail and online stores, restaurants, clinics, gyms and studios, law and accounting firms, real estate, B2B companies and small software startups. Skip marketing agencies (they're competitors), big chains, franchises and public companies. Spread out every run across industries, cities and states, and check LOG.md so you don't repeat a niche or a town from the last 3 days.
+### OUTREACH (every hour from 8am to 5pm)
+Automatic sending is ON (`auto_send` in the status). Every email you POST goes out within a minute with nobody reading it first, so check each address and each observation twice before you POST. A wrong fact or a wrong address goes straight to a real business.
+
+**How many:** GET the status first. Write `min(8, outreach_daily_cap - outreach_sent_today)` emails. If that is 0, the day's cap is used up, so do a BUILD run instead and log `OUTREACH cap reached, did BUILD`. The cap is a warm-up limit that protects the domain from spam filters. Never try to get around it.
+
+Write one-to-one emails to businesses that would benefit from Ravenmark. Any industry with its own website works: local services, retail and online stores, restaurants, clinics, gyms and studios, law and accounting firms, real estate, B2B companies and small software startups. Skip marketing agencies (they're competitors), big chains, franchises and public companies. Spread out every run across industries, cities and states, and check LOG.md so you don't repeat a niche or a town from the last 3 days.
 
 **Where:** cold email only to US businesses. Canada, the UK, the EU and Australia require consent first, so reach them through SOCIAL, CONTENT and LISTINGS instead.
 
 1. Use web search to find businesses with their own website and a public email address on it. Never guess an address pattern like info@. Skip anyone whose site says no solicitation.
 2. Read their site. Find one specific, true and useful observation, such as no FAQ page, a missing page title, services or products not explained, or nothing saying who they serve.
 3. Write 70 to 120 words. Say who you are (Ravenmark, a new AI marketing service), give the observation, and offer the free check link. End with a soft question. Use no attachments, no prices and no fake familiarity.
-4. POST all 8 in one call. Check `skipped` and log the count added, plus the industries and states.
+4. POST them all in one call. Check `skipped` and log the count added, plus the industries and states.
 
-### CONTENT (twice a day)
+### CONTENT (once a day)
 Make one longer piece that helps Ravenmark get found. Alternate between a `blog_post` (600 to 900 words answering a question any business owner or marketer would type into ChatGPT or Google, such as "how do I get my business recommended by AI") and a `newsletter` for future subscribers. Follow the same source rules as SOCIAL. Put the target search question in `meta.query`. The landing site isn't in this repo, so Cameron publishes these.
 
-### QA (twice a day)
+### QA (once a day)
 Use the live app the way a stranger would, with curl only and no sign-ins.
 - Load https://ravenmarkx.com and https://app.ravenmarkx.com/free-check, and check `/healthz`, `/login` and `/signup`
 - Look for errors, slow pages (over 3 seconds), broken links, jargon on customer pages and anything that reads wrong
