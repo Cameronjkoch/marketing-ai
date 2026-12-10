@@ -1,0 +1,78 @@
+"""The [CONFIRM: ...] blanks the writers leave when the website didn't say something.
+
+Customers fill a blank once, right on the card. We remember the answer for the business, fill the
+same blank in every other draft, and tell the writers about it so new drafts use it directly.
+Some blanks are never the owner's job (first names, unsubscribe links): those are fixed automatically.
+"""
+from __future__ import annotations
+
+import re
+
+from . import brand as brands
+from .brand import Brand
+
+BLANK_RE = re.compile(r"\[CONFIRM:?\s*([^\]]*)\]", re.I)
+FIRST_NAME_RE = re.compile(r"first.?name|merge field|recipient.?s? name|customer.?s? name", re.I)
+UNSUB_RE = re.compile(r"unsubscribe|opt.?out", re.I)
+
+
+def key(question: str) -> str:
+    q = re.sub(r"[^a-z0-9 ]+", " ", question.lower())
+    q = re.sub(r"\b(the|business|business s|company|our|your|a|an)\b", " ", q)
+    return re.sub(r"\s+", " ", q).strip()
+
+
+def find(text: str) -> list[str]:
+    """Unique blank questions in order, e.g. ['phone number', 'what the tune up includes']."""
+    seen, out = set(), []
+    for m in BLANK_RE.finditer(text or ""):
+        q = m.group(1).strip() or "missing detail"
+        if key(q) not in seen:
+            seen.add(key(q))
+            out.append(q)
+    return out
+
+
+def known(b: Brand) -> dict[str, str]:
+    """Answers we already have for this business, by key()."""
+    out = {key(q): a for q, a in (b.get("owner_answers") or {}).items() if str(a).strip()}
+    if b.get("phone"):
+        for q in ("phone number", "phone", "phone and hours"):
+            out.setdefault(key(q), str(b.get("phone")))
+    if b.get("hours"):
+        out.setdefault(key("hours"), str(b.get("hours")))
+    return out
+
+
+def _sub(text: str, answers: dict[str, str], is_email: bool) -> str:
+    def repl(m: re.Match) -> str:
+        q = m.group(1).strip()
+        if is_email and FIRST_NAME_RE.search(q):
+            return "{first_name}"
+        if is_email and UNSUB_RE.search(q):
+            return ""  # every email already gets a real unsubscribe link in the footer
+        return answers.get(key(q), m.group(0))
+    out = BLANK_RE.sub(repl, text or "")
+    return re.sub(r"\n[ \t]*(?:\n[ \t]*){2,}", "\n\n", out).rstrip() if out != text else out
+
+
+def fill(draft: dict, b: Brand, is_email: bool) -> tuple[str, str] | None:
+    """New (title, body) with every blank we can answer filled, or None if nothing changed."""
+    answers = known(b)
+    title, body = _sub(draft["title"], answers, is_email), _sub(draft["body"], answers, is_email)
+    return (title, body) if (title, body) != (draft["title"], draft["body"]) else None
+
+
+def remember(b: Brand, pairs: dict[str, str]) -> Brand:
+    """Save the owner's answers to the business profile, so every draft and future writer has them."""
+    data = dict(b.data)
+    saved = dict(data.get("owner_answers") or {})
+    for q, a in pairs.items():
+        a = a.strip()
+        if a:
+            saved[q.strip()[:200]] = a[:2000]
+            if key(q) in ("phone number", "phone") and not data.get("phone"):
+                data["phone"] = a[:60]
+    data["owner_answers"] = saved
+    brands.save_profile(b.slug, data)
+    return brands.load(b.slug)

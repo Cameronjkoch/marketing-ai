@@ -161,7 +161,7 @@ def unsubscribe(brand: Brand, email: str):
 def blockers(draft: dict, brand: Brand) -> list[str]:
     out = []
     if PLACEHOLDER_RE.search(draft["title"] + draft["body"]):
-        out.append("Fill in the [CONFIRM: ...] placeholders first. For names, use {first_name}.")
+        out.append("Fill in the blanks in [brackets] first.")
     if is_email(draft):
         cfg = sender(brand)
         if not cfg.get("mailing_address"):

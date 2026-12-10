@@ -10,6 +10,7 @@ import pytest
 
 from marketing_ai import accounts, billing, config, mailer, store
 from marketing_ai import brand as brands
+from marketing_ai import dashboard as dashboard_mod
 
 ROOT_CLIENTS = config.ROOT / "clients"
 
@@ -348,9 +349,15 @@ def test_this_week_page_one_button_each(env):
     ids = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
     page = a.get("/week").get_data(as_text=True)
     assert "ad body" not in page                                       # ads hidden from customers
-    assert "Copy and open LinkedIn" in page and "Copy and open Instagram" in page
-    assert "Fill in the parts in [brackets] first" in page             # placeholder warning
-    assert "Send it" in page and "I posted it" in page
+    assert "Post to LinkedIn" in page and "Post to Instagram" in page
+    assert "Fill in this blank first" in page and '<mark class="blank">' in page   # blanks are fillable on the card
+    assert "Send it now" in page and "I posted it" in page
+    # filling a blank on one card fills it everywhere and is remembered for the writers
+    store.add_drafts("alpha", "content", "r4", [{"kind": "linkedin_post", "title": "LI2", "body": "Call [CONFIRM: business phone number]"}])
+    li2 = [d for d in store.list_drafts(client="alpha") if d["title"] == "LI2"][0]["id"]
+    a.post(f"/week/{ids['IG']}", data={"action": "fill", "blank0": "817-555-0100"})
+    assert store.get(ids["IG"])["body"] == "ig body 817-555-0100" and store.get(li2)["body"] == "Call 817-555-0100"
+    assert "817-555-0100" in brands.load("alpha").brief()
     # posted -> Done; skip -> gone
     a.post(f"/week/{ids['ALPHA SECRET']}", data={"action": "posted"})
     assert store.get(ids["ALPHA SECRET"])["status"] == "posted"
@@ -363,12 +370,21 @@ def test_this_week_page_one_button_each(env):
     b = brands.load("alpha")
     mailer.save_contacts(b, "pat@x.com, Pat", "")
     a.post(f"/client/alpha/email", data={"contacts": "pat@x.com, Pat", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
-    a.post(f"/week/{ids['Fall news']}", data={"action": "send", "when": "2030-01-02T09:00"})
+    a.post(f"/week/{ids['Fall news']}", data={"action": "send", "later": "1", "when": "2030-01-02T09:00"})
     d = store.get(ids["Fall news"])
     assert d["status"] == "scheduled" and d["scheduled_for"] == "2030-01-02T09:00"
     # editing after it's scheduled pulls it back for another look
     a.post(f"/week/{ids['Fall news']}", data={"action": "save", "title": "Fall news", "body": "Hi {first_name}"})
     assert store.get(ids["Fall news"])["status"] == "pending"
+    # Send it now queues it for the next scheduler pass
+    a.post(f"/week/{ids['Fall news']}", data={"action": "send"})
+    d = store.get(ids["Fall news"])
+    assert d["status"] == "scheduled" and dashboard_mod._is_due(d)
+    # email blanks that aren't the owner's job are fixed automatically
+    store.add_drafts("alpha", "content", "r5", [{"kind": "newsletter", "title": "N2", "body": "Hi [CONFIRM: first name],\n\nNews.\n\n[CONFIRM: unsubscribe link]"}])
+    a.get("/week")
+    n2 = [d for d in store.list_drafts(client="alpha") if d["title"] == "N2"][0]
+    assert n2["body"] == "Hi {first_name},\n\nNews."
     # another customer can't touch it
     assert env["as"](env["bob"]).post(f"/week/{ids['Fall news']}", data={"action": "skip"}).status_code == 404
 

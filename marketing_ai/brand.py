@@ -93,6 +93,10 @@ class Brand:
             f"Phrases they like: {', '.join(voice.get('use', [])) or 'none given'}",
             f"Never say: {', '.join(voice.get('avoid', [])) or 'nothing extra'}",
         ]
+        confirmed = {q: a for q, a in (d.get("owner_answers") or {}).items() if str(a).strip()}
+        if confirmed:
+            lines += ["", "# Facts the owner confirmed (use these instead of writing [CONFIRM: ...] for them)"]
+            lines += [f"{q}: {a}" for q, a in confirmed.items()]
         learned = self.voice()
         if learned:
             lines += ["", "# How they actually write (learned from their real posts and emails)", learned]

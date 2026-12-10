@@ -17,7 +17,7 @@ from flask import Flask, Response, abort, flash, g, redirect, render_template, r
 
 from . import brand as brands
 from . import onboard as onboarding
-from . import accounts, billing, config, geo, growth, images, llm, mailer, store, tracking, voice
+from . import accounts, billing, blanks, config, geo, growth, images, llm, mailer, store, tracking, voice
 from . import check as site_check
 from . import free_check, site_audit
 from .agents import AGENTS
@@ -691,20 +691,32 @@ def _week_group(d: dict) -> str | None:
 
 
 def week_items(slug: str) -> list[dict]:
-    out = []
+    out, b = [], brands.load(slug)
     for d in store.list_drafts(client=slug):
         grp = _week_group(d)
         if not grp or d["status"] == "rejected":
             continue
+        if d["status"] in ("pending", "approved") and (new := blanks.fill(d, b, grp == "email")):
+            store.update(d["id"], title=new[0], body=new[1])  # answers we already know, plus first names and unsubscribe lines
+            d["title"], d["body"] = new
         d["group"] = grp
         d["app"] = next((v for k, v in SOCIAL_APPS.items() if d["kind"].startswith(k)), None)
-        d["blanks"] = "[CONFIRM" in d["body"] or "[CONFIRM" in d["title"]
+        d["blank_qs"] = blanks.find(d["title"] + "\n" + d["body"])
+        d["blanks"] = bool(d["blank_qs"])
+        d["imgs"] = images.names(d) if grp == "social" else []
         out.append(d)
     return out
 
 
 def week_todo_count(slug: str) -> int:
     return sum(1 for d in week_items(slug) if d["status"] in ("pending", "approved"))
+
+
+@app.template_filter("blanks_marked")
+def _blanks_marked(text: str):
+    """Escape the text and highlight every [CONFIRM: ...] blank, so owners see what's missing."""
+    from markupsafe import Markup, escape
+    return Markup(blanks.BLANK_RE.sub(lambda m: f'<mark class="blank">{m.group(0)}</mark>', str(escape(text or ""))))
 
 
 @app.get("/week")
@@ -756,8 +768,25 @@ def week_action(draft_id: int):
                   else f"Test sent to {request.form.get('test_to')}. Check your inbox.")
         except Exception as e:
             flash(f"The test didn't send. {e}", "bad")
+    elif action == "fill":
+        qs = blanks.find(d["title"] + "\n" + d["body"])
+        pairs = {q: request.form.get(f"blank{i}", "") for i, q in enumerate(qs)}
+        if not any(v.strip() for v in pairs.values()):
+            flash("Type an answer in at least one box first.", "bad")
+            return back
+        b = blanks.remember(b, pairs)
+        changed = 0
+        for other in store.list_drafts(client=d["client"]):
+            if other["status"] in ("pending", "approved") and _week_group(other) and \
+                    (new := blanks.fill(other, b, mailer.is_email(other))):
+                store.update(other["id"], title=new[0], body=new[1])
+                changed += 1
+        left = len(blanks.find(store.get(draft_id)["title"] + store.get(draft_id)["body"]))
+        flash(("Filled in." if not left else f"Saved. {left} blank{'s' if left != 1 else ''} left.") +
+              (f" We also filled the same blank in {changed - 1} other post{'s' if changed - 1 != 1 else ''}." if changed > 1 else "") +
+              " We'll remember your answers for next time.")
     elif action == "send":
-        when = request.form.get("when", "")
+        when = request.form.get("when", "") if request.form.get("later") else datetime.now().isoformat(timespec="minutes")
         problems = mailer.blockers(d, b)
         if d["meta"].get("claims") and not request.form.get("claims_ok"):
             problems.append("Tick the box to say you checked the lines we couldn't confirm.")
@@ -771,7 +800,8 @@ def week_action(draft_id: int):
             if d["status"] == "pending":
                 store.update(draft_id, status="approved")
             store.schedule(draft_id, when[:16])
-            flash(f"Done. It goes to your list {when_dt:%A, %B %d at %I:%M %p}.".replace(" 0", " "))
+            flash("Sending now. It goes out to your list within a minute." if not request.form.get("later") else
+                  f"Done. It goes to your list {when_dt:%A, %B %d at %I:%M %p}.".replace(" 0", " "))
     else:
         abort(400)
     return back
@@ -862,14 +892,14 @@ def _images_changed(d: dict) -> str:
     """Approval covered the old pictures too, so a change sends it back for review."""
     if d["status"] in ("approved", "scheduled"):
         store.unschedule(d["id"], "pending")
-        return " It went back to pending, so approve it again when it looks right."
+        return " It went back to pending, so approve it again when it looks right." if g.admin else ""
     return ""
 
 
 @app.post("/draft/<int:draft_id>/images")
 def upload_images(draft_id: int):
     d = store.get(draft_id) or abort(404)
-    back = redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
+    back = redirect((url_for("week") if not g.admin else url_for("index", **request.args.to_dict())) + f"#d{draft_id}")
     files = [f for f in request.files.getlist("images") if f and f.filename]
     if not files:
         flash("Pick an image first.", "bad")
@@ -895,7 +925,7 @@ def delete_image(draft_id: int, name: str):
     d = store.get(draft_id) or abort(404)
     if images.remove(d, name):
         flash("Image removed." + _images_changed(d))
-    return redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
+    return redirect((url_for("week") if not g.admin else url_for("index", **request.args.to_dict())) + f"#d{draft_id}")
 
 
 @app.get("/draft/<int:draft_id>/images/<name>")
