@@ -521,3 +521,16 @@ def test_website_needs_no_https():
     assert w("  www.joes.com/ ") == "https://www.joes.com"
     assert w("http://joes.com") == "http://joes.com"
     assert w("HTTPS://Joes.com") == "HTTPS://Joes.com"
+
+
+def test_leftover_test_plan_is_cleared(env, monkeypatch):
+    from marketing_ai import billing
+    class Missing(Exception):
+        code = "resource_missing"
+    def boom(*a, **k):
+        raise Missing("No such customer: 'cus_test'")
+    monkeypatch.setattr(billing, "portal_url", boom)
+    accounts.update_user(env["alice"]["id"], stripe_customer_id="cus_test", subscription_id="sub_test", subscription_status="trialing")
+    env["as"](env["alice"]).post("/billing/portal")
+    u = accounts.get_user(env["alice"]["id"])
+    assert not u["stripe_customer_id"] and not u["subscription_id"] and u["subscription_status"] == ""

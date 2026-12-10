@@ -394,10 +394,16 @@ def billing_checkout():
     if not billing.configured():
         flash("Billing isn't set up yet.", "bad")
         return redirect(url_for("billing_page"))
+    args = (request.form.get("plan", ""), public_url(url_for("billing_success")) + "?session_id={CHECKOUT_SESSION_ID}",
+            public_url(url_for("billing_page")))
     try:
-        url = billing.checkout_url(g.user, request.form.get("plan", ""),
-                                   public_url(url_for("billing_success")) + "?session_id={CHECKOUT_SESSION_ID}",
-                                   public_url(url_for("billing_page")))
+        try:
+            url = billing.checkout_url(g.user, *args)
+        except Exception as e:
+            if not (g.user["stripe_customer_id"] and billing.is_missing(e)):
+                raise
+            billing.forget_stripe(g.user)  # a leftover test-mode customer: start fresh
+            url = billing.checkout_url(accounts.get_user(g.user["id"]), *args)
     except Exception as e:
         traceback.print_exc()
         flash(f"Couldn't open checkout. {e}", "bad")
@@ -424,6 +430,10 @@ def billing_portal():
     try:
         return redirect(billing.portal_url(g.user, public_url(url_for("billing_page"))), code=303)
     except Exception as e:
+        if billing.is_missing(e):
+            billing.forget_stripe(g.user)
+            flash("That was an old test plan, so we cleared it. Pick a plan below.", "ok")
+            return redirect(url_for("billing_page"))
         flash(f"Couldn't open billing. {e}", "bad")
         return redirect(url_for("billing_page"))
 

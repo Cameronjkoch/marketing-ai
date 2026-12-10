@@ -81,6 +81,17 @@ def checkout_url(user: dict, plan: str, success_url: str, cancel_url: str) -> st
     return stripe.checkout.Session.create(**params).url
 
 
+def is_missing(e: Exception) -> bool:
+    """Stripe can't find this customer or plan, e.g. it was made in test mode and we're now live."""
+    return getattr(e, "code", "") == "resource_missing" or "No such customer" in str(e) or "No such subscription" in str(e)
+
+
+def forget_stripe(user: dict) -> None:
+    """Drop billing IDs Stripe no longer knows, so the person is simply on no plan."""
+    accounts.update_user(user["id"], stripe_customer_id=None, subscription_id=None, subscription_status="",
+                         plan="", current_period_end=None, trial_end=None, cancel_at_period_end=0)
+
+
 def portal_url(user: dict, return_url: str) -> str:
     """Stripe's page for changing plan, updating the card, seeing invoices or cancelling."""
     if not user["stripe_customer_id"]:
