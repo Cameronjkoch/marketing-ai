@@ -343,6 +343,16 @@ def admin_test_account():
             flash("Enter a valid email address.", "bad")
         elif accounts.is_admin({"email": email}):
             flash("That's an admin email, so it would see everything. Use a different one, like yourname+test@outlook.com.", "bad")
+        elif (old := accounts.get_by_email(email)):
+            if old.get("subscription_id") and old.get("subscription_status") in ("active", "trialing", "past_due"):
+                flash("That account already pays through Stripe. Cancel its plan first if you want it free.", "bad")
+            else:
+                accounts.update_user(old["id"], email_verified=1, subscription_status="comped", had_trial=1)
+                if request.form.get("demo") and DEMO_SLUG in brands.list_clients() and not accounts.owned_slugs(old["id"]):
+                    owner = accounts.owner_of(DEMO_SLUG)
+                    if owner is None or accounts.get_user(owner) is None or accounts.get_user(owner)["subscription_status"] == "comped":
+                        accounts.set_owner(DEMO_SLUG, old["id"])
+                flash(f"{email} already had an account, so it now has free access. Its password didn't change.")
         elif problem := accounts.password_problem(pw):
             flash(problem, "bad")
         elif not (u := accounts.create_unverified(email, pw)):

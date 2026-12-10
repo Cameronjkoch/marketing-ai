@@ -297,6 +297,21 @@ def test_admin_can_make_a_test_customer(env):
     assert accounts.get_by_email("boss@ravenmarkx.com")["subscription_status"] != "comped"
 
 
+def test_admin_can_give_an_existing_account_free_access(env):
+    shutil.copytree(ROOT_CLIENTS / "demo-hvac", config.CLIENTS_DIR / "demo-hvac")
+    accounts.update_user(accounts.create_unverified("nopay@x.com", "their own password")["id"], email_verified=1)
+    t = env["as"](None)
+    t.post("/login", data={"email": "nopay@x.com", "password": "their own password"})
+    r = t.get("/")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/billing")
+    assert "Pick a plan" in t.get("/billing").get_data(as_text=True)
+    env["as"](env["boss"]).post("/admin/test-account", data={"email": "nopay@x.com", "password": "", "demo": "1"})
+    u = accounts.get_by_email("nopay@x.com")
+    assert u["subscription_status"] == "comped" and not accounts.is_admin(u)
+    assert accounts.check_password("nopay@x.com", "their own password")  # password untouched
+    assert "Demo Comfort" in t.get("/").get_data(as_text=True)
+
+
 def test_unsubscribe_link_works_once_and_cant_be_forged(env, monkeypatch):
     monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
     b = brands.load("alpha")

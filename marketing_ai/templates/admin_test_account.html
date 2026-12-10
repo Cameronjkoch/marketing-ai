@@ -2,17 +2,17 @@
 {% block title %}Test account · Ravenmark{% endblock %}
 {% block body %}{% from "_icons.html" import icon %}
 <header class="page-head"><div class="lead"><div class="label">Admin</div><h1 style="margin-top:6px">Test customer account</h1>
-  <p>Make a customer account with free access, then sign in with it to see Ravenmark the way customers do. Only admins see this page.</p></div></header>
+  <p>Make a customer account with free access, then sign in with it to see Ravenmark the way customers do. Enter an email that already has an account to give that account free access instead. Only admins see this page.</p></div></header>
 
 <section class="card" style="max-width:520px">
   <form method="post" style="display:grid;gap:14px">
     <label class="field">Email <span class="soft" style="font-weight:400">tip: yourname+test@outlook.com still reaches your inbox</span>
       <input type="email" name="email" required autocomplete="off"></label>
-    <label class="field">Password <span class="soft" style="font-weight:400">at least {{ min_pw }} characters</span>
-      <input type="password" name="password" minlength="{{ min_pw }}" required autocomplete="new-password"></label>
+    <label class="field">Password <span class="soft" style="font-weight:400">at least {{ min_pw }} characters. Leave it blank for an account that already exists.</span>
+      <input type="password" name="password" minlength="{{ min_pw }}" autocomplete="new-password"></label>
     {% if demo_ok %}<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" name="demo" value="1" checked>
       Give it the Demo HVAC business, so there's something to look at</label>{% endif %}
-    <button class="btn primary" style="justify-self:start">{{ icon('plus', 15) }} Make test account</button>
+    <button class="btn primary" style="justify-self:start">{{ icon('plus', 15) }} Make or upgrade account</button>
   </form>
 </section>
 
