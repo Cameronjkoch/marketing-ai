@@ -274,11 +274,29 @@ def fixes(r: dict, limit: int = 3) -> list[dict]:
     for group in ("Technical setup", "Content readiness"):
         for s in scored["groups"][group]["signals"]:
             if s["points"] < s["max"]:
-                plain = next((v for k, v in PLAIN_FIXES.items() if s["label"].startswith(k)), None)
-                if plain:
-                    out.append({"title": plain[0], "how": plain[1], "lost": s["max"] - s["points"]})
+                key = next((k for k in PLAIN_FIXES if s["label"].startswith(k)), None)
+                if key:
+                    plain = PLAIN_FIXES[key]
+                    out.append({"key": key, "title": plain[0], "how": plain[1], "lost": s["max"] - s["points"]})
     out.sort(key=lambda f: -f["lost"])
     return out[:limit]
+
+
+# What Ravenmark itself drafts for a fix (see agents/visibility.py). Only fixes it really drafts are listed.
+RAVENMARK_DRAFTS = {
+    "Title and meta": "Ravenmark writes a new page title and description for you to approve.",
+    "Business schema": "Ravenmark writes that code for you, ready for your web person to paste in.",
+}
+
+
+def first_step(fixes_: list[dict]) -> str:
+    """One plain sentence on what Ravenmark would do first, based only on the website fixes found."""
+    if not fixes_:
+        return ""
+    top = fixes_[0]
+    line = f"If you joined, Ravenmark would start with fix 1 ({top['title']}), because it's the biggest gap we found on your site."
+    extra = RAVENMARK_DRAFTS.get(top.get("key", ""))
+    return f"{line} {extra}" if extra else line
 
 
 def fix_count(r: dict) -> int:

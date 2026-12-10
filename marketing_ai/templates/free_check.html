@@ -112,6 +112,7 @@
     <div class="card-head"><h2>{% if fixes %}{{ fixes|length }} quick fix{{ 'es' if fixes|length != 1 }} for your website{% else %}Your website{% endif %}</h2></div>
     {% if fixes %}
     <ol class="fixlist">{% for f in fixes %}<li><div><b>{{ f.title }}</b><p>{{ f.how }}</p></div></li>{% endfor %}</ol>
+    {% if first_step %}<p class="small" style="margin:12px 0 0">{{ first_step }}</p>{% endif %}
     {% else %}
     <p class="small muted" style="margin:0">Your homepage has the basics AI tools look for. The next step is getting other sites to mention you, like review sites and local directories.</p>
     {% endif %}

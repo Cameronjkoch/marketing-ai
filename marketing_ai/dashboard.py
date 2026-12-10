@@ -1226,7 +1226,9 @@ def free_check_view(check_id: str):
         return _free_page(step="email", fix_count=free_check.fix_count(r), **common)
     if r["status"] == "running":
         return _free_page(step="running", **common)
-    return _free_page(step="report", fixes=free_check.fixes(r), s=free_check.summary(r), **common)
+    fixes = free_check.fixes(r)
+    return _free_page(step="report", fixes=fixes, first_step=free_check.first_step(fixes),
+                      s=free_check.summary(r), **common)
 
 
 @app.post("/free-check/<check_id>")

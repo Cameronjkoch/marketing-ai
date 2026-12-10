@@ -177,3 +177,23 @@ def test_robots_txt_is_public_and_allows_free_check_and_signup(env):
     assert r.status_code == 200 and r.mimetype == "text/plain"
     body = r.get_data(as_text=True)
     assert "Allow: /free-check" in body and "Allow: /signup" in body and "Disallow: /" in body
+
+
+def test_report_says_what_ravenmark_would_do_first(env):
+    c = env["c"]
+    page_url = start(c)
+    c.post(page_url, data={"email": "x@y.com"})
+    page = c.get(page_url).get_data(as_text=True)
+    fixes = free_check.fixes(free_check.get(page_url.rsplit("/", 1)[1]))
+    assert fixes and f"Ravenmark would start with fix 1 ({fixes[0]['title']})" in page.replace("&#39;", "'")
+
+
+def test_first_step_only_claims_drafts_ravenmark_really_makes():
+    assert free_check.first_step([]) == ""
+    sitemap = free_check.first_step([{"key": "Sitemap", "title": "Add a list of your pages"}])
+    assert sitemap == ("If you joined, Ravenmark would start with fix 1 (Add a list of your pages), "
+                       "because it's the biggest gap we found on your site.")
+    title = free_check.first_step([{"key": "Title and meta", "title": "Fix how your site shows up in search results"}])
+    assert title.endswith("Ravenmark writes a new page title and description for you to approve.")
+    for line in (sitemap, title):
+        assert "—" not in line and ";" not in line and ":" not in line
