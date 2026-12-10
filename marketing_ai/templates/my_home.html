@@ -56,10 +56,10 @@
   {% if pending %}
     <span class="tile content">{{ icon('inbox', 22) }}</span>
     <div class="big">
-      <h2>{{ pending }} {{ 'post is' if pending == 1 else 'posts are' }} waiting for your approval</h2>
-      <p>Read them, fix anything you want, then approve. Nothing goes out until you say so.</p>
+      <h2>You have {{ pending }} {{ 'thing' if pending == 1 else 'things' }} ready this week</h2>
+      <p>Posts and emails we wrote for you. Each one has one button for the next step. Nothing goes out until you say so.</p>
     </div>
-    <a class="btn primary lg" href="{{ url_for('index', client=b.slug) }}">Look them over {{ icon('arrow', 15) }}</a>
+    <a class="btn primary lg" href="{{ url_for('week') }}">Open this week {{ icon('arrow', 15) }}</a>
   {% elif job_running %}
     <span class="tile ads">{{ icon('clock', 22) }}</span>
     <div class="big">
@@ -78,7 +78,7 @@
     <span class="tile green">{{ icon('check', 22) }}</span>
     <div class="big">
       <h2>You're all caught up</h2>
-      <p>Your next batch can be made on <b>{{ next_run.strftime('%A, %B %d').replace(' 0', ' ') }}</b>. Approved posts are on your <a href="{{ url_for('scheduled_page') }}">calendar</a>.</p>
+      <p>Your next batch can be made on <b>{{ next_run.strftime('%A, %B %d').replace(' 0', ' ') }}</b>. Everything you finished is under Done on <a href="{{ url_for('week') }}">This week</a>.</p>
     </div>
   {% else %}
     <span class="tile content">{{ icon('play', 22) }}</span>
@@ -91,10 +91,10 @@
 </section>
 
 <div class="quick">
-  <a class="c-orange rv" href="{{ url_for('index', client=b.slug) }}" style="animation-delay:30ms"><span class="tile content">{{ icon('inbox', 18) }}</span>
-    <span><b>{{ pending or 0 }}</b><span class="t">to approve</span></span></a>
-  <a class="c-violet rv" href="{{ url_for('scheduled_page') }}" style="animation-delay:60ms"><span class="tile ads">{{ icon('clock', 18) }}</span>
-    <span><b>{{ scheduled_total or 0 }}</b><span class="t">on your calendar</span></span></a>
+  <a class="c-orange rv" href="{{ url_for('week') }}" style="animation-delay:30ms"><span class="tile content">{{ icon('inbox', 18) }}</span>
+    <span><b>{{ pending or 0 }}</b><span class="t">to do this week</span></span></a>
+  <a class="c-violet rv" href="{{ url_for('week') }}#sending" style="animation-delay:60ms"><span class="tile ads">{{ icon('clock', 18) }}</span>
+    <span><b>{{ scheduled_total or 0 }}</b><span class="t">emails sending soon</span></span></a>
   <a class="c-aqua rv" href="#geo" style="animation-delay:90ms"><span class="tile visibility">{{ icon('globe', 18) }}</span>
     <span><b>{{ geo.score if geo else '?' }}{% if geo %}<small style="font-size:13px;font-weight:500;color:var(--soft)"> / 100</small>{% endif %}</b><span class="t">AI score</span></span></a>
   <a class="c-green rv" href="#email" style="animation-delay:120ms"><span class="tile green">{{ icon('send', 18) }}</span>

@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}This week · Ravenmark{% endblock %}
+{% block body %}{% from "_icons.html" import icon %}
+<style>
+  .wk-head { margin-bottom: 20px; }
+  .wk-head h1 { margin: 4px 0 6px; }
+  .wk-head p { margin: 0; color: var(--mute); font-size: 15px; max-width: 640px; line-height: 1.5; }
+  .wk-sec { margin: 26px 0 12px; display: flex; gap: 10px; align-items: center; }
+  .wk-sec h2 { margin: 0; font-size: 18px; }
+  .wk-sec .n { font-size: 13px; color: var(--soft); }
+  .item { padding: 22px; display: grid; gap: 14px; margin-bottom: 14px; scroll-margin-top: 20px; }
+  .item.social { border-left: 4px solid var(--accent); }
+  .item.email { border-left: 4px solid var(--violet); }
+  .item.website { border-left: 4px solid var(--aqua); }
+  .item .top { display: flex; gap: 12px; align-items: center; }
+  .item .top .what { flex: 1; }
+  .item .top b { display: block; font-size: 16px; }
+  .item .top small { color: var(--mute); font-size: 13.5px; }
+  .tile.green { background: var(--good-soft); color: var(--good); }
+  .item .text { white-space: pre-wrap; font-size: 15px; line-height: 1.55; background: var(--wash); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; max-height: 340px; overflow: auto; }
+  .item .subject { font-weight: 600; margin-bottom: 6px; }
+  .item .hint { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+  .item .hint .i { color: var(--violet); flex: none; margin-top: 1px; }
+  .check { background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+  .check b { display: block; margin-bottom: 4px; }
+  .check ul { margin: 4px 0 0; padding-left: 18px; }
+  .acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .acts .btn.big { font-size: 15px; padding: 0 18px; height: 42px; }
+  .acts .spacer { flex: 1; }
+  .acts .mini { background: none; border: 0; color: var(--mute); font-size: 13.5px; cursor: pointer; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
+  .acts .mini:hover { color: var(--ink); }
+  .when { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .when input { width: auto; }
+  details.edit summary { list-style: none; }
+  details.edit summary::-webkit-details-marker { display: none; }
+  details.edit[open] { background: var(--wash); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  details.edit textarea { min-height: 180px; }
+  details.test { font-size: 13.5px; color: var(--mute); }
+  details.test summary { cursor: pointer; }
+  .row { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--panel); }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .grow b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .grow small { color: var(--mute); font-size: 13px; }
+  .row form { margin: 0; }
+  .allset { text-align: center; padding: 40px 20px; }
+  .allset .tile { width: 52px; height: 52px; border-radius: 14px; margin: 0 auto 12px; }
+</style>
+
+<header class="wk-head">
+  <div class="label">{{ b.name }}</div>
+  <h1>This week</h1>
+  <p>We wrote these for you. Nothing goes out until you say so. Each one has one button that does the next step.</p>
+</header>
+
+{% if not todo and not sending and not done %}
+<section class="card allset">
+  <span class="tile content">{{ icon('play', 24) }}</span>
+  <h2 style="margin:0 0 6px">Nothing here yet</h2>
+  <p class="muted" style="margin:0 0 16px">Go to Home and click Make my marketing. Your posts and emails show up here in about 5 to 10 minutes.</p>
+  <a class="btn primary" href="{{ url_for('home') }}">Go to Home</a>
+</section>
+{% elif not todo %}
+<section class="card allset">
+  <span class="tile green">{{ icon('check', 24) }}</span>
+  <h2 style="margin:0 0 6px">You're all done for this week</h2>
+  <p class="muted" style="margin:0">Nice work. Your next batch will be ready next week.</p>
+</section>
+{% endif %}
+
+{% for d in todo %}
+{% if loop.first or loop.previtem.group != d.group %}
+<div class="wk-sec">
+  {% if d.group == 'email' %}<span class="tile ads">{{ icon('send', 16) }}</span><h2>Email your customers</h2>
+  {% elif d.group == 'social' %}<span class="tile content">{{ icon('content', 16) }}</span><h2>Post on social media</h2>
+  {% else %}<span class="tile visibility">{{ icon('globe', 16) }}</span><h2>Fix on your website</h2>{% endif %}
+  <span class="n">{{ todo|selectattr('group', 'equalto', d.group)|list|length }}</span>
+</div>
+{% endif %}
+
+<section class="card item {{ d.group }} rv" id="d{{ d.id }}">
+  <div class="top">
+    {% if d.group == 'email' %}<span class="tile ads">{{ icon('send', 18) }}</span>
+    {% elif d.group == 'social' %}<span class="tile content">{{ icon('content', 18) }}</span>
+    {% else %}<span class="tile visibility">{{ icon('globe', 18) }}</span>{% endif %}
+    <div class="what">
+      {% if d.group == 'email' %}<b>An email to {{ contact_count }} {{ 'person' if contact_count == 1 else 'people' }} on your list</b>
+        <small>{{ 'Add your customer list on Home first.' if not contact_count else 'We send it for you on the day you pick.' }}</small>
+      {% elif d.group == 'social' %}<b>{{ 'A video for ' ~ d.app[0] if 'reel' in d.kind else ('A post for ' ~ d.app[0] if d.app else 'A social post') }}</b>
+        <small>{% if d.meta.suggested_day %}Best day to post: {{ d.meta.suggested_day }}{% else %}Post it any day this week{% endif %}</small>
+      {% else %}<b>A quick change to your website</b><small>Helps Google and AI apps find you. Send it to whoever runs your site, or do it yourself.</small>{% endif %}
+    </div>
+  </div>
+
+  <div class="text" data-copy-src>{% if d.group == 'email' %}<div class="subject">Subject: {{ d.title }}</div>{% endif %}{{ d.body }}</div>
+
+  {% if d.group == 'social' and (d.meta.visual or d.meta.image_idea) %}
+  <div class="hint"><span class="i">{{ icon('eye', 16) }}</span><span><b>{{ 'What to film' if 'reel' in d.kind else 'Photo idea' }}:</b> {{ d.meta.visual or d.meta.image_idea }}</span></div>
+  {% endif %}
+
+  {% if d.blanks %}
+  <div class="check"><b>Fill in the parts in [brackets] first</b>We left those blank because your website didn't say. Click "Change it" to fill them in.</div>
+  {% endif %}
+  {% if d.meta.claims %}
+  <div class="check"><b>Check {{ 'this line' if d.meta.claims|length == 1 else 'these lines' }} before it goes out</b>We couldn't confirm {{ 'it' if d.meta.claims|length == 1 else 'them' }} from your website. Fix or remove {{ 'it' if d.meta.claims|length == 1 else 'them' }} if {{ "it's" if d.meta.claims|length == 1 else "they're" }} not right.
+    <ul>{% for c in d.meta.claims %}{% set parts = c.split('": ', 1) if c.startswith('"') else [] %}<li>{% if parts|length == 2 %}"{{ parts[0][1:] }}"{% else %}{{ c }}{% endif %}</li>{% endfor %}</ul></div>
+  {% endif %}
+
+  {# ---------- The one main action ---------- #}
+  {% if d.group == 'email' %}
+  <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}" style="display:grid;gap:12px">
+    {% if d.sched.blockers %}<div class="check"><b>Before it can send</b><ul>{% for p in d.sched.blockers %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+    {% if d.meta.claims %}<label class="when"><input type="checkbox" name="claims_ok" value="1"> I checked the lines above</label>{% endif %}
+    <div class="acts">
+      <span class="when">Send on <input type="datetime-local" name="when" value="{{ default_when }}" aria-label="Send day and time"></span>
+      <button class="btn primary big" name="action" value="send" {% if d.sched.blockers %}disabled{% endif %}>{{ icon('send', 16) }} Send it</button>
+    </div>
+  </form>
+  {% elif d.group == 'social' %}
+  <div class="acts">
+    <button class="btn primary big" type="button" onclick="copyOpen(this, {{ d.app[1]|tojson if d.app else 'null' }})" {% if d.blanks %}disabled title="Fill in the [brackets] first"{% endif %}>
+      {{ icon('copy', 16) }} {{ 'Copy and open ' ~ d.app[0] if d.app else 'Copy the text' }}</button>
+    <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="btn approve big" name="action" value="posted">{{ icon('check', 16) }} I posted it</button></form>
+  </div>
+  {% else %}
+  <div class="acts">
+    <button class="btn primary big" type="button" onclick="copyOpen(this, null)">{{ icon('copy', 16) }} Copy the steps</button>
+    <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="btn approve big" name="action" value="posted">{{ icon('check', 16) }} It's done</button></form>
+  </div>
+  {% endif %}
+
+  {# ---------- Small extras: change it, skip it, test ---------- #}
+  <div class="acts">
+    <details class="edit" style="flex:1 1 100%">
+      <summary class="acts"><span class="mini">Change it</span>
+        <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}" style="display:inline"><button class="mini" name="action" value="skip" onclick="return confirm('Skip this one? It won\'t come back.')">Skip this one</button></form>
+      </summary>
+      <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}" style="display:grid;gap:10px;margin-top:10px">
+        {% if d.group == 'email' %}<label class="field">Subject<input name="title" value="{{ d.title }}"></label>{% else %}<input type="hidden" name="title" value="{{ d.title }}">{% endif %}
+        <label class="field">{{ 'Email' if d.group == 'email' else 'Text' }}<textarea name="body">{{ d.body }}</textarea></label>
+        <button class="btn primary" name="action" value="save" style="justify-self:start">{{ icon('save', 15) }} Save changes</button>
+      </form>
+    </details>
+  </div>
+  {% if d.group == 'email' %}
+  <details class="test"><summary>Send me a test first</summary>
+    <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}" class="acts" style="margin-top:8px">
+      <input type="email" name="test_to" value="{{ me.email if me else '' }}" required aria-label="Your email" style="max-width:280px">
+      <button class="btn" name="action" value="test">{{ icon('send', 14) }} Send test</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if sending %}
+<div class="wk-sec" id="sending"><span class="tile ads">{{ icon('clock', 16) }}</span><h2>Sending soon</h2></div>
+{% for d in sending %}
+<div class="row" id="d{{ d.id }}">
+  <span class="tile ads">{{ icon('send', 16) }}</span>
+  <div class="grow"><b>{{ d.title }}</b><small>{{ 'Sending now' if d.status == 'sending' else 'Goes out ' ~ d.scheduled_for.replace('T', ' at ') }}</small></div>
+  {% if d.status == 'scheduled' %}<form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="btn ghost" name="action" value="undo">Don't send</button></form>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+{% if done %}
+<div class="wk-sec"><span class="tile green">{{ icon('check', 16) }}</span><h2>Done</h2></div>
+{% for d in done %}
+<div class="row">
+  <span class="tile green">{{ icon('check', 16) }}</span>
+  <div class="grow"><b>{{ d.title }}</b><small>{{ 'Emailed' if d.group == 'email' else ('Posted' if d.group == 'social' else 'Fixed') }}{% if d.sent_at %} {{ d.sent_at[:10] }}{% endif %}</small></div>
+  {% if d.group != 'email' %}<form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="mini" name="action" value="undo" style="background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline">Undo</button></form>{% endif %}
+</div>
+{% endfor %}
+{% endif %}
+
+<script>
+  function copyOpen(btn, url) {
+    const box = btn.closest(".item").querySelector("[data-copy-src]");
+    const text = box.innerText.replace(/^Subject: .*\n/, "");
+    const win = url ? window.open("about:blank", "_blank") : null;  // open now so pop-up blockers allow it
+    navigator.clipboard.writeText(text).then(() => {
+      const old = btn.innerHTML;
+      btn.textContent = url ? "Copied. Paste it in the new tab" : "Copied";
+      setTimeout(() => (btn.innerHTML = old), 2500);
+      if (win) win.location = url;
+    }, () => { if (win) win.close(); alert("Couldn't copy. Select the text and copy it yourself."); });
+  }
+</script>
+{% endblock %}

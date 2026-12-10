@@ -499,7 +499,8 @@ def _globals():
     mine = set(my_clients())
     return {"all_clients": sorted(mine), "agents": AGENT_LABELS,
             "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client"),
-            "pending_total": sum(1 for d in store.list_drafts(status="pending") if d["client"] in mine), "mock": config.mock_mode(),
+            "pending_total": (sum(1 for d in store.list_drafts(status="pending") if d["client"] in mine) if g.admin
+                              else (week_todo_count(sorted(mine)[0]) if mine else 0)), "mock": config.mock_mode(),
             "scheduled_total": sum(1 for d in store.list_scheduled() if d["client"] in mine),
             "login_enabled": not open_locally(), "is_admin": g.admin, "me": g.user, "solo": not g.admin,
             "biz": (brands.load(sorted(mine)[0]) if (not g.admin and mine) else None),
@@ -664,8 +665,118 @@ def home():
     )
 
 
+# ---------- Customer "This week": one card per thing, one obvious button each ----------
+
+SOCIAL_APPS = {"instagram": ("Instagram", "https://www.instagram.com/"),
+               "linkedin": ("LinkedIn", "https://www.linkedin.com/feed/"),
+               "facebook": ("Facebook", "https://www.facebook.com/")}
+WEBSITE_KINDS = ("seo_fix",)
+HIDDEN_FROM_CUSTOMERS = ("ads",)  # running ads is its own skill; added back later as a done-for-you upgrade
+
+
+def _week_group(d: dict) -> str | None:
+    if d["agent"] in HIDDEN_FROM_CUSTOMERS or d["kind"] in mailer.ONE_TO_ONE:
+        return None
+    if mailer.is_email(d):
+        return "email"
+    if d["kind"] in WEBSITE_KINDS:
+        return "website"
+    if d["agent"] == "content":
+        return "social"
+    return None  # reports (SEO audit, AI report) live on Home
+
+
+def week_items(slug: str) -> list[dict]:
+    out = []
+    for d in store.list_drafts(client=slug):
+        grp = _week_group(d)
+        if not grp or d["status"] == "rejected":
+            continue
+        d["group"] = grp
+        d["app"] = next((v for k, v in SOCIAL_APPS.items() if d["kind"].startswith(k)), None)
+        d["blanks"] = "[CONFIRM" in d["body"] or "[CONFIRM" in d["title"]
+        out.append(d)
+    return out
+
+
+def week_todo_count(slug: str) -> int:
+    return sum(1 for d in week_items(slug) if d["status"] in ("pending", "approved"))
+
+
+@app.get("/week")
+def week():
+    mine = my_clients()
+    if g.admin or not mine:
+        return redirect(url_for("index"))
+    slug = mine[0]
+    b = brands.load(slug)
+    items = week_items(slug)
+    todo = [d for d in items if d["status"] in ("pending", "approved")]
+    order = {"email": 0, "social": 1, "website": 2}
+    todo.sort(key=lambda d: (order[d["group"]], d["id"]))
+    for d in todo:
+        if d["group"] == "email":
+            d["sched"] = _schedule_info(d, {d["client"]: b})
+    sending = [d for d in items if d["status"] in ("scheduled", "sending")]
+    done = sorted((d for d in items if d["status"] == "posted"), key=lambda d: d.get("sent_at") or "", reverse=True)[:12]
+    return render_template("week.html", b=b, todo=todo, sending=sending, done=done, default_when=_default_when(),
+                           contact_count=len(mailer.contacts(b)))
+
+
+@app.post("/week/<int:draft_id>")
+def week_action(draft_id: int):
+    d = store.get(draft_id) or abort(404)
+    action = request.form.get("action", "")
+    back = redirect(url_for("week") + f"#d{draft_id}")
+    b = brands.load(d["client"])
+    if action == "save":
+        store.update(draft_id, body=request.form.get("body", d["body"]), title=request.form.get("title", d["title"]))
+        if d["status"] in ("scheduled", "approved"):
+            store.unschedule(draft_id, "pending")
+            flash("Saved. It's back in your list, so send it again when it looks right.")
+        else:
+            flash("Saved your changes.")
+    elif action == "posted":
+        store.mark_posted(draft_id)
+        flash("Nice. Moved to Done.")
+    elif action == "skip":
+        store.unschedule(draft_id, "rejected") if d["status"] == "scheduled" else store.update(draft_id, status="rejected")
+        flash("Skipped. It won't come back.")
+    elif action == "undo":
+        store.unschedule(draft_id, "pending")
+        flash("Moved back to your list.")
+    elif action == "test":
+        try:
+            log = mailer.send_test(d, b, request.form.get("test_to", ""))
+            flash("Sending isn't switched on yet, so the test was saved, not sent." if log["mode"] == "dry run"
+                  else f"Test sent to {request.form.get('test_to')}. Check your inbox.")
+        except Exception as e:
+            flash(f"The test didn't send. {e}", "bad")
+    elif action == "send":
+        when = request.form.get("when", "")
+        problems = mailer.blockers(d, b)
+        if d["meta"].get("claims") and not request.form.get("claims_ok"):
+            problems.append("Tick the box to say you checked the lines we couldn't confirm.")
+        try:
+            when_dt = datetime.fromisoformat(when)
+        except ValueError:
+            problems.append("Pick a day and time.")
+        if problems:
+            flash("Not sent yet. " + " ".join(problems), "bad")
+        else:
+            if d["status"] == "pending":
+                store.update(draft_id, status="approved")
+            store.schedule(draft_id, when[:16])
+            flash(f"Done. It goes to your list {when_dt:%A, %B %d at %I:%M %p}.".replace(" 0", " "))
+    else:
+        abort(400)
+    return back
+
+
 @app.get("/drafts")
 def index():
+    if not g.admin and request.endpoint == "index" and my_clients():
+        return redirect(url_for("week"))
     f = {k: request.args.get(k) or None for k in ("client", "agent", "status")}
     if "status" not in request.args:
         f["status"] = "pending"
@@ -841,7 +952,7 @@ def client(slug: str):
         voice=b.voice(),
         runs=store.list_runs(slug),
         next_run=_next_allowed(store.list_runs(slug, limit=1)[0]["created_at"] if store.list_runs(slug, limit=1) else None, RUN_EVERY),
-        pending=len(store.list_drafts(client=slug, status="pending")),
+        pending=len(store.list_drafts(client=slug, status="pending")) if g.admin else week_todo_count(slug),
         sender=mailer.sender(b), smtp=mailer.smtp_settings(),
         track=tracking.settings(b), track_cost=tracking.estimate(b), days=tracking.DAYS,
         track_next=tracking.next_slot(tracking.settings(b)), track_due=tracking.is_due(b),

@@ -69,8 +69,9 @@ def test_customer_sees_only_their_business(env):
     c = env["as"](env["alice"])
     assert c.get("/client/alpha").status_code == 200
     assert c.get("/client/beta").status_code == 404
-    page = c.get("/drafts?status=").get_data(as_text=True)
-    assert "ALPHA SECRET" in page and "BETA SECRET" not in page
+    assert c.get("/drafts?status=").headers["Location"].endswith("/week")  # customers get the simple page
+    page = c.get("/week").get_data(as_text=True)
+    assert "alpha body" in page and "beta body" not in page
     assert c.get("/drafts?client=beta").status_code == 404
     home = c.get("/").get_data(as_text=True)
     assert "/client/alpha" in home and "/client/beta" not in home
@@ -305,13 +306,13 @@ def test_admin_can_give_an_existing_account_free_access(env):
     r = t.get("/")
     assert r.status_code == 302 and r.headers["Location"].endswith("/billing")
     page = t.get("/billing").get_data(as_text=True)
-    assert "Pick a plan" in page and "Approve posts" not in page and "Calendar" not in page  # no tabs until they pay
+    assert "Pick a plan" in page and "This week" not in page and "Calendar" not in page  # no tabs until they pay
     env["as"](env["boss"]).post("/admin/test-account", data={"email": "nopay@x.com", "password": "", "demo": "1"})
     u = accounts.get_by_email("nopay@x.com")
     assert u["subscription_status"] == "comped" and not accounts.is_admin(u)
     assert accounts.check_password("nopay@x.com", "their own password")  # password untouched
     home = t.get("/").get_data(as_text=True)
-    assert "Demo Comfort" in home and "Approve posts" in home and "Calendar" in home  # tabs open once paid
+    assert "Demo Comfort" in home and "This week" in home and "Add your business" not in home  # tabs open once paid
 
 
 def test_unsubscribe_link_works_once_and_cant_be_forged(env, monkeypatch):
@@ -337,3 +338,36 @@ def test_customer_saving_list_keeps_unsubscribes(env):
         "contacts": "gone@x.com\nnew@x.com, New", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
     assert [c["email"] for c in mailer.contacts(b)] == ["new@x.com"]
     assert "gone@x.com" in mailer.unsubscribed(b)
+
+
+def test_this_week_page_one_button_each(env):
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "ads", "r3", [{"kind": "meta_ad", "title": "AD HIDDEN", "body": "ad body"}])
+    store.add_drafts("alpha", "content", "r3", [{"kind": "instagram_carousel", "title": "IG", "body": "ig body [CONFIRM: phone]"},
+                                                {"kind": "newsletter", "title": "Fall news", "body": "Hello {first_name}"}])
+    ids = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    page = a.get("/week").get_data(as_text=True)
+    assert "ad body" not in page                                       # ads hidden from customers
+    assert "Copy and open LinkedIn" in page and "Copy and open Instagram" in page
+    assert "Fill in the parts in [brackets] first" in page             # placeholder warning
+    assert "Send it" in page and "I posted it" in page
+    # posted -> Done; skip -> gone
+    a.post(f"/week/{ids['ALPHA SECRET']}", data={"action": "posted"})
+    assert store.get(ids["ALPHA SECRET"])["status"] == "posted"
+    a.post(f"/week/{ids['IG']}", data={"action": "skip"})
+    assert store.get(ids["IG"])["status"] == "rejected"
+    # email with no list can't send, and stays in the list
+    r = a.post(f"/week/{ids['Fall news']}", data={"action": "send", "when": "2030-01-02T09:00"}, follow_redirects=True)
+    assert "Not sent yet" in r.get_data(as_text=True) and store.get(ids["Fall news"])["status"] == "pending"
+    # with a list and address it schedules in one click
+    b = brands.load("alpha")
+    mailer.save_contacts(b, "pat@x.com, Pat", "")
+    a.post(f"/client/alpha/email", data={"contacts": "pat@x.com, Pat", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
+    a.post(f"/week/{ids['Fall news']}", data={"action": "send", "when": "2030-01-02T09:00"})
+    d = store.get(ids["Fall news"])
+    assert d["status"] == "scheduled" and d["scheduled_for"] == "2030-01-02T09:00"
+    # editing after it's scheduled pulls it back for another look
+    a.post(f"/week/{ids['Fall news']}", data={"action": "save", "title": "Fall news", "body": "Hi {first_name}"})
+    assert store.get(ids["Fall news"])["status"] == "pending"
+    # another customer can't touch it
+    assert env["as"](env["bob"]).post(f"/week/{ids['Fall news']}", data={"action": "skip"}).status_code == 404

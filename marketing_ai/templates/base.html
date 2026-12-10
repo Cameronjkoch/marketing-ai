@@ -222,10 +222,15 @@
     <nav class="navlist" aria-label="Main">
       {% if paid %}
       <a href="{{ url_for('home') }}" class="{% if request.endpoint == 'home' %}on{% endif %}">{{ icon('home') }} Home</a>
+      {% if solo %}
+      <a href="{{ url_for('week') }}" class="{% if request.endpoint == 'week' %}on{% endif %}">
+        {{ icon('inbox') }} This week {% if pending_total %}<span class="count">{{ pending_total }}</span>{% endif %}</a>
+      {% else %}
       <a href="{{ url_for('index', client=current_client) }}" class="{% if request.endpoint == 'index' %}on{% endif %}">
-        {{ icon('inbox') }} {{ 'Approve posts' if solo else 'Review queue' }} {% if pending_total %}<span class="count">{{ pending_total }}</span>{% endif %}</a>
+        {{ icon('inbox') }} Review queue {% if pending_total %}<span class="count">{{ pending_total }}</span>{% endif %}</a>
       <a href="{{ url_for('scheduled_page') }}" class="{% if request.endpoint == 'scheduled_page' %}on{% endif %}">
-        {{ icon('clock') }} {{ 'Calendar' if solo else 'Scheduled' }} {% if scheduled_total %}<span class="count">{{ scheduled_total }}</span>{% endif %}</a>
+        {{ icon('clock') }} Scheduled {% if scheduled_total %}<span class="count">{{ scheduled_total }}</span>{% endif %}</a>
+      {% endif %}
       {% if current_client and not solo %}
       <a href="{{ url_for('client', slug=current_client) }}" class="{% if request.endpoint in ('client', 'doc', 'voice_page') %}on{% endif %}">
         {{ icon('grid') }} Overview</a>
