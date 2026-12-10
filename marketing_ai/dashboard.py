@@ -119,6 +119,7 @@ def _gatekeeper():
     if request.endpoint in ADMIN_ONLY:
         abort(404)
     if request.endpoint not in NO_PLAN_ENDPOINTS and not accounts.has_access(g.user):
+        flash("Pick a plan below to open the rest of Ravenmark.", "bad")
         return redirect(url_for("billing_page"))
     # Ownership: every route that names a business, draft or job checks it here, in one place.
     args = request.view_args or {}
