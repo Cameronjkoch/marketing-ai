@@ -65,12 +65,12 @@ Run `TZ=America/Chicago date +%H` and use the first match:
 ### SOCIAL (twice a day)
 Make 1 Instagram draft and 1 LinkedIn draft for Ravenmark's own accounts.
 - Read LEARNINGS.md first. Rotate topics, and don't repeat anything from the last 14 days of LOG.md
-- Good topics: what AI assistants say when someone asks for "the best X in Fort Worth", why made-up facts in AI marketing are a real risk, a plain tip a local owner can do today (Google profile, FAQ page, site title), how the free check works, and building Ravenmark in public
+- Good topics: what AI assistants say when someone asks for "the best X in <city>", why made-up facts in AI marketing are a real risk, a plain tip a local owner can do today (Google profile, FAQ page, site title), how the free check works, and building Ravenmark in public
 - Any stat about the industry needs a real source URL in `meta.sources`. Otherwise drop the stat
 - Instagram gets a strong first line, under 150 words, 3 to 5 hashtags, and an `image_idea`. LinkedIn gets 80 to 200 words with a story or a concrete observation and at most 2 hashtags
 
 ### OUTREACH (three times a day)
-Write 5 one-to-one emails to small local businesses in Dallas-Fort Worth that would benefit from Ravenmark. Good targets are HVAC, plumbing, roofing, dental, med spa, law, landscaping, auto repair and restaurants.
+Write 5 one-to-one emails to small local businesses anywhere in the United States that would benefit from Ravenmark. Good targets are HVAC, plumbing, roofing, dental, med spa, law, landscaping, auto repair and restaurants. Rotate cities and states each run, and check LOG.md so you spread out instead of hitting one town. US only, because Canada, the UK and the EU require consent before a cold marketing email.
 1. Use web search to find businesses with their own website and a public email address on it. Never guess an address pattern like info@. Skip big chains and franchises, and skip anyone whose site says no solicitation.
 2. Read their site. Find one specific, true and useful observation, such as no FAQ page, a missing page title, or services not listed.
 3. Write 70 to 120 words. Say who you are (Ravenmark, a new Fort Worth AI marketing service), give the observation, and offer the free check link. End with a soft question. Use no attachments, no prices and no fake familiarity.
