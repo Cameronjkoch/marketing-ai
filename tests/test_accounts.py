@@ -371,3 +371,34 @@ def test_this_week_page_one_button_each(env):
     assert store.get(ids["Fall news"])["status"] == "pending"
     # another customer can't touch it
     assert env["as"](env["bob"]).post(f"/week/{ids['Fall news']}", data={"action": "skip"}).status_code == 404
+
+
+def test_jobs_wait_in_line_instead_of_being_refused(env):
+    import threading
+    import time
+    from flask import g
+    dash = env["app"]
+    gate = threading.Event()
+    with dash.app.test_request_context():
+        g.admin, g.user = False, env["alice"]
+        first = dash._start_job("first", lambda log: gate.wait(5), "/")
+        g.user = env["bob"]
+        second = dash._start_job("second", lambda log: log("ran"), "/")
+        g.user = env["alice"]  # one active job per customer, so a double click can't pile up paid work
+        with pytest.raises(Exception) as e:
+            dash._start_job("again", lambda log: None, "/")
+        assert getattr(e.value, "code", None) == 409
+    for _ in range(50):
+        if dash._jobs[first]["status"] == "running":
+            break
+        time.sleep(0.02)
+    assert dash._jobs[second]["status"] == "queued"
+    page = env["as"](env["bob"]).get(f"/job/{second}").get_data(as_text=True)
+    assert "Waiting in line" in page
+    gate.set()
+    for _ in range(100):
+        if dash._jobs[second]["status"] == "done":
+            break
+        time.sleep(0.02)
+    assert dash._jobs[first]["status"] == "done" and dash._jobs[second]["status"] == "done"
+    assert dash._jobs[second]["log"] == ["ran"]

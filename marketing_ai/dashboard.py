@@ -462,21 +462,25 @@ def growth_status():
 
 AGENT_LABELS = {"visibility": "Visibility", "content": "Content", "ads": "Ads"}
 
-# Background jobs (onboarding, agent runs). One at a time so cost tracking stays per job.
+# Background jobs (onboarding, agent runs). They run one at a time so cost tracking stays per job.
+# A job that arrives while another is running waits in line ("queued") instead of being refused.
 _jobs: dict[str, dict] = {}
 _job_lock = threading.Lock()
+ACTIVE = ("queued", "running")
 
 
 def _start_job(title: str, fn, done_url: str) -> str:
-    if any(j["status"] == "running" for j in _jobs.values()):
-        abort(409, "Ravenmark is finishing another job. Try again in a minute or two.")
+    owner = None if g.admin else g.user["id"]
+    if owner is not None and any(j["status"] in ACTIVE and j.get("owner") == owner for j in _jobs.values()):
+        abort(409, "You already have a job in progress. It will be ready soon.")
     job_id = uuid.uuid4().hex[:8]
-    job = {"id": job_id, "title": title, "status": "running", "log": [], "done_url": done_url, "error": "",
-           "owner": None if g.admin else g.user["id"]}
+    job = {"id": job_id, "title": title, "status": "queued", "log": [], "done_url": done_url, "error": "",
+           "owner": owner}
     _jobs[job_id] = job
 
     def target():
         with _job_lock:
+            job["status"] = "running"
             try:
                 result = fn(job["log"].append)
                 if callable(done_url):
@@ -941,7 +945,7 @@ def client(slug: str):
     if history:  # older snapshots may list the client itself among the "others"
         for a in history[-1]["detail"].get("answers", []):
             a["businesses"] = [x for x in a.get("businesses") or [] if not geo._mentioned(b, x, [])]
-    job_running = next((j["id"] for j in _jobs.values() if j["status"] == "running"
+    job_running = next((j["id"] for j in _jobs.values() if j["status"] in ACTIVE
                         and j.get("owner") == (g.user or {}).get("id") and not g.admin), None)
     return render_template(
         "client.html" if g.admin else "my_home.html",
