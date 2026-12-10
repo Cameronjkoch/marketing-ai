@@ -2,6 +2,7 @@
 
 Top unchecked item gets built next. REVIEW re-ranks this daily. Cameron can add or reorder anything.
 
+- [x] (BUILD 2026-12-10 05:41) robots.txt check behind the free check's "AI crawlers allowed" score missed lowercase bot names (`User-agent: gptbot`) and called a bot blocked by `User-agent: *` even when the site gave it its own group that allows it. Match names in any case, let a bot's own group win, add a test.
 - [x] (BUILD 2026-12-10 04:41) Growth API let two outreach drafts to the same address in one POST both through (already_contacted only checked the database). Dedupe within the call too, case-insensitive, and add a test.
 - [x] (BUILD 2026-12-10 03:41) Site check report (/check/<id>, admin) says answers came from "Claude with live web search", but geo.py only asks a ChatGPT model on Azure. Name the AI from the answers themselves and add a test.
 - [ ] (QA 2026-12-09 22:41) Every stranger on https://app.ravenmarkx.com/login sees an "Admin password" box and a "Sign in as admin" button (login.html shows it whenever APP_PASSWORD is set). It looks odd to customers and invites guessing. Hide it behind a non-public path or query flag. Touches sign-in handling, so BUILD can't do this. Cameron's call.

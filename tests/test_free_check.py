@@ -197,3 +197,18 @@ def test_first_step_only_claims_drafts_ravenmark_really_makes():
     assert title.endswith("Ravenmark writes a new page title and description for you to approve.")
     for line in (sitemap, title):
         assert "—" not in line and ";" not in line and ":" not in line
+
+
+def test_robots_check_matches_bot_names_in_any_case_and_respects_own_group():
+    blocked = site_audit._blocked_ai_crawlers
+    # Lowercase bot names still count (RFC 9309 says matching ignores case)
+    assert blocked("User-agent: gptbot\nDisallow: /\n") == ["GPTBot"]
+    # Everyone blocked means every AI crawler is blocked
+    assert blocked("User-agent: *\nDisallow: /\n") == sorted(site_audit.AI_CRAWLERS)
+    # A bot's own group wins over "*", so GPTBot is allowed here
+    robots = "User-agent: *\nDisallow: /\n\nUser-agent: GPTBot\nAllow: /\n"
+    assert "GPTBot" not in blocked(robots)
+    assert "ClaudeBot" in blocked(robots)
+    # Two names sharing one group are both blocked, and a partial path is not a full block
+    assert blocked("User-agent: ClaudeBot\nUser-agent: PerplexityBot\nDisallow: /\n") == ["ClaudeBot", "PerplexityBot"]
+    assert blocked("User-agent: *\nDisallow: /admin\n") == []

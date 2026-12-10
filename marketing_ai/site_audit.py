@@ -154,20 +154,35 @@ def _schema_types(blocks: list[str]) -> list[str]:
 
 
 def _blocked_ai_crawlers(robots: str) -> list[str]:
-    """Rough check for AI crawlers disallowed from the whole site."""
-    blocked, agents, in_rules = [], [], False
+    """Rough check for AI crawlers disallowed from the whole site.
+
+    Bot names match in any letter case (RFC 9309), and a bot's own group wins over
+    "User-agent: *", the way real crawlers read the file."""
+    groups, agents, rules, in_rules = {}, [], [], False
+
+    def close():
+        for a in agents:
+            groups.setdefault(a, []).extend(rules)
+
     for line in robots.splitlines():
         key, _, value = line.split("#")[0].partition(":")
         key, value = key.strip().lower(), value.strip()
         if key == "user-agent":
             if in_rules:  # a new group starts
-                agents, in_rules = [], False
-            agents.append(value)
+                close()
+                agents, rules, in_rules = [], [], False
+            agents.append(value.lower())
         elif key in ("disallow", "allow"):
             in_rules = True
-            if key == "disallow" and value == "/":
-                blocked += [bot for bot in AI_CRAWLERS if bot in agents or "*" in agents]
-    return sorted(set(blocked))
+            rules.append((key, value))
+    close()
+
+    blocked = []
+    for bot in AI_CRAWLERS:
+        rules = groups.get(bot.lower(), groups.get("*"))
+        if rules and ("disallow", "/") in rules and ("allow", "/") not in rules:
+            blocked.append(bot)
+    return sorted(blocked)
 
 
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
