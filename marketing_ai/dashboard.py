@@ -495,7 +495,7 @@ def _start_job(title: str, fn, done_url: str) -> str:
 def _globals():
     if request.endpoint in PUBLIC_ENDPOINTS or not (g.get("admin") or g.get("user")):
         return {"all_clients": [], "agents": AGENT_LABELS, "current_client": None, "pending_total": 0,
-                "scheduled_total": 0, "mock": config.mock_mode(), "login_enabled": False, "is_admin": False, "me": None, "solo": False, "biz": None}
+                "scheduled_total": 0, "mock": config.mock_mode(), "login_enabled": False, "is_admin": False, "me": None, "solo": False, "biz": None, "paid": False}
     mine = set(my_clients())
     return {"all_clients": sorted(mine), "agents": AGENT_LABELS,
             "current_client": request.view_args.get("slug") if request.view_args else request.args.get("client"),
@@ -503,7 +503,8 @@ def _globals():
             "scheduled_total": sum(1 for d in store.list_scheduled() if d["client"] in mine),
             "login_enabled": not open_locally(), "is_admin": g.admin, "me": g.user, "solo": not g.admin,
             "biz": (brands.load(sorted(mine)[0]) if (not g.admin and mine) else None),
-            "can_add_client": g.admin or not mine}
+            "can_add_client": g.admin or not mine,
+            "paid": g.admin or accounts.has_access(g.user)}
 
 
 # ---------- Scheduler: sends due emails while the dashboard is running ----------

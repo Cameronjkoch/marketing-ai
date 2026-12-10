@@ -304,12 +304,14 @@ def test_admin_can_give_an_existing_account_free_access(env):
     t.post("/login", data={"email": "nopay@x.com", "password": "their own password"})
     r = t.get("/")
     assert r.status_code == 302 and r.headers["Location"].endswith("/billing")
-    assert "Pick a plan" in t.get("/billing").get_data(as_text=True)
+    page = t.get("/billing").get_data(as_text=True)
+    assert "Pick a plan" in page and "Ready for your OK" not in page and "Calendar" not in page  # no tabs until they pay
     env["as"](env["boss"]).post("/admin/test-account", data={"email": "nopay@x.com", "password": "", "demo": "1"})
     u = accounts.get_by_email("nopay@x.com")
     assert u["subscription_status"] == "comped" and not accounts.is_admin(u)
     assert accounts.check_password("nopay@x.com", "their own password")  # password untouched
-    assert "Demo Comfort" in t.get("/").get_data(as_text=True)
+    home = t.get("/").get_data(as_text=True)
+    assert "Demo Comfort" in home and "Ready for your OK" in home and "Calendar" in home  # tabs open once paid
 
 
 def test_unsubscribe_link_works_once_and_cant_be_forged(env, monkeypatch):
