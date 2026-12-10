@@ -2,6 +2,7 @@
 
 LISTINGS runs work down this list, one a day. Cameron submits each one and changes "drafted" to "live <date>".
 Add more real directories as they're found, each with its submit page.
+The starter links below are unverified. Check each page loads and really takes submissions before drafting, and fix or drop it if not.
 
 - [ ] Product Hunt (https://www.producthunt.com/posts/new)
 - [ ] There's An AI For That (https://theresanaiforthat.com/)
