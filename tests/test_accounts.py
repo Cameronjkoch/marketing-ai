@@ -350,7 +350,7 @@ def test_this_week_page_one_button_each(env):
     page = a.get("/week").get_data(as_text=True)
     assert "ad body" not in page                                       # ads hidden from customers
     assert "Post to LinkedIn" in page and "Post to Instagram" in page
-    assert "Fill in this blank first" in page and '<mark class="blank">' in page   # blanks are fillable on the card
+    assert "Fill in this blank first" in page and '<mark class="blank"' in page   # blanks are fillable on the card
     assert "Send it now" in page and "I posted it" in page
     # filling a blank on one card fills it everywhere and is remembered for the writers
     store.add_drafts("alpha", "content", "r4", [{"kind": "linkedin_post", "title": "LI2", "body": "Call [CONFIRM: business phone number]"}])

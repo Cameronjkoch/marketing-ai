@@ -55,6 +55,10 @@
   .photos figure button { width: 22px; height: 22px; border-radius: 99px; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
   .addphoto { width: 96px; height: 96px; border-radius: 10px; border: 1.5px dashed var(--line-2); display: grid; place-items: center; align-content: center; gap: 4px; cursor: pointer; color: var(--mute); font-size: 12px; text-align: center; }
   .addphoto:hover { border-color: var(--accent); color: var(--accent); }
+  .also button { background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; font: inherit; color: var(--ink-2); cursor: pointer; text-decoration: none; }
+  .also button:hover:not([disabled]) { border-color: var(--accent); color: var(--accent); }
+  .also button[disabled] { opacity: .45; cursor: not-allowed; }
+  .merge { background: var(--violet-soft); color: var(--violet); border-radius: 6px; padding: 0 5px; font-size: .92em; font-weight: 600; }
   .also { font-size: 13.5px; color: var(--mute); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
   .how { margin: 0; background: var(--good-soft); border: 1px solid var(--good-line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; line-height: 1.5; }
   details.later summary { list-style: none; } details.later summary::-webkit-details-marker { display: none; }
@@ -118,7 +122,7 @@
     <p>Your website didn't say, so we didn't guess. Type the answer and we'll put it in for you. We'll remember it for next time.</p>
     {% for q in d.blank_qs %}
     <label class="field">{{ q[:1]|upper ~ q[1:] }}
-      {% if q|length > 50 %}<textarea name="blank{{ loop.index0 }}" rows="2"></textarea>{% else %}<input name="blank{{ loop.index0 }}" autocomplete="off">{% endif %}</label>
+      {% if q|length > 50 %}<textarea name="blank{{ loop.index0 }}" rows="2" placeholder="Type it here"></textarea>{% else %}<input type="text" name="blank{{ loop.index0 }}" autocomplete="off" placeholder="Type it here">{% endif %}</label>
     {% endfor %}
     <button class="btn primary" name="action" value="fill" style="justify-self:start">{{ icon('check', 15) }} Fill {{ 'it' if d.blank_qs|length == 1 else 'them' }} in</button>
   </form>
@@ -159,7 +163,7 @@
       {{ icon('send', 16) }} Post to {{ app[0] }}</button>
     <form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="btn approve big" name="action" value="posted">{{ icon('check', 16) }} I posted it</button></form>
   </div>
-  <div class="also">Also post it on:
+  <div class="also">Also post it on
     {% for name, url in [('Facebook', 'https://www.facebook.com/'), ('Instagram', 'https://www.instagram.com/'), ('LinkedIn', 'https://www.linkedin.com/feed/'), ('Google', 'https://business.google.com/')] if name != app[0] %}
     <button type="button" class="mini" data-app="{{ name }}" data-url="{{ url }}" onclick="postIt(this)" {% if d.blanks %}disabled{% endif %}>{{ name }}</button>{% endfor %}
   </div>

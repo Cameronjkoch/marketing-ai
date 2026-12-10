@@ -716,7 +716,8 @@ def week_todo_count(slug: str) -> int:
 def _blanks_marked(text: str):
     """Escape the text and highlight every [CONFIRM: ...] blank, so owners see what's missing."""
     from markupsafe import Markup, escape
-    return Markup(blanks.BLANK_RE.sub(lambda m: f'<mark class="blank">{m.group(0)}</mark>', str(escape(text or ""))))
+    out = blanks.BLANK_RE.sub(lambda m: f'<mark class="blank" title="Fill this in below">{(m.group(1).strip() or "missing detail")}?</mark>', str(escape(text or "")))
+    return Markup(out.replace("{first_name}", '<span class="merge" title="Each person sees their own first name">First name</span>'))
 
 
 @app.get("/week")
