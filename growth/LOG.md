@@ -3,3 +3,4 @@
 One line per run, newest last.
 
 2026-12-09 18:49 SOCIAL 2 drafts saved to growth/outbox/2026-12-09-social.json (IG page title tip, LinkedIn how the free check works). GROWTH_API_TOKEN missing and ravenmarkx.com + app.ravenmarkx.com blocked by this session's network, so nothing was sent to the API
+2026-12-09 18:59 SOCIAL stopped, API returned 404 on /api/growth/status with the session GROWTH_API_TOKEN (set, 43 chars). Token on Render is missing, under 24 chars, or does not match. No new drafts made. The 2 drafts from the 18:49 run are still waiting in growth/outbox/2026-12-09-social.json
