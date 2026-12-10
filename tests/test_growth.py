@@ -63,6 +63,14 @@ def test_never_emails_the_same_person_twice(env):
     assert out["added"] == 0 and out["skipped"][0]["reason"] == "already contacted"
 
 
+def test_same_person_twice_in_one_call_is_emailed_once(env):
+    out = env.post("/api/growth/drafts", headers=AUTH,
+                   json={"drafts": [email(), email(to="Owner@JoesAC.com"), email(to="hi@other.com")]}).get_json()
+    assert out["added"] == 2 and [s["reason"] for s in out["skipped"]] == ["already contacted"]
+    to = sorted(d["meta"]["to"] for d in store.list_drafts(client="ravenmark"))
+    assert to == ["hi@other.com", "owner@joesac.com"]
+
+
 def test_outreach_needs_a_real_address(env):
     out = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(to="not-an-email")]}).get_json()
     assert out["added"] == 0

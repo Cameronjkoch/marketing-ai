@@ -82,15 +82,18 @@ def add(drafts: list, run_id: str) -> dict:
         raise ValueError("send {\"drafts\": [...]}")
     if len(drafts) > MAX_PER_CALL:
         raise ValueError(f"at most {MAX_PER_CALL} drafts per call")
-    accepted, skipped = [], []
+    accepted, skipped, seen = [], [], set()
     for raw in drafts:
         d, err = _clean(raw)
         if err:
             skipped.append({"title": str((raw or {}).get("title", ""))[:80] if isinstance(raw, dict) else "", "reason": err})
             continue
-        if d["kind"] == "outreach_email" and already_contacted(d["meta"]["to"]):
-            skipped.append({"title": d["title"][:80], "reason": "already contacted"})
-            continue
+        if d["kind"] == "outreach_email":
+            to = d["meta"]["to"]
+            if to in seen or already_contacted(to):  # also catches the same person twice in one call
+                skipped.append({"title": d["title"][:80], "reason": "already contacted"})
+                continue
+            seen.add(to)
         accepted.append(d)
     if not accepted:
         return {"added": 0, "ids": [], "skipped": skipped, "auto_scheduled": 0}
