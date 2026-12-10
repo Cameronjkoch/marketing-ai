@@ -472,3 +472,27 @@ def test_every_main_page_renders(env):
     anon = env["as"](None)
     for path in ("/login", "/signup", "/forgot", "/free-check"):
         assert anon.get(path).status_code == 200, path
+
+
+CUSTOMER_PAGES = ["/", "/week", "/billing", "/scheduled", "/client/alpha", "/client/alpha/voice"]
+JARGON = re.compile(r"\b(agents?|GEO|LLMs?)\b", re.IGNORECASE)
+
+
+def _visible_text(page):
+    import html
+    page = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", page)
+    page = re.sub(r"(?s)<!--.*?-->", " ", page)
+    return html.unescape(re.sub(r"<[^>]+>", " ", page))
+
+
+@pytest.mark.parametrize("path", CUSTOMER_PAGES)
+def test_customer_pages_load_without_ai_jargon(env, path):
+    r = env["as"](env["alice"]).get(path)
+    assert r.status_code == 200, path
+    words = JARGON.findall(_visible_text(r.get_data(as_text=True)))
+    assert not words, f"{path} shows AI jargon to customers: {sorted(set(words))}"
+
+
+def test_jargon_check_catches_visible_words_only():
+    assert JARGON.findall(_visible_text("<p>Your visibility agent ran</p>"))
+    assert not JARGON.findall(_visible_text('<div class="agent-card"><script>var agent=1</script>Ready for your OK</div>'))
