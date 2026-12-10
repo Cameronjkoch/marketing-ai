@@ -1,0 +1,13 @@
+# Directory listings
+
+LISTINGS runs work down this list, one a day. Cameron submits each one and changes "drafted" to "live <date>".
+Add more real directories as they're found, each with its submit page.
+
+- [ ] Product Hunt (https://www.producthunt.com/posts/new)
+- [ ] There's An AI For That (https://theresanaiforthat.com/)
+- [ ] Futurepedia (https://www.futurepedia.io/submit-tool)
+- [ ] BetaList (https://betalist.com/submit)
+- [ ] G2 (https://www.g2.com/products/new)
+- [ ] Capterra (https://www.capterra.com/vendors/sign-up)
+- [ ] AlternativeTo (https://alternativeto.net/)
+- [ ] SaaSHub (https://www.saashub.com/)
