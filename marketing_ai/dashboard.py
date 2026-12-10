@@ -141,7 +141,10 @@ def _gatekeeper():
 
 
 def _sign_in(user: dict):
+    fc = session.get("free_check")  # a fresh session on sign-in, but keep what they typed in the free check
     session.clear()
+    if fc:
+        session["free_check"] = fc
     session.permanent = True
     session["uid"] = user["id"]
 
@@ -245,7 +248,8 @@ def signup():
     if open_locally():
         return redirect(url_for("home"))
     if request.method == "GET":
-        return _auth_page("signup", email="")
+        fc = free_check.get(session["free_check"]) if session.get("free_check") else None
+        return _auth_page("signup", email=(fc or {}).get("email") or "")
     email = accounts.normalize_email(request.form.get("email", ""))
     pw = request.form.get("password", "")
     if not mailer.EMAIL_RE.match(email):
@@ -1136,7 +1140,8 @@ def onboard_page():
         flash("Your plan covers one business. It's already set up.", "bad")
         return redirect(url_for("client", slug=my_clients()[0]))
     if request.method == "GET":
-        return render_template("onboard.html")
+        fc = free_check.get(session["free_check"]) if session.get("free_check") and not g.admin else None
+        return render_template("onboard.html", fc=fc or {})
     url = request.form["url"].strip()
     slug = onboarding.slugify(request.form.get("slug", "")) if (g.admin and request.form.get("slug")) else ""
     city = request.form.get("city", "").strip()
@@ -1226,6 +1231,7 @@ def free_check_email(check_id: str):
                           error="Enter a valid email address."), 400
     if free_check.claim_ai(check_id, email) == "start":
         free_check.spawn(check_id)
+    session["free_check"] = check_id  # so sign-up and setup can fill in what they already typed
     return redirect(url_for("free_check_view", check_id=check_id))
 
 

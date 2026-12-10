@@ -445,3 +445,30 @@ def test_weekly_autopilot_writes_then_emails_once(env, monkeypatch):
     ran.clear()
     assert dashboard_mod.run_due_autopilot(datetime(2030, 1, 14, 8, 0)) == 1
     assert not ran and "posts ready" in sent[-1][1]
+
+
+def test_free_check_details_carry_into_signup_and_setup(env, monkeypatch):
+    from marketing_ai import free_check
+    monkeypatch.setattr(free_check, "spawn", lambda cid: None)
+    cid = free_check.create({"url": "https://joesplumbing.com", "business_name": "Joe's Plumbing", "city": "Arlington, TX",
+                             "business_type": "plumber"}, "1.2.3.4", {})
+    c = env["as"](None)
+    c.post(f"/free-check/{cid}", data={"email": "joe@joesplumbing.com"})
+    assert 'value="joe@joesplumbing.com"' in c.get("/signup").get_data(as_text=True)
+    # once signed in with a plan and no business yet, setup is filled in too
+    u = accounts.create_unverified("joe@joesplumbing.com", "joe long password")
+    accounts.update_user(u["id"], email_verified=1, subscription_status="comped")
+    c.post("/login", data={"email": "joe@joesplumbing.com", "password": "joe long password"})
+    page = c.get("/onboard").get_data(as_text=True)
+    assert 'value="https://joesplumbing.com"' in page and 'value="Arlington, TX"' in page
+
+
+def test_every_main_page_renders(env):
+    boss, alice = env["as"](env["boss"]), env["as"](env["alice"])
+    for path in ("/", "/drafts", "/scheduled", "/onboard", "/check", "/billing", "/admin/test-account", "/client/alpha", "/client/alpha/voice"):
+        assert boss.get(path).status_code == 200, path
+    for path in ("/", "/week", "/billing", "/client/alpha/voice"):
+        assert alice.get(path).status_code == 200, path
+    anon = env["as"](None)
+    for path in ("/login", "/signup", "/forgot", "/free-check"):
+        assert anon.get(path).status_code == 200, path
