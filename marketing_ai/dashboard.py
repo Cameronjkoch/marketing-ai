@@ -1210,6 +1210,8 @@ def check_report(check_id: str):
 def _free_page(**kw):
     kw.setdefault("error", "")
     kw.setdefault("values", {})
+    # Stable public address for the share preview (og:url) and canonical link
+    kw.setdefault("page_url", (config.PUBLIC_URL or request.host_url.rstrip("/")) + "/free-check")
     return render_template("free_check.html", bare=True, **kw)
 
 

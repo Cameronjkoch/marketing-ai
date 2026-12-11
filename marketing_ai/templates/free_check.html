@@ -2,7 +2,14 @@
 {% block title %}Does AI recommend your business? Free check · Ravenmark{% endblock %}
 {% block head %}{% if step == 'running' %}<meta http-equiv="refresh" content="5">{% endif %}
 <meta name="description" content="Free check. See if AI like ChatGPT recommends your business when customers in your city ask, and get simple fixes for your website.">
-{% if step != 'start' %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% if step == 'start' %}<link rel="canonical" href="{{ page_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ravenmark">
+<meta property="og:title" content="Does AI recommend your business? Free check">
+<meta property="og:description" content="Free check. See if AI like ChatGPT recommends your business when customers in your city ask, and get simple fixes for your website.">
+<meta property="og:url" content="{{ page_url }}">
+<meta name="twitter:card" content="summary">
+{% else %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block body %}{% from "_icons.html" import icon %}
 <style>
   .fc { max-width: 640px; margin: 7vh auto 60px; }

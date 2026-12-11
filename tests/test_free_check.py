@@ -289,3 +289,15 @@ def test_business_schema_counts_specific_local_business_types():
         assert points([t]) == 8, t
     assert points(["WebSite", "WebPage", "BreadcrumbList"]) == 0
     assert points([]) == 0
+
+
+def test_free_check_page_has_share_preview_and_canonical_tags(env, monkeypatch):
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
+    html = env["c"].get("/free-check").get_data(as_text=True)
+    assert '<link rel="canonical" href="https://app.ravenmarkx.com/free-check">' in html
+    assert '<meta property="og:url" content="https://app.ravenmarkx.com/free-check">' in html
+    assert '<meta property="og:title" content="Does AI recommend your business? Free check">' in html
+    assert 'property="og:description"' in html and 'name="robots"' not in html
+    # A private report page stays out of search and gets no share tags
+    report = env["c"].get(start(env["c"])).get_data(as_text=True)
+    assert 'name="robots" content="noindex"' in report and "og:url" not in report and "canonical" not in report
