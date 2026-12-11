@@ -76,6 +76,14 @@ def _fetch(url: str, timeout: int = 15, landed: list | None = None) -> tuple[int
         return 0, ""
 
 
+# Tags whose whole text is read as one heading or one FAQ question.
+_WHOLE_TEXT_TAGS = {"h1", "h2", "h3", "h4", "summary", "dt", "button"}
+# Inline tags sit inside a line of text ("Are you <strong>licensed</strong>?"), so they add no space.
+# Any other tag inside a heading (<br>, <div>, <p>) separates words.
+_INLINE_TAGS = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "font", "i", "kbd",
+                "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var"}
+
+
 class _PageParser(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -89,10 +97,35 @@ class _PageParser(HTMLParser):
         self._dropdown_q, self._heading_q = [], []  # FAQ dropdown titles / headings that end in "?"
         self.text_parts = []
         self._stack = []
+        self._whole = []  # [tag, text pieces] for each open heading or question tag
+
+    def _separate(self, tag):
+        if tag not in _INLINE_TAGS:
+            for _, parts in self._whole:
+                parts.append(" ")
+
+    def _finish(self, tag):
+        """A heading or question tag closed. Record its whole text, bold and linked words included."""
+        if not self._whole or self._whole[-1][0] != tag:
+            return
+        _, parts = self._whole.pop()
+        text = " ".join("".join(parts).split())
+        if not text:
+            return
+        if tag in self.headings:
+            self.headings[tag].append(text)
+        if text.endswith("?"):
+            if tag in ("summary", "dt"):
+                self._dropdown_q.append(text)
+            else:
+                self._heading_q.append(text)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
+        self._separate(tag)
         self._stack.append((tag, a))
+        if tag in _WHOLE_TEXT_TAGS:
+            self._whole.append([tag, []])
         if tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
             if key:
@@ -117,10 +150,14 @@ class _PageParser(HTMLParser):
         # A stray closing tag with no matching open tag (common in sloppy HTML) is ignored.
         # Popping on it would empty the stack and drop the rest of the page's text.
         if not any(t == tag for t, _ in self._stack):
+            self._separate(tag)
             return
         while self._stack:
-            if self._stack.pop()[0] == tag:
+            popped = self._stack.pop()[0]
+            self._finish(popped)  # a heading left unclosed inside this tag ends here too
+            if popped == tag:
                 break
+        self._separate(tag)
 
     def handle_data(self, data):
         if not self._stack:
@@ -131,21 +168,19 @@ class _PageParser(HTMLParser):
             return
         text = " ".join(data.split())  # line breaks and indentation in the HTML aren't page text
         open_tags = {t for t, _ in self._stack}
-        if not text or open_tags & {"script", "style", "noscript"}:
+        if open_tags & {"script", "style", "noscript"}:
             return
         if "title" in open_tags:
-            if "svg" not in open_tags:  # an icon's <svg><title> labels the icon, not the page
+            if text and "svg" not in open_tags:  # an icon's <svg><title> labels the icon, not the page
                 self.title += text
             return
-        for h in self.headings:  # text inside <h1><a>..</a></h1> still counts as the h1
-            if h in open_tags:
-                self.headings[h].append(text)
-        if text.endswith("?"):
-            if open_tags & {"summary", "dt"}:
-                self._dropdown_q.append(text)
-            elif open_tags & {"h2", "h3", "h4", "button"}:
-                self._heading_q.append(text)
-        self.text_parts.append(text)
+        # Headings and questions are read whole when their tag closes, so a bold or linked word
+        # inside one ("Are you <strong>licensed</strong>?") doesn't split it into pieces. The space
+        # between two inline tags is kept, so "<span>Joe's</span> <span>AC</span>" reads "Joe's AC".
+        for _, parts in self._whole:
+            parts.append(data)
+        if text:
+            self.text_parts.append(text)
 
     @property
     def questions(self) -> list[str]:

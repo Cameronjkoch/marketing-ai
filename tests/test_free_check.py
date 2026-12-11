@@ -380,7 +380,7 @@ def test_stray_closing_tag_does_not_drop_page_text():
     p = site_audit._PageParser()
     p.feed("<html><body><h1>Joe's AC</p> Fort Worth</h1><div>Welcome</div></span> We fix AC fast."
            "<h2>Do you work weekends?</h2></body></html>")
-    assert p.headings["h1"] == ["Joe's AC", "Fort Worth"]
+    assert p.headings["h1"] == ["Joe's AC Fort Worth"]
     assert "We fix AC fast." in p.text_parts
     assert p.questions == ["Do you work weekends?"]
 
@@ -507,3 +507,22 @@ def test_homepage_served_for_missing_files_does_not_count_as_found(monkeypatch):
     # A page fragment without a doctype still counts as a web page, not the file
     assert site_audit._is_html_page("\n  <head><title>x</title></head><body></body>")
     assert not site_audit._is_html_page("User-agent: *\nAllow: /\n")
+
+
+def test_headings_and_faq_questions_with_bold_words_are_read_whole():
+    # A FAQ written with a bold word inside each question ("Are you <strong>licensed</strong>?") was
+    # read in pieces. Each question became a bare "?" or its last word, the pieces collapsed into one,
+    # so a page with 3 real questions counted 1 and lost all 7 "FAQ content" points. The h1 shown on
+    # the report was only its first piece too.
+    p = site_audit._PageParser()
+    p.feed("<html><body><h1>Joe's <em>AC</em> Repair<br>in Fort Worth</h1>"
+           "<details><summary>Are you <strong>licensed</strong>?</summary><p>Yes.</p></details>"
+           "<details><summary>Do you work <strong>weekends</strong>?</summary><p>Yes.</p></details>"
+           "<details><summary>Do you offer <a href='/financing'>financing</a>?</summary><p>Yes.</p></details>"
+           "<h2>Frequently <span>asked</span> questions</h2>"
+           "<h3>What does a <b>tune-up</b> cost?</h3><h2><span>Same</span> <span>day</span> service</h2>"
+           "</body></html>")
+    assert p.headings["h1"] == ["Joe's AC Repair in Fort Worth"]
+    assert p.headings["h2"] == ["Frequently asked questions", "Same day service"]
+    assert p.questions == ["Are you licensed?", "Do you work weekends?", "Do you offer financing?"]
+    assert "licensed" in " ".join(p.text_parts)
