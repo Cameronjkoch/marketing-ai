@@ -256,6 +256,14 @@ def audit(url: str) -> dict:
         url = "https://" + url
 
     status, html = _fetch(url)
+    if not html and status == 0 and url.lower().startswith("https://"):
+        # Some small business sites have no working https (no certificate, or a broken one).
+        # The free check adds https:// to a bare address, so try http:// once before giving up.
+        # The report then says honestly that the site isn't secure.
+        http_url = "http://" + url[len("https://"):]
+        http_status, http_html = _fetch(http_url)
+        if http_html:
+            url, status, html = http_url, http_status, http_html
     if not html:
         if status == BLOCKED:
             return {"url": url, "error": "That isn't a public website address, so it wasn't checked."}

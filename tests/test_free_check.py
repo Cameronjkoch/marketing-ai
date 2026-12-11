@@ -338,3 +338,36 @@ def test_audit_survives_meta_tags_with_empty_content(monkeypatch):
     assert a["meta_description"] == "" and a["meta_description_length"] == 0
     assert a["open_graph_title"] == ""
     assert a["title"] == "Joe's AC"
+
+
+def test_site_without_working_https_is_checked_over_http(monkeypatch):
+    """Free check adds https:// to a bare address. A small business site with no working
+    https (no certificate, or a broken one) then failed to load, and the visitor was told
+    "We couldn't open that website". Try http:// once, and report https honestly as missing."""
+    calls = []
+
+    def fake_fetch(url, timeout=15):
+        calls.append(url)
+        if url.startswith("https://"):
+            return 0, ""  # connection or certificate failure
+        pages = {"http://oldsite.com": "<html><head><title>Old Site Plumbing</title></head><body>Hi</body></html>",
+                 "http://oldsite.com/robots.txt": "User-agent: *\nAllow: /\n"}
+        return (200, pages[url]) if url in pages else (404, "")
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    a = site_audit.audit("https://oldsite.com")
+    assert "error" not in a
+    assert a["url"] == "http://oldsite.com" and a["https"] is False
+    assert a["title"] == "Old Site Plumbing" and a["robots_txt_found"] is True
+
+    # An https site that answers with an HTTP error is not retried over http
+    calls.clear()
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: calls.append(url) or (500, ""))
+    assert "error" in site_audit.audit("https://down.com")
+    assert calls == ["https://down.com"]
+
+    # A blocked (non-public) address is not retried either
+    calls.clear()
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: calls.append(url) or (site_audit.BLOCKED, ""))
+    assert "isn't a public website" in site_audit.audit("https://localhost")["error"]
+    assert calls == ["https://localhost"]
