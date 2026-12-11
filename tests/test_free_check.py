@@ -371,3 +371,15 @@ def test_site_without_working_https_is_checked_over_http(monkeypatch):
     monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: calls.append(url) or (site_audit.BLOCKED, ""))
     assert "isn't a public website" in site_audit.audit("https://localhost")["error"]
     assert calls == ["https://localhost"]
+
+
+def test_stray_closing_tag_does_not_drop_page_text():
+    # Sloppy HTML often has a closing tag with no matching opening tag (a stray </p> or </span>).
+    # That used to empty the parser's open-tag list, so the rest of the h1 and the text after it
+    # were dropped, lowering word count and hiding the page's own words from the check.
+    p = site_audit._PageParser()
+    p.feed("<html><body><h1>Joe's AC</p> Fort Worth</h1><div>Welcome</div></span> We fix AC fast."
+           "<h2>Do you work weekends?</h2></body></html>")
+    assert p.headings["h1"] == ["Joe's AC", "Fort Worth"]
+    assert "We fix AC fast." in p.text_parts
+    assert p.questions == ["Do you work weekends?"]

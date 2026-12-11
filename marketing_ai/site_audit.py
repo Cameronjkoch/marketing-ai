@@ -103,6 +103,10 @@ class _PageParser(HTMLParser):
             self.meta["canonical"] = a.get("href", "")
 
     def handle_endtag(self, tag):
+        # A stray closing tag with no matching open tag (common in sloppy HTML) is ignored.
+        # Popping on it would empty the stack and drop the rest of the page's text.
+        if not any(t == tag for t, _ in self._stack):
+            return
         while self._stack:
             if self._stack.pop()[0] == tag:
                 break
