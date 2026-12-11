@@ -449,3 +449,18 @@ def test_title_and_meta_description_length_ignores_line_breaks_and_indentation(m
     assert a["title_length"] == len("Joe's AC Repair | Fort Worth Heating and Air")
     assert a["meta_description"] == "Same day AC repair in Fort Worth. Licensed techs, honest quotes."
     assert a["meta_description_length"] == len(a["meta_description"])
+
+
+def test_internal_links_count_each_other_page_once(monkeypatch):
+    """A one-page site with menu jumps (#services, #contact) and several spellings of the same
+    page got full "Internal links (10+)" points while linking to almost no other pages."""
+    links = ["#top", "#services", "#contact", "/", "https://joesac.com/", "https://www.joesac.com/#reviews",
+             "/about", "/about/", "https://www.joesac.com/about", "/about#team", "/blog?page=2", "/blog",
+             "/Services", "mailto:a@b.com", "tel:+18175550100", "https://other.com/about"]
+    home = ("<html><head><title>Joe's AC in Fort Worth</title></head><body>"
+            + "".join(f"<a href='{l}'>x</a>" for l in links) + "</body></html>")
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, home) if url == "https://joesac.com" else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert a["internal_links"] == 4  # /about, /blog?page=2, /blog, /Services
+    assert site_audit._internal_pages("https://joesac.com", ["#a", "#b", "/#c"]) == set()

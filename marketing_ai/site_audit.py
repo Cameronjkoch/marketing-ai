@@ -224,6 +224,23 @@ def _same_site(url: str, other: str) -> bool:
     return bool(_site_host(url)) and _site_host(url) == _site_host(other)
 
 
+def _internal_pages(url: str, links: list[str]) -> set[str]:
+    """Other pages on the same site the homepage links to. Each page counts once however its
+    link is written (/about, /about/, https://www.site.com/about). Same-page jumps like #top or
+    #services and links back to the homepage aren't other pages, so they don't count."""
+    home = urlparse(url)
+    home_key = (home.path.rstrip("/"), home.query)
+    pages = set()
+    for link in links:
+        full = urlparse(urljoin(url, link))
+        if not _same_site(url, full.geturl()):
+            continue
+        key = (full.path.rstrip("/"), full.query)
+        if key != home_key:
+            pages.add(f"{key[0]}?{key[1]}" if key[1] else key[0])
+    return pages
+
+
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
 
 
@@ -295,7 +312,7 @@ def audit(url: str) -> dict:
     p = _PageParser()
     p.feed(html)
     text = " ".join(p.text_parts)
-    internal = {l for l in p.links if _same_site(url, urljoin(url, l))}
+    internal = _internal_pages(url, p.links)
 
     # Many sites keep the FAQ on its own page. Follow the first internal link that looks like one.
     faq_page = None
