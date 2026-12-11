@@ -125,6 +125,8 @@ def _iso(dt: datetime) -> str:
 def clean_inputs(form) -> tuple[dict, str]:
     """Returns (values, error). Error is a plain sentence for the visitor, or ''."""
     v = {k: " ".join((form.get(k) or "").split()) for k in ("url", "business_name", "city", "business_type")}
+    # Phones type curly apostrophes by default ("Joe’s AC", "Coeur d’Alene"). Store them as plain ones.
+    v = {k: val.replace("\u2019", "'").replace("\u2018", "'") for k, val in v.items()}
     if not v["url"] or not v["business_name"] or not v["city"] or not v["business_type"]:
         return v, "Fill in all four boxes so we know what to ask AI."
     url = v["url"]

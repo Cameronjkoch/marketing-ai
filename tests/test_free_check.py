@@ -301,3 +301,16 @@ def test_free_check_page_has_share_preview_and_canonical_tags(env, monkeypatch):
     # A private report page stays out of search and gets no share tags
     report = env["c"].get(start(env["c"])).get_data(as_text=True)
     assert 'name="robots" content="noindex"' in report and "og:url" not in report and "canonical" not in report
+
+
+def test_curly_apostrophes_from_phones_are_accepted():
+    # iPhones type ’ by default. "Joe’s AC" used to get "Please keep the business name to plain words".
+    v, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe’s AC",
+                                      "city": "Coeur d’Alene", "business_type": "HVAC"})
+    assert err == ""
+    assert v["business_name"] == "Joe's AC"
+    assert v["city"] == "Coeur d'Alene"
+    # Other odd characters are still refused.
+    _, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe<script>",
+                                      "city": "Fort Worth", "business_type": "HVAC"})
+    assert "business name" in err
