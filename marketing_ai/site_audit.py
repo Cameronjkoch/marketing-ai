@@ -186,7 +186,9 @@ def _blocked_ai_crawlers(robots: str) -> list[str]:
         for a in agents:
             groups.setdefault(a, []).extend(rules)
 
-    for line in robots.splitlines():
+    # A byte order mark at the start (saved by some Windows editors) would hide the first
+    # "User-agent" line, so strip it.
+    for line in robots.lstrip("\ufeff").splitlines():
         key, _, value = line.split("#")[0].partition(":")
         key, value = key.strip().lower(), value.strip()
         if key == "user-agent":
@@ -244,6 +246,18 @@ def _internal_pages(url: str, links: list[str]) -> set[str]:
         if key != home_key:
             pages.add(f"{key[0]}?{key[1]}" if key[1] else key[0])
     return pages
+
+
+def _is_html_page(body: str) -> bool:
+    """True when a fetched "file" is really a web page. Many site builders and single-page
+    apps answer every unknown address with their homepage and status 200 (a soft 404), so
+    /robots.txt, /sitemap.xml and /llms.txt look found when they don't exist."""
+    head = body.lstrip("\ufeff \t\r\n")[:500].lower()
+    return head.startswith(("<!doctype html", "<html")) or (head.startswith("<") and ("<head" in head or "<body" in head))
+
+
+def _file_found(status: int, body: str) -> bool:
+    return status == 200 and not _is_html_page(body)
 
 
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
@@ -331,15 +345,20 @@ def audit(url: str) -> dict:
         faq_page = {"url": faq_link, "found": faq_status == 200, "questions": len(set(fp.questions)),
                     "faq_schema": "FAQPage" in _schema_types(fp.json_ld)}
 
+    # Many site builders answer a missing file with their homepage and status 200 (a soft 404).
+    # That page isn't the file, so it must not count as found.
     robots_status, robots = _fetch(urljoin(url, "/robots.txt"))
-    sitemap_status, _ = _fetch(urljoin(url, "/sitemap.xml"))
-    if sitemap_status != 200 and robots_status == 200:
+    robots_found = _file_found(robots_status, robots)
+    if not robots_found:
+        robots = ""
+    sitemap_found = _file_found(*_fetch(urljoin(url, "/sitemap.xml")))
+    if not sitemap_found and robots_found:
         # Many sites keep the sitemap somewhere else (sitemap_index.xml, wp-sitemap.xml, ...) and
         # say where in robots.txt. Check the first one listed before calling the sitemap missing.
         listed = _robots_sitemaps(robots)
         if listed:
-            sitemap_status, _ = _fetch(listed[0])
-    llms_status, _ = _fetch(urljoin(url, "/llms.txt"))
+            sitemap_found = _file_found(*_fetch(listed[0]))
+    llms_found = _file_found(*_fetch(urljoin(url, "/llms.txt")))
 
     return {
         "url": url,
@@ -361,9 +380,9 @@ def audit(url: str) -> dict:
         "schema_types": _schema_types(p.json_ld),
         "homepage_questions": len(set(p.questions)),
         "faq_page": faq_page,
-        "robots_txt_found": robots_status == 200,
-        "ai_crawlers_blocked": _blocked_ai_crawlers(robots) if robots_status == 200 else [],
-        "sitemap_found": sitemap_status == 200,
-        "llms_txt_found": llms_status == 200,
+        "robots_txt_found": robots_found,
+        "ai_crawlers_blocked": _blocked_ai_crawlers(robots) if robots_found else [],
+        "sitemap_found": sitemap_found,
+        "llms_txt_found": llms_found,
         "visible_text_sample": text[:3000],
     }

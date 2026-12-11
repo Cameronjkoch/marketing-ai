@@ -481,3 +481,29 @@ def test_images_inside_noscript_do_not_count_toward_alt_text():
     p = site_audit._PageParser()
     p.feed('<img src="/a.jpg"><noscript><img src="/a.jpg"></noscript>')
     assert (p.images, p.images_missing_alt) == (1, 1)
+
+
+def test_homepage_served_for_missing_files_does_not_count_as_found(monkeypatch):
+    """Many site builders answer every unknown address with their homepage and status 200
+    (a soft 404). /robots.txt, /sitemap.xml and /llms.txt then looked found, so the free check
+    gave points (and said "found") for files the site doesn't have."""
+    from marketing_ai import site_audit
+    home = "<!DOCTYPE html><html><head><title>Joe's AC</title></head><body>Hi</body></html>"
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: (200, home))
+    a = site_audit.audit("joesac.com")
+    assert (a["robots_txt_found"], a["sitemap_found"], a["llms_txt_found"]) == (False, False, False)
+    assert a["ai_crawlers_blocked"] == []
+
+    # Real files still count, including an XML sitemap with a stylesheet and a BOM'd robots.txt
+    pages = {"https://joesac.com": home,
+             "https://joesac.com/robots.txt": "﻿User-agent: *\nDisallow: /\n",
+             "https://joesac.com/sitemap.xml": '<?xml version="1.0"?><?xml-stylesheet href="/s.xsl"?><urlset></urlset>',
+             "https://joesac.com/llms.txt": "# Joe's AC\n> AC repair in Fort Worth\n"}
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert (a["robots_txt_found"], a["sitemap_found"], a["llms_txt_found"]) == (True, True, True)
+    assert "GPTBot" in a["ai_crawlers_blocked"]
+
+    # A page fragment without a doctype still counts as a web page, not the file
+    assert site_audit._is_html_page("\n  <head><title>x</title></head><body></body>")
+    assert not site_audit._is_html_page("User-agent: *\nAllow: /\n")
