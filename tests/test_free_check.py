@@ -314,3 +314,14 @@ def test_curly_apostrophes_from_phones_are_accepted():
     _, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe<script>",
                                       "city": "Fort Worth", "business_type": "HVAC"})
     assert "business name" in err
+
+
+def test_schema_types_never_crash_and_read_graphs_inside_lists():
+    # Valid JSON that isn't an object used to raise and break the whole website check.
+    assert site_audit._schema_types(["null", "42", '"text"', "[1, null]"]) == []
+    # A list of blocks that each carry an @graph, as some plugins write it.
+    graphs = '[{"@context": "https://schema.org", "@graph": [{"@type": "Plumber"}, {"@type": ["WebSite"]}]}]'
+    assert site_audit._schema_types([graphs]) == ["Plumber", "WebSite"]
+    # The usual shapes still work.
+    assert site_audit._schema_types(['{"@type": "Dentist"}', '{"@graph": [{"@type": "FAQPage"}]}', "{oops"]) == \
+        ["Dentist", "FAQPage", "invalid JSON-LD"]

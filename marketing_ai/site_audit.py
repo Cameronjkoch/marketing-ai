@@ -146,11 +146,17 @@ def _schema_types(blocks: list[str]) -> list[str]:
         except json.JSONDecodeError:
             types.append("invalid JSON-LD")
             continue
-        items = data if isinstance(data, list) else data.get("@graph", [data])
+        # A block can be one object, an object with an @graph, or a list of either. Anything else
+        # (null, a number, a string) is valid JSON with no types, and must not break the check.
+        items = data if isinstance(data, list) else [data]
         for item in items:
-            if isinstance(item, dict) and "@type" in item:
-                t = item["@type"]
-                types.extend(t if isinstance(t, list) else [t])
+            if not isinstance(item, dict):
+                continue
+            graph = item.get("@graph")
+            for node in graph if isinstance(graph, list) else [item]:
+                if isinstance(node, dict) and "@type" in node:
+                    t = node["@type"]
+                    types.extend(t if isinstance(t, list) else [t])
     return types
 
 
