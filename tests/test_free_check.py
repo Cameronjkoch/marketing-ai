@@ -464,3 +464,20 @@ def test_internal_links_count_each_other_page_once(monkeypatch):
     a = site_audit.audit("joesac.com")
     assert a["internal_links"] == 4  # /about, /blog?page=2, /blog, /Services
     assert site_audit._internal_pages("https://joesac.com", ["#a", "#b", "/#c"]) == set()
+
+
+def test_images_inside_noscript_do_not_count_toward_alt_text():
+    # 5 real photos, all described, plus the Facebook Pixel's <noscript> tracking image and a
+    # lazy-load fallback copy. Counting those made it 1 of 6 missing (over 10%), so the owner
+    # lost the "Image alt text" points and was told to describe photos that already are.
+    html = ("<html><body>" + "".join(f'<img src="/{i}.jpg" alt="Our crew on job {i}">' for i in range(5))
+            + '<noscript><img height="1" width="1" style="display:none" '
+              'src="https://www.facebook.com/tr?id=1&ev=PageView&noscript=1"/></noscript>'
+            + '<noscript><p><img src="/0.jpg"></p></noscript></body></html>')
+    p = site_audit._PageParser()
+    p.feed(html)
+    assert (p.images, p.images_missing_alt) == (5, 0)
+    # A photo outside noscript with no alt is still counted
+    p = site_audit._PageParser()
+    p.feed('<img src="/a.jpg"><noscript><img src="/a.jpg"></noscript>')
+    assert (p.images, p.images_missing_alt) == (1, 1)

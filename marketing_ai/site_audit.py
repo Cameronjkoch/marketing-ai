@@ -100,6 +100,11 @@ class _PageParser(HTMLParser):
                 # value aren't shown by browsers or Google, so they mustn't count toward its length.
                 self.meta[key] = " ".join((a.get("content") or "").split())
         elif tag == "img":
+            # An <img> inside <noscript> only shows with JavaScript off. It's a tracking pixel
+            # (the Facebook Pixel snippet adds one) or a copy of a lazy-loaded photo, not a photo
+            # visitors see, so it mustn't count toward "Image alt text".
+            if any(t == "noscript" for t, _ in self._stack[:-1]):
+                return
             self.images += 1
             if not (a.get("alt") or "").strip():
                 self.images_missing_alt += 1
