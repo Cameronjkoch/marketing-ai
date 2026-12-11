@@ -115,6 +115,24 @@ def ask_assistants(brand: Brand) -> list[dict]:
     return results
 
 
+# schema.org LocalBusiness and Organization types that tell AI who the business is. A roofer
+# tagged RoofingContractor has business schema just as much as one tagged LocalBusiness.
+BUSINESS_SCHEMA_TYPES = {t.lower() for t in """
+    LocalBusiness Organization Corporation ProfessionalService
+    HomeAndConstructionBusiness HVACBusiness Plumber Electrician RoofingContractor GeneralContractor
+    HousePainter Locksmith MovingCompany
+    AutomotiveBusiness AutoRepair AutoBodyShop AutoDealer AutoPartsStore AutoRental AutoWash
+    MedicalBusiness MedicalClinic MedicalOrganization Dentist Physician Optician Pharmacy
+    HealthAndBeautyBusiness BeautySalon DaySpa HairSalon NailSalon HealthClub TattooParlor
+    LegalService Attorney Notary
+    FinancialService AccountingService InsuranceAgency RealEstateAgent
+    FoodEstablishment Restaurant Bakery BarOrPub Brewery CafeOrCoffeeShop FastFoodRestaurant
+    IceCreamShop Winery Distillery
+    Store ChildCare DryCleaningOrLaundry EmploymentAgency TravelAgency SelfStorage
+    LodgingBusiness SportsActivityLocation ExerciseGym EntertainmentBusiness AnimalShelter
+""".split()}
+
+
 def _signal(label, points, max_points, measured):
     return {"label": label, "points": round(points, 1), "max": max_points, "measured": measured}
 
@@ -122,9 +140,9 @@ def _signal(label, points, max_points, measured):
 def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     has_site = "error" not in audit
     a = audit if has_site else {}
-    schema = [t.lower() for t in a.get("schema_types", [])]
-    local_schema = any(t in schema for t in ("localbusiness", "organization", "homeandconstructionbusiness",
-                                             "hvacbusiness", "plumber", "dentist", "restaurant"))
+    # "https://schema.org/Plumber" and "Plumber" are the same type
+    schema = [str(t).rstrip("/").rsplit("/", 1)[-1].lower() for t in a.get("schema_types", [])]
+    local_schema = any(t in BUSINESS_SCHEMA_TYPES for t in schema)
     fp = a.get("faq_page") or {}
     fp_path = urlparse(fp.get("url", "")).path or "FAQ page"
     if "faqpage" in schema or any("faq" in h.lower() or "question" in h.lower() for h in a.get("h2", [])) \

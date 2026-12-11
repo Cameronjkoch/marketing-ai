@@ -271,3 +271,21 @@ def test_sitemap_listed_in_robots_counts_as_found(monkeypatch):
     pages["https://joesac.com/robots.txt"] = "User-agent: *\nAllow: /\n"
     assert site_audit.audit("joesac.com")["sitemap_found"] is False
     assert site_audit._robots_sitemaps("Sitemap: /relative.xml\nSITEMAP: http://a.com/s.xml") == ["http://a.com/s.xml"]
+
+
+def test_business_schema_counts_specific_local_business_types():
+    """A roofer tagged RoofingContractor (a real schema.org LocalBusiness type) was scored 0 of 8 and told to add schema."""
+    brand = free_check._brand({"business_name": "Joe's Roofing", "url": "joesroofing.com", "city": "Fort Worth",
+                               "business_type": "roofer"})
+
+    def points(types):
+        s = geo.score(brand, {**AUDIT, "schema_types": types}, [])
+        return next(x["points"] for x in s["groups"]["Technical setup"]["signals"]
+                    if x["label"] == "Business schema on homepage")
+
+    for t in ("RoofingContractor", "Electrician", "AutoRepair", "Attorney", "LegalService", "DaySpa",
+              "MedicalBusiness", "Bakery", "Locksmith", "GeneralContractor", "ProfessionalService",
+              "https://schema.org/Plumber", "LocalBusiness"):
+        assert points([t]) == 8, t
+    assert points(["WebSite", "WebPage", "BreadcrumbList"]) == 0
+    assert points([]) == 0
