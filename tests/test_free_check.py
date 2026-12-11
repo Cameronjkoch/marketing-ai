@@ -431,3 +431,21 @@ def test_audit_follows_homepage_redirect_to_another_domain(monkeypatch):
     # A page with no redirect keeps the typed address
     assert site_audit._landed_url("https://joesac.com", []) == "https://joesac.com"
     assert site_audit._landed_url("https://joesac.com", ["javascript:x"]) == "https://joesac.com"
+
+
+def test_title_and_meta_description_length_ignores_line_breaks_and_indentation(monkeypatch):
+    """A <title> or meta description written over several indented lines in the HTML (common in
+    hand-built and some theme templates) was measured with its line breaks and spaces, so a
+    46 character title counted as 70+ and the free check took off "Title and meta" points and
+    told the owner to fix a title that's fine. Browsers and Google collapse that whitespace."""
+    from marketing_ai import site_audit
+    home = ("<html><head><title>\n        Joe's AC Repair\n        |\n        Fort Worth Heating and Air\n    </title>"
+            "<meta name=\"description\" content=\"\n        Same day AC repair in Fort Worth.\n"
+            "        Licensed techs, honest quotes.\n    \"></head><body><h1>Joe's AC</h1></body></html>")
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, home) if url == "https://joesac.com" else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert a["title"] == "Joe's AC Repair | Fort Worth Heating and Air"
+    assert a["title_length"] == len("Joe's AC Repair | Fort Worth Heating and Air")
+    assert a["meta_description"] == "Same day AC repair in Fort Worth. Licensed techs, honest quotes."
+    assert a["meta_description_length"] == len(a["meta_description"])

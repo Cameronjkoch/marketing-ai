@@ -96,7 +96,9 @@ class _PageParser(HTMLParser):
         if tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
             if key:
-                self.meta[key] = a.get("content") or ""  # a bare `content` with no value is None
+                # A bare `content` with no value is None. Line breaks and indentation inside the
+                # value aren't shown by browsers or Google, so they mustn't count toward its length.
+                self.meta[key] = " ".join((a.get("content") or "").split())
         elif tag == "img":
             self.images += 1
             if not (a.get("alt") or "").strip():
@@ -122,7 +124,7 @@ class _PageParser(HTMLParser):
         if tag == "script" and attrs.get("type") == "application/ld+json":
             self.json_ld.append(data)
             return
-        text = data.strip()
+        text = " ".join(data.split())  # line breaks and indentation in the HTML aren't page text
         open_tags = {t for t, _ in self._stack}
         if not text or open_tags & {"script", "style", "noscript"}:
             return
