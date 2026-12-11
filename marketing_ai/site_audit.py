@@ -59,12 +59,16 @@ class _PublicOnlyRedirects(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_PublicOnlyRedirects, urllib.request.HTTPSHandler(context=_SSL))
 
 
-def _fetch(url: str, timeout: int = 15) -> tuple[int, str]:
+def _fetch(url: str, timeout: int = 15, landed: list | None = None) -> tuple[int, str]:
+    """Status and HTML for a public page. Pass a list as `landed` to get the address the
+    page was really served from after redirects appended to it."""
     if not is_public_url(url):
         return BLOCKED, ""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with _OPENER.open(req, timeout=timeout) as resp:
+            if landed is not None:
+                landed.append(resp.geturl())
             return resp.status, resp.read(2_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
         return e.code, ""
@@ -221,13 +225,23 @@ def _same_site(url: str, other: str) -> bool:
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
 
 
+def _landed_url(url: str, landed: list) -> str:
+    """The address a homepage really loaded from. A site often redirects to another domain
+    (joesac.com to joesheatingandair.com) or from http to https. Its links, FAQ page and
+    https all belong to where it landed, not to what was typed."""
+    final = landed[-1] if landed else ""
+    return final if final and urlparse(final).scheme in ("http", "https") and urlparse(final).hostname else url
+
+
 def crawl(url: str, max_pages: int = 8) -> list[dict]:
     """Homepage plus the most useful internal pages, as plain text. Used for onboarding."""
     if not urlparse(url).scheme:
         url = "https://" + url
-    status, html = _fetch(url)
+    landed = []
+    status, html = _fetch(url, landed=landed)
     if not html:
         return []
+    url = _landed_url(url, landed)
     home = _PageParser()
     home.feed(html)
     pages = [{"url": url, "title": home.title, "text": " ".join(home.text_parts)}]
@@ -259,19 +273,22 @@ def audit(url: str) -> dict:
     if not urlparse(url).scheme:
         url = "https://" + url
 
-    status, html = _fetch(url)
+    landed = []
+    status, html = _fetch(url, landed=landed)
     if not html and status == 0 and url.lower().startswith("https://"):
         # Some small business sites have no working https (no certificate, or a broken one).
         # The free check adds https:// to a bare address, so try http:// once before giving up.
         # The report then says honestly that the site isn't secure.
         http_url = "http://" + url[len("https://"):]
-        http_status, http_html = _fetch(http_url)
+        landed = []
+        http_status, http_html = _fetch(http_url, landed=landed)
         if http_html:
             url, status, html = http_url, http_status, http_html
     if not html:
         if status == BLOCKED:
             return {"url": url, "error": "That isn't a public website address, so it wasn't checked."}
         return {"url": url, "error": f"Could not load the homepage (status {status})."}
+    url = _landed_url(url, landed)
 
     p = _PageParser()
     p.feed(html)

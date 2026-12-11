@@ -227,7 +227,7 @@ def test_audit_treats_www_and_bare_domain_as_one_site(monkeypatch):
              "https://www.joesac.com/services": "<html><body>Services</body></html>"}
     seen = []
 
-    def fake_fetch(url, timeout=15):
+    def fake_fetch(url, timeout=15, **kw):
         seen.append(url)
         return (200, pages[url]) if url in pages else (404, "")
 
@@ -261,7 +261,7 @@ def test_sitemap_listed_in_robots_counts_as_found(monkeypatch):
     pages = {"https://joesac.com": "<html><head><title>Joe's AC</title></head><body>Hi</body></html>",
              "https://joesac.com/robots.txt": "User-agent: *\nAllow: /\n# our map\nsitemap: https://joesac.com/sitemap_index.xml\n",
              "https://joesac.com/sitemap_index.xml": "<sitemapindex></sitemapindex>"}
-    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: (200, pages[url]) if url in pages else (404, ""))
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
     assert site_audit.audit("joesac.com")["sitemap_found"] is True
 
     # A listed sitemap that doesn't load still counts as missing
@@ -333,7 +333,7 @@ def test_audit_survives_meta_tags_with_empty_content(monkeypatch):
     html = ('<html><head><title>Joe\'s AC</title><meta name="description" content>'
             '<meta property="og:title" content></head><body><h1>Joe\'s AC</h1></body></html>')
     monkeypatch.setattr(site_audit, "_fetch",
-                        lambda url, timeout=15: (200, html) if url == "https://joesac.com" else (404, ""))
+                        lambda url, timeout=15, **kw: (200, html) if url == "https://joesac.com" else (404, ""))
     a = site_audit.audit("joesac.com")
     assert a["meta_description"] == "" and a["meta_description_length"] == 0
     assert a["open_graph_title"] == ""
@@ -346,7 +346,7 @@ def test_site_without_working_https_is_checked_over_http(monkeypatch):
     "We couldn't open that website". Try http:// once, and report https honestly as missing."""
     calls = []
 
-    def fake_fetch(url, timeout=15):
+    def fake_fetch(url, timeout=15, **kw):
         calls.append(url)
         if url.startswith("https://"):
             return 0, ""  # connection or certificate failure
@@ -362,13 +362,13 @@ def test_site_without_working_https_is_checked_over_http(monkeypatch):
 
     # An https site that answers with an HTTP error is not retried over http
     calls.clear()
-    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: calls.append(url) or (500, ""))
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: calls.append(url) or (500, ""))
     assert "error" in site_audit.audit("https://down.com")
     assert calls == ["https://down.com"]
 
     # A blocked (non-public) address is not retried either
     calls.clear()
-    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15: calls.append(url) or (site_audit.BLOCKED, ""))
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: calls.append(url) or (site_audit.BLOCKED, ""))
     assert "isn't a public website" in site_audit.audit("https://localhost")["error"]
     assert calls == ["https://localhost"]
 
@@ -383,3 +383,51 @@ def test_stray_closing_tag_does_not_drop_page_text():
     assert p.headings["h1"] == ["Joe's AC", "Fort Worth"]
     assert "We fix AC fast." in p.text_parts
     assert p.questions == ["Do you work weekends?"]
+
+
+def test_audit_follows_homepage_redirect_to_another_domain(monkeypatch):
+    """A site typed as joesac.com that redirects to joesheatingandair.com was audited against the
+    typed address, so its own links counted as other sites (0 internal links, FAQ page missed).
+    A bare address whose https fails but whose http redirects to working https was reported as
+    having no https."""
+    home = ("<html><head><title>Joe's Heating and Air</title></head><body>"
+            "<a href='/faq'>FAQ</a><a href='https://www.joesheatingandair.com/services'>Services</a></body></html>")
+    faq = "<html><body>" + "".join(f"<details><summary>Q{i}?</summary>A</details>" for i in range(3)) + "</body></html>"
+    pages = {"https://www.joesheatingandair.com/": home, "https://www.joesheatingandair.com/faq": faq,
+             "https://www.joesheatingandair.com/services": "<html><body>Services</body></html>"}
+    redirects = {"https://joesac.com": "https://www.joesheatingandair.com/",
+                 "http://joesac.com": "https://www.joesheatingandair.com/"}
+    seen = []
+
+    def fake_fetch(url, timeout=15, landed=None):
+        seen.append(url)
+        final = redirects.get(url, url)
+        if final in pages:
+            if landed is not None:
+                landed.append(final)
+            return 200, pages[final]
+        return 404, ""
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    a = site_audit.audit("joesac.com")
+    assert a["url"] == "https://www.joesheatingandair.com/" and a["https"] is True
+    assert a["internal_links"] == 2
+    assert a["faq_page"]["url"] == "https://www.joesheatingandair.com/faq" and a["faq_page"]["questions"] == 3
+    assert "https://www.joesheatingandair.com/robots.txt" in seen
+
+    crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
+    assert "https://www.joesheatingandair.com/services" in crawled
+
+    # https fails, http redirects to a working https address: the site does have https
+    def no_https(url, timeout=15, landed=None):
+        if url == "https://joesac.com":
+            return 0, ""
+        return fake_fetch(url, timeout, landed)
+
+    monkeypatch.setattr(site_audit, "_fetch", no_https)
+    a = site_audit.audit("joesac.com")
+    assert a["url"] == "https://www.joesheatingandair.com/" and a["https"] is True
+
+    # A page with no redirect keeps the typed address
+    assert site_audit._landed_url("https://joesac.com", []) == "https://joesac.com"
+    assert site_audit._landed_url("https://joesac.com", ["javascript:x"]) == "https://joesac.com"
