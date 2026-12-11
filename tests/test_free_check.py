@@ -325,3 +325,16 @@ def test_schema_types_never_crash_and_read_graphs_inside_lists():
     # The usual shapes still work.
     assert site_audit._schema_types(['{"@type": "Dentist"}', '{"@graph": [{"@type": "FAQPage"}]}', "{oops"]) == \
         ["Dentist", "FAQPage", "invalid JSON-LD"]
+
+
+def test_audit_survives_meta_tags_with_empty_content(monkeypatch):
+    # <meta name="description" content> (no value) gave None, and len(None) crashed the website check.
+    from marketing_ai import site_audit
+    html = ('<html><head><title>Joe\'s AC</title><meta name="description" content>'
+            '<meta property="og:title" content></head><body><h1>Joe\'s AC</h1></body></html>')
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15: (200, html) if url == "https://joesac.com" else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert a["meta_description"] == "" and a["meta_description_length"] == 0
+    assert a["open_graph_title"] == ""
+    assert a["title"] == "Joe's AC"

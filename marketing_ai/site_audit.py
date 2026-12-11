@@ -92,7 +92,7 @@ class _PageParser(HTMLParser):
         if tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
             if key:
-                self.meta[key] = a.get("content", "")
+                self.meta[key] = a.get("content") or ""  # a bare `content` with no value is None
         elif tag == "img":
             self.images += 1
             if not (a.get("alt") or "").strip():
