@@ -88,6 +88,7 @@ class _PageParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.title = ""
+        self._title_done = False  # browsers and Google use the first <title>, so later ones are ignored
         self.meta = {}
         self.headings = {"h1": [], "h2": []}
         self.images = 0
@@ -158,6 +159,8 @@ class _PageParser(HTMLParser):
             return
         while self._stack:
             popped = self._stack.pop()[0]
+            if popped == "title" and not any(t == "svg" for t, _ in self._stack):
+                self._title_done = True  # some themes print a second <title> (theme plus SEO plugin)
             self._finish(popped)  # a heading left unclosed inside this tag ends here too
             if popped == tag:
                 break
@@ -175,7 +178,8 @@ class _PageParser(HTMLParser):
         if open_tags & {"script", "style", "noscript"}:
             return
         if "title" in open_tags:
-            if text and "svg" not in open_tags:  # an icon's <svg><title> labels the icon, not the page
+            # An icon's <svg><title> labels the icon, not the page.
+            if text and "svg" not in open_tags and not self._title_done:
                 self.title += text
             return
         # Headings and questions are read whole when their tag closes, so a bold or linked word

@@ -551,3 +551,13 @@ def test_heading_with_only_a_logo_image_reads_its_alt_text(monkeypatch):
                         lambda url, timeout=15, **kw: (200, home) if url == "https://example.com" else (404, ""))
     a = site_audit.audit("https://example.com")
     assert a["h1"] == ["Hill Country Dental"]
+
+
+def test_page_title_uses_only_the_first_title_tag():
+    """Some WordPress sites print <title> twice (theme plus SEO plugin). Browsers and Google use the
+    first one, so the audit must not glue them together and double the title's length."""
+    html = ("<html><head><title>Joe's AC | Fort Worth HVAC</title><meta charset='utf-8'>"
+            "<title>Joe's AC | Fort Worth HVAC</title><title>Home</title></head><body><h1>Joe's AC</h1></body></html>")
+    p = site_audit._PageParser()
+    p.feed(html)
+    assert p.title == "Joe's AC | Fort Worth HVAC"
