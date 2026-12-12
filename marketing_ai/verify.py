@@ -50,7 +50,12 @@ CLAIM_SCHEMA = {
 
 
 def _norm_number(n: str) -> str:
-    return re.sub(r"[\s,$%]", "", n)
+    n = re.sub(r"[\s,$%]", "", n)
+    # $89.00 and $89, or 10.0% and 10%, are the same number. Without this a draft that
+    # wrote the price the short way got a false "numbers not in the facts" warning.
+    if "." in n:
+        n = n.rstrip("0").rstrip(".")
+    return n
 
 
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
