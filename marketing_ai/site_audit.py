@@ -3,8 +3,10 @@
 These are facts we can measure without an LLM. The SEO agent gets them as
 evidence so its recommendations point at real problems on the real site.
 """
+import codecs
 import ipaddress
 import json
+import re
 import socket
 import ssl
 import urllib.error
@@ -69,11 +71,48 @@ def _fetch(url: str, timeout: int = 15, landed: list | None = None) -> tuple[int
         with _OPENER.open(req, timeout=timeout) as resp:
             if landed is not None:
                 landed.append(resp.geturl())
-            return resp.status, resp.read(2_000_000).decode("utf-8", errors="replace")
+            return resp.status, _decode(resp.read(2_000_000), resp.headers.get_content_charset())
     except urllib.error.HTTPError as e:
         return e.code, ""
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return 0, ""
+
+
+_META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([a-zA-Z0-9_.:-]+)""", re.IGNORECASE)
+# Browsers read these labels as windows-1252, which is where curly quotes and dashes live.
+_AS_WINDOWS_1252 = {"iso-8859-1", "iso8859-1", "latin-1", "latin1", "us-ascii", "ascii"}
+
+
+def _charset(name) -> str | None:
+    if not name:
+        return None
+    name = name.decode("ascii", "ignore") if isinstance(name, bytes) else name
+    name = name.strip().lower()
+    if name in _AS_WINDOWS_1252:
+        return "cp1252"
+    try:
+        return codecs.lookup(name).name
+    except LookupError:
+        return None
+
+
+def _decode(raw: bytes, header_charset: str | None = None) -> str:
+    """Page bytes as text in the charset the site declares. Older small business sites are often
+    saved as windows-1252, and reading them as UTF-8 turned "Joe's" with a curly apostrophe into
+    "Joe\ufffds", in the free check report and in the text drafts quote from."""
+    if raw.startswith(codecs.BOM_UTF8):
+        return raw[len(codecs.BOM_UTF8):].decode("utf-8", errors="replace")
+    meta = _META_CHARSET.search(raw[:4096])
+    meta_charset = _charset(meta.group(1) if meta else None)
+    if meta_charset and meta_charset.startswith("utf-16"):
+        meta_charset = "utf-8"  # a page that can state its charset in ASCII isn't UTF-16, browsers read it as UTF-8
+    declared = _charset(header_charset) or meta_charset
+    if declared:
+        return raw.decode(declared, errors="replace")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
 
 
 # Tags whose whole text is read as one heading or one FAQ question.

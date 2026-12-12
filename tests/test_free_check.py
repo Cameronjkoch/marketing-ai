@@ -602,3 +602,50 @@ def test_report_names_the_site_without_query_fragment_or_port(env, monkeypatch):
         assert "?ref" not in page and "#contact" not in page and ":8443" not in page
         dashboard._free_ips.clear()  # each loop is a new check from the same visitor
     assert dashboard._site_name("https://joes-ac.co.uk/") == "joes-ac.co.uk"
+
+
+class _FakeResp:
+    def __init__(self, body: bytes, content_type: str):
+        import email.message
+        self._body, self.status = body, 200
+        self.headers = email.message.Message()
+        self.headers["Content-Type"] = content_type
+
+    def geturl(self):
+        return "https://joesac.com/"
+
+    def read(self, n=-1):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_pages_in_older_charsets_are_read_without_garbled_letters(monkeypatch):
+    from marketing_ai import site_audit
+    monkeypatch.setattr(site_audit, "is_public_url", lambda url: True)
+    title = "Joe’s AC – Café Fort Worth"
+    html = f"<html><head><title>{title}</title></head><body>Hi</body></html>"
+
+    def serve(body, content_type):
+        monkeypatch.setattr(site_audit._OPENER, "open", lambda req, timeout=15: _FakeResp(body, content_type))
+        return site_audit._fetch("https://joesac.com")[1]
+
+    # Charset named in the Content-Type header.
+    assert title in serve(html.encode("cp1252"), "text/html; charset=windows-1252")
+    # ISO-8859-1 in the header is read as windows-1252, as browsers do (curly quotes live there).
+    assert title in serve(html.encode("cp1252"), "text/html; charset=ISO-8859-1")
+    # Charset only in a <meta> tag, in either form.
+    meta = html.replace("<head>", '<head><meta charset="windows-1252">')
+    assert title in serve(meta.encode("cp1252"), "text/html")
+    old_meta = html.replace("<head>", '<head><META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1252">')
+    assert title in serve(old_meta.encode("cp1252"), "text/html")
+    # Nothing declared and not valid UTF-8: windows-1252, not replacement marks.
+    assert "�" not in serve(html.encode("cp1252"), "text/html")
+    # UTF-8 pages read as before, and an unknown charset name doesn't crash.
+    assert title in serve(html.encode("utf-8"), "text/html; charset=utf-8")
+    assert title in serve(html.encode("utf-8"), "text/html")
+    assert title in serve(html.encode("utf-8"), "text/html; charset=nonsense-123")
