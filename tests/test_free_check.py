@@ -649,3 +649,26 @@ def test_pages_in_older_charsets_are_read_without_garbled_letters(monkeypatch):
     assert title in serve(html.encode("utf-8"), "text/html; charset=utf-8")
     assert title in serve(html.encode("utf-8"), "text/html")
     assert title in serve(html.encode("utf-8"), "text/html; charset=nonsense-123")
+
+
+def test_crawl_skips_photos_and_documents(monkeypatch):
+    # The onboarding crawl reads pages for facts that drafts quote. It skipped .pdf, .jpg, .png
+    # and .zip links, but fetched .jpeg, .webp, .gif, .docx and the like as if they were pages,
+    # so their bytes became garbage "text" and used up page slots meant for real pages.
+    links = ["/menu.jpeg", "/team.JPEG", "/hero.webp", "/logo.gif", "/logo.svg", "/form.docx",
+             "/prices.xlsx", "/tour.mp4", "/jingle.mp3", "/menu.pdf?v=2", "/about", "/services"]
+    home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
+    seen = []
+
+    def fake_fetch(url, timeout=15, **kw):
+        seen.append(url)
+        if url == "https://joesac.com":
+            return 200, home
+        if url.endswith(("/about", "/services")):
+            return 200, "<html><body>Real page</body></html>"
+        return 200, "ÿØÿà JFIF garbage"
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
+    assert crawled == ["https://joesac.com", "https://joesac.com/about", "https://joesac.com/services"]
+    assert seen == crawled

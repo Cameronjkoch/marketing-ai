@@ -342,6 +342,12 @@ def _file_found(status: int, body: str) -> bool:
     return status == 200 and not _is_html_page(body)
 
 
+# Links to files, not pages. Reading a photo or a Word file as a page turns its bytes into garbage
+# "text" in the onboarding facts and uses up a page slot meant for a real page.
+NOT_PAGES = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".svg", ".bmp", ".tif", ".tiff",
+             ".ico", ".heic", ".zip", ".rar", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".ppt", ".pptx",
+             ".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a")
+
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
 
 
@@ -381,7 +387,7 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
         parsed = urlparse(full)
         if not _same_site(url, full) or full in candidates or full.rstrip("/") == url.rstrip("/"):
             continue
-        if parsed.path.lower().endswith((".pdf", ".jpg", ".png", ".zip")):
+        if parsed.path.lower().endswith(NOT_PAGES):
             continue
         candidates.append(full)
     candidates.sort(key=lambda u: not any(w in u.lower() for w in PRIORITY_WORDS))
