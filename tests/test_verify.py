@@ -31,3 +31,28 @@ def test_phone_with_country_code_matches():
     assert unsupported_numbers("Call 1-817-555-1234", "Phone: (817) 555-1234") == []
     assert unsupported_numbers("Call +1 (817) 555-1234", "Phone: 817.555.1234") == []
     assert unsupported_numbers("Call 817-555-1234", "Phone: +1 817 555 1234") == []
+
+
+def test_clock_times_match_in_any_spelling():
+    facts = "Hours: Mon-Sat 8am-6pm"
+    assert unsupported_numbers("Open 8 a.m. to 6 p.m. Saturdays", facts) == []
+    assert unsupported_numbers("Open 8:00 AM to 6:00 PM", facts) == []
+    assert unsupported_numbers("Open 8am to 6pm", "Hours: 8:00 AM - 6:00 PM") == []
+    # The site gave no am or pm, so either reading of 8:00 is backed by it.
+    assert unsupported_numbers("Doors open at 8 AM", "Hours 8:00 - 5:30") == []
+    # A 24 hour time on the site backs the same time written with pm.
+    assert unsupported_numbers("Open until 6pm", "Hours 08:00-18:00") == []
+
+
+def test_wrong_clock_times_flagged_whole():
+    facts = "Hours: Mon-Sat 8am-6pm"
+    assert unsupported_numbers("Open 9am to 7pm", facts) == ["9am", "7pm"]
+    assert unsupported_numbers("Open 8pm to 6am", facts) == ["8pm", "6am"]
+    assert unsupported_numbers("Open 8:30 AM", facts) == ["8:30 AM"]
+    # A time on the site doesn't vouch for its hour used as another number.
+    assert unsupported_numbers("Over 8 years in business", "Open 8am") == ["8"]
+
+
+def test_words_after_numbers_are_not_times():
+    assert unsupported_numbers("5 amazing tips", "") == []
+    assert unsupported_numbers("Save 20 amps", "") == ["20"]

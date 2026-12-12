@@ -14,6 +14,12 @@ from .brand import Brand
 NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?\b")
 # US phone numbers in any common spelling: 817-555-1234, (817) 555-1234, 817.555.1234, 817 555 1234.
 PHONE_RE = re.compile(r"(?<![\d.\-])(?:\+?\b1[\s.\-]?)?\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(?![.\-]\d)")
+# Clock times: 8am, 8 a.m., 8:00 AM, 8:30pm, and bare 8:00 or 18:00.
+TIME_RE = re.compile(
+    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?\s?([ap])\.?\s?m\b\.?"
+    r"|(?<![\d:.,$])\b(\d{1,2}):([0-5]\d)\b(?![:\d])",
+    re.IGNORECASE,
+)
 # Numbers that are almost never a factual claim on their own.
 HARMLESS = {"0", "1", "2", "3", "4", "5"}
 # Reports for the reviewer, not copy that gets published.
@@ -60,12 +66,35 @@ def _norm_number(n: str) -> str:
     return n
 
 
+def _time_key(m: re.Match) -> str:
+    """"8:00a", "6:00p", or "8:00" when the text gives no am or pm. 18:00 counts as 6:00p."""
+    hour, minute, half = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), "")
+    h = int(hour)
+    half = half.lower()
+    if not half and 13 <= h <= 23:
+        h, half = h - 12, "p"
+    return f"t{h}:{minute or '00'}{half}"
+
+
+def _time_ok(key: str, known: set[str]) -> bool:
+    """A time with am or pm is backed by the same time on the site, or by that clock time
+    with no am or pm. A time with no am or pm is backed by that clock time either way."""
+    bare = key.rstrip("ap")
+    if key != bare:
+        return key in known or bare in known
+    return bare in known or bare + "a" in known or bare + "p" in known
+
+
 def _numbers(text: str) -> list[tuple[str, str]]:
     """(as written, normalized) for each number. A phone number counts as one number, its
     digits, so the site's 817.555.1234 and a draft's (817) 555-1234 match. Before, the parts
     were checked one by one and the owner's own phone was flagged as numbers not in the facts."""
     out = [(m.group(0).strip(), re.sub(r"\D", "", m.group(0))[-10:]) for m in PHONE_RE.finditer(text)]
     rest = PHONE_RE.sub(" ", text)
+    # A clock time counts as one time. Before, "8am" wasn't read at all (so wrong hours
+    # passed) and "8:00" was read as 8 and 00 (so right hours were flagged).
+    out += [(m.group(0).strip(), _time_key(m)) for m in TIME_RE.finditer(rest)]
+    rest = TIME_RE.sub(" ", rest)
     return out + [(m, _norm_number(m)) for m in NUMBER_RE.findall(rest)]
 
 
@@ -73,7 +102,8 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
     known = {n for _, n in _numbers(facts_text)}
     found = []
     for m, n in _numbers(text):
-        if n and n not in known and n not in HARMLESS and m.strip() not in found:
+        ok = _time_ok(n, known) if n.startswith("t") else (n in known or n in HARMLESS)
+        if n and not ok and m.strip() not in found:
             found.append(m.strip())
     return found
 
