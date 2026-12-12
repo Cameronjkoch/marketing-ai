@@ -12,6 +12,8 @@ from . import llm
 from .brand import Brand
 
 NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?\b")
+# US phone numbers in any common spelling: 817-555-1234, (817) 555-1234, 817.555.1234, 817 555 1234.
+PHONE_RE = re.compile(r"(?<![\d.\-])(?:\+?\b1[\s.\-]?)?\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(?![.\-]\d)")
 # Numbers that are almost never a factual claim on their own.
 HARMLESS = {"0", "1", "2", "3", "4", "5"}
 # Reports for the reviewer, not copy that gets published.
@@ -58,11 +60,19 @@ def _norm_number(n: str) -> str:
     return n
 
 
+def _numbers(text: str) -> list[tuple[str, str]]:
+    """(as written, normalized) for each number. A phone number counts as one number, its
+    digits, so the site's 817.555.1234 and a draft's (817) 555-1234 match. Before, the parts
+    were checked one by one and the owner's own phone was flagged as numbers not in the facts."""
+    out = [(m.group(0).strip(), re.sub(r"\D", "", m.group(0))[-10:]) for m in PHONE_RE.finditer(text)]
+    rest = PHONE_RE.sub(" ", text)
+    return out + [(m, _norm_number(m)) for m in NUMBER_RE.findall(rest)]
+
+
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
-    known = {_norm_number(m) for m in NUMBER_RE.findall(facts_text)}
+    known = {n for _, n in _numbers(facts_text)}
     found = []
-    for m in NUMBER_RE.findall(text):
-        n = _norm_number(m)
+    for m, n in _numbers(text):
         if n and n not in known and n not in HARMLESS and m.strip() not in found:
             found.append(m.strip())
     return found
