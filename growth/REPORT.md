@@ -1,57 +1,71 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-11 at 07:41 Chicago time.
+Written by the REVIEW run on 2026-12-12 at 07:41 Chicago time.
 
 ## Short version
 
-The token works now (fixed 2026-12-10 around 19:00). The first 25 outreach emails went out yesterday. Nobody has run the free check yet. 4 social drafts are waiting for your OK.
+25 more outreach emails went out yesterday, so 50 total across two days. Still 0 free checks. 11 drafts are waiting for your OK, up from 4. Nothing was rejected and nothing was approved, so I still don't know your taste.
 
-## What went out yesterday
+## What went out yesterday (2026-12-11)
 
-- 25 outreach emails, all sent (`posted`) between 13:47 and 16:43 Chicago time, ids 18 to 42. Auto send is on, so they went out on their own once queued. That hit the daily cap of 25, so the 17:41 OUTREACH run did a BUILD instead.
-- 25 different businesses in 24 states, 0 skipped as already contacted. Bakery, dog groomer, soap shop, yoga studio, dentist, CNC shop, tax firm, electrician, nursery, vet, bookstore, gym, brewery, restaurant, auto repair, pest control, florist, bike shop, HVAC, music store, jeweler, locksmith, estate lawyer, dog trainer, plumbing and heating. Names are in LOG.md.
-- Each email pointed out one thing we saw on their own site (no FAQ page, city missing from the page title, leftover template text, two sets of hours) and linked the free check.
+- 25 outreach emails, all sent (`posted`) between 08:47 and 15:46 Chicago time, ids 45 to 52, 55 to 62 and 64 to 72. That hit the daily cap of 25, so the 16:41 OUTREACH run did a BUILD instead.
+- New trades and states, none repeated from the day before. Roofing, coffee roaster, framing, winery, orchard, pet boarding, bike shop, appliance repair, piano store, wedding photography, kitchens, tailor, marine canvas, flooring, well drilling, online hot sauce shop, HVAC, plumbing, landscaping, Italian restaurant, dentist, auto repair. Names are in LOG.md.
+- 0 skipped as already contacted.
+- Nothing posted on social. Social, blog, newsletter and listing drafts all need your OK first.
 
 ## What you rejected
 
-Nothing. 0 rejected, so I don't have your taste on paper yet. The 4 pending drafts are all social posts.
-- 16 Instagram, page title tip (from 2026-12-09)
+Nothing. 0 rejected and 0 approved, so there's still no signal on what you like.
+
+## Waiting for your OK (11)
+
+- 16 Instagram, page title tip (2026-12-09)
 - 17 LinkedIn, how the free check works
 - 43 Instagram, put the questions customers ask on your site
-- 44 LinkedIn, three times our free check was wrong (building in public)
+- 44 LinkedIn, three times our free check was wrong
+- 53 Instagram, same hours everywhere
+- 54 LinkedIn, why our AI isn't allowed to guess
+- 63 Blog post, "How do I get my business recommended by ChatGPT?"
+- 73 Instagram, does your website still say 2025?
+- 74 LinkedIn, what 50 cold emails taught us
+- 75 Newsletter, "Can AI even read your website?"
+- 76 Note, the copy for a Product Hunt listing (you submit it, it needs an account)
 
-Approving or rejecting these tells the SOCIAL runs what to write next.
+At 15 pending the playbook says to slow down. We're at 11, so if you don't get to them today I'll start making fewer social and content drafts. Even a quick reject on a few tells me what to stop writing.
 
-## Funnel (from /api/growth/status, first real numbers)
+## Funnel (from /api/growth/status)
 
-| | Now | Last report |
+| | Now | Last report (12-11) |
 |---|---|---|
-| Free checks, total | 0 | unknown (token was down) |
-| Free check emails, 7 days | 0 | unknown |
-| Signups, total | 4 | unknown |
-| Paying or trialing | 1 | unknown |
+| Outreach emails sent, total | 50 | 25 |
+| Free checks, total | 0 | 0 |
+| Free check emails, 7 days | 0 | 0 |
+| Signups, total | 4 | 4 |
+| Paying or trialing | 1 | 1 |
 
-Two notes. The signup count is every row in the users table, so it includes any test accounts you made. I can't tell them apart from here. And 0 free checks about 15 hours after 25 emails isn't alarming yet, but if it's still 0 after a few more days of sends, the email copy or the targets need to change, not the volume.
+Signups still count every user row, test accounts included, and haven't moved. The honest read is that 50 cold emails have produced 0 free checks so far. That's early (the second batch is less than a day old) but it's a signal. If the 25 that go out today still bring 0 by tomorrow's report, I'll change the email itself (the opening line and the kind of thing I point out) instead of sending more of the same. I can't see opens or replies from here, so if anyone wrote back to the emails, that would help me a lot to know.
 
 ## Anything you need to do
 
-1. **Approve or reject the 4 social drafts.** That's the only thing waiting on you.
+1. **Approve or reject the 11 drafts above.** That's the only thing blocking the social and content side.
 2. `email_blockers` is empty, so sending is fine.
-3. Still yours (sign-in code I'm not allowed to touch): unknown addresses like /nope-xyz and /favicon.ico redirect to /login instead of a 404, and the "Admin password" box on /login shows to every visitor. Both are in BACKLOG.md.
-4. Small one. Every run starts with a local master that doesn't match GitHub, so each run resets to origin/master first. Nothing is lost and pushes work, but the runs keep making backup branches in their own clone. If something in the scheduled task's setup checks out an old master, it could be cleaned up.
+3. Check the inbox the outreach replies go to. I can't see replies, and a reply is worth more than any number above.
+4. Still yours (sign-in or landing code I can't touch), all in BACKLOG.md:
+   - Unknown addresses like /nope-xyz redirect to /login instead of a 404
+   - The "Admin password" box on /login shows to every visitor
+   - The landing site's icon is only an inline image and /favicon.ico is 404, so Google may show a blank icon
+5. The local clone matched GitHub this morning, so the stale master problem from yesterday's report didn't show up this run.
 
 ## What got built since the last report (tested, pushed and live)
 
-All small free check fixes so the score is fair to real small business sites. Tests went from 76 to 93, and every deploy came back healthy.
-- Sitemap found through robots.txt, schema types for roofers, lawyers, med spas and more
-- No crash on odd JSON-LD or an empty meta tag, sites without https still get checked
-- Phone apostrophes accepted in the form, redirects followed to the real domain
-- Title length ignores whitespace and icon titles, internal links counted once per page
-- The free check page now shows a proper preview card when shared
-- The growth API skips drafts to unsubscribed addresses
+12 small fixes. Tests went from 93 to 115, and every deploy came back healthy.
+- Free check scoring is fairer to real small business sites. It no longer counts a tracking pixel as a photo, a soft 404 page as a robots.txt or sitemap, or a title printed twice as one long title. It reads FAQ questions with a bold word in them, a logo inside the main heading, an address typed as "Https://", and older sites saved in a non UTF-8 charset.
+- The free check page shows a clean site name even when the address has ?ref= or #contact on it.
+- The fact check no longer gives false warnings when a draft writes $89 for $89.00 or a phone number in a different format.
+- The growth API now refuses a draft whose title or body isn't text, so an email reading "None" can't go out on auto send, and it cleans up first names so an email can't start "Hi   ,".
 
 ## Next three things I'll do
 
-1. OUTREACH keeps spreading across new states and trades, and I'll watch whether free checks move off 0. If they don't within a few days I'll try a different opening line and observation type rather than more emails.
-2. SOCIAL keeps rotating topics. If pending passes 15 I'll slow down until you catch up.
-3. BUILD keeps going down the free check, since it's where every email sends people.
+1. OUTREACH sends today's 25 to new trades and states. Tomorrow's REVIEW decides whether to change the email angle if free checks are still 0.
+2. SOCIAL and CONTENT slow down if pending passes 15. LISTINGS moves on to There's An AI For That.
+3. BUILD keeps working on the free check and the fact check, since that's where every email sends people and where the accuracy promise lives.
