@@ -56,3 +56,16 @@ def test_wrong_clock_times_flagged_whole():
 def test_words_after_numbers_are_not_times():
     assert unsupported_numbers("5 amazing tips", "") == []
     assert unsupported_numbers("Save 20 amps", "") == ["20"]
+
+
+def test_ordinals_are_checked_as_numbers():
+    # A made-up anniversary is flagged, a true one isn't.
+    assert unsupported_numbers("Celebrating our 30th year in business", "Family owned since 2010") == ["30th"]
+    assert unsupported_numbers("Celebrating our 15th year", "Celebrating our 15th year in Lubbock") == []
+    # The site's "25th anniversary" backs a draft's "25 years", and the reverse.
+    assert unsupported_numbers("In business for 25 years", "Celebrating our 25th anniversary") == []
+    assert unsupported_numbers("Our 25th anniversary", "25 years in business") == []
+    # Street addresses and small ordinals ("your 1st visit") behave like plain numbers.
+    assert unsupported_numbers("Visit us at 410 W 42nd St", "Find us at 410 W 42nd St") == []
+    assert unsupported_numbers("Visit us at 410 W 43rd St", "Find us at 410 W 42nd St") == ["43rd"]
+    assert unsupported_numbers("10% off your 1st visit", "10% off new clients") == []

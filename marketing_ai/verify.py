@@ -11,7 +11,11 @@ import re
 from . import llm
 from .brand import Brand
 
-NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?\b")
+# An ordinal (1st, 2nd, 25th, 42nd) is read as its number. Before, a digit glued to "th" had no word
+# break after it, so "our 30th year" was never checked and a site's "25th anniversary" didn't back "25 years".
+NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?\b",
+                       re.IGNORECASE)
+ORDINAL_RE = re.compile(r"(?<=\d)(?:st|nd|rd|th)$", re.IGNORECASE)
 # US phone numbers in any common spelling: 817-555-1234, (817) 555-1234, 817.555.1234, 817 555 1234.
 PHONE_RE = re.compile(r"(?<![\d.\-])(?:\+?\b1[\s.\-]?)?\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(?![.\-]\d)")
 # Clock times: 8am, 8 a.m., 8:00 AM, 8:30pm, and bare 8:00 or 18:00.
@@ -58,7 +62,7 @@ CLAIM_SCHEMA = {
 
 
 def _norm_number(n: str) -> str:
-    n = re.sub(r"[\s,$%]", "", n)
+    n = ORDINAL_RE.sub("", re.sub(r"[\s,$%]", "", n))
     # $89.00 and $89, or 10.0% and 10%, are the same number. Without this a draft that
     # wrote the price the short way got a false "numbers not in the facts" warning.
     if "." in n:
