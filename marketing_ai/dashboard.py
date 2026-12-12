@@ -14,6 +14,7 @@ import traceback
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, flash, g, redirect, render_template, request, send_file, session, url_for
 
@@ -1215,6 +1216,13 @@ def _free_page(**kw):
     return render_template("free_check.html", bare=True, **kw)
 
 
+def _site_name(url: str) -> str:
+    """The website as a visitor would say it ("joesac.com"). Read from the parsed address, so a
+    link pasted with ?ref=fb, #contact or a :port after the name still shows just the name."""
+    host = urlparse(url if "://" in url else "https://" + url).hostname or url
+    return host.removeprefix("www.")
+
+
 @app.route("/free-check", methods=["GET", "POST"])
 def free_check_page():
     if request.method == "GET":
@@ -1240,7 +1248,7 @@ def free_check_page():
 @app.get("/free-check/<check_id>")
 def free_check_view(check_id: str):
     r = free_check.get(check_id) or abort(404)
-    common = {"r": r, "domain": r["url"].split("://", 1)[-1].split("/")[0].removeprefix("www."),
+    common = {"r": r, "domain": _site_name(r["url"]),
               "questions": free_check.questions(r["city"], r["business_type"])}
     if r["status"] == "new":
         return _free_page(step="email", fix_count=free_check.fix_count(r), **common)
@@ -1257,7 +1265,7 @@ def free_check_email(check_id: str):
     email = accounts.normalize_email(request.form.get("email", ""))
     if not mailer.EMAIL_RE.match(email):
         return _free_page(step="email", r=r, fix_count=free_check.fix_count(r),
-                          domain=r["url"].split("://", 1)[-1].split("/")[0].removeprefix("www."),
+                          domain=_site_name(r["url"]),
                           questions=free_check.questions(r["city"], r["business_type"]),
                           error="Enter a valid email address."), 400
     if free_check.claim_ai(check_id, email) == "start":

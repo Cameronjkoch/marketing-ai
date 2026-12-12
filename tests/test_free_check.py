@@ -588,3 +588,17 @@ def test_capitalized_https_address_still_counts_as_https(monkeypatch):
     assert a["https"] is False and a["url"] == "http://joesac.com"
     # Onboarding crawl doesn't count the homepage twice under two spellings either
     assert [p["url"] for p in site_audit.crawl("Https://joesac.com")] == ["https://joesac.com", "https://joesac.com/about"]
+
+
+def test_report_names_the_site_without_query_fragment_or_port(env, monkeypatch):
+    from marketing_ai import dashboard
+    c = env["c"]
+    for typed, landed in (("joesac.com?ref=fb", "https://joesac.com?ref=fb"),
+                          ("JoesAC.com#contact", "https://JoesAC.com#contact"),
+                          ("www.joesac.com:8443", "https://www.joesac.com:8443/")):
+        monkeypatch.setattr(site_audit, "audit", lambda url, landed=landed: {**AUDIT, "url": landed})
+        page = c.get(start(c, url=typed)).get_data(as_text=True)
+        assert "Free check · joesac.com</div>" in page, typed
+        assert "?ref" not in page and "#contact" not in page and ":8443" not in page
+        dashboard._free_ips.clear()  # each loop is a new check from the same visitor
+    assert dashboard._site_name("https://joes-ac.co.uk/") == "joes-ac.co.uk"
