@@ -76,6 +76,17 @@ def test_outreach_needs_a_real_address(env):
     assert out["added"] == 0
 
 
+@pytest.mark.parametrize("field,value", [("body", None), ("title", None), ("body", ["Hi"]), ("title", {"x": 1})])
+def test_null_or_non_text_title_or_body_is_skipped(env, monkeypatch, field, value):
+    # str(None) is "None", so a JSON null used to become an email whose whole text was "None",
+    # and with auto send on it went straight to a real business.
+    monkeypatch.setenv("GROWTH_AUTO_SEND", "1")
+    out = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [{**email(), field: value}]}).get_json()
+    assert out["added"] == 0 and out["auto_scheduled"] == 0
+    assert out["skipped"][0]["reason"].startswith("title and body")
+    assert store.list_drafts(client="ravenmark") == []
+
+
 def test_approving_outreach_schedules_it_and_sends_to_one_person(env, monkeypatch):
     from marketing_ai import dashboard
     (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(first_name="Joe")]}).get_json()["ids"]

@@ -45,10 +45,13 @@ def daily_cap() -> int:
 def _clean(d: dict) -> tuple[dict | None, str]:
     if not isinstance(d, dict):
         return None, "each draft must be an object"
-    kind, title, body = d.get("kind"), str(d.get("title", "")).strip(), str(d.get("body", "")).strip()
+    kind, title, body = d.get("kind"), d.get("title"), d.get("body")
     meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
     if kind not in KINDS:
         return None, f"kind must be one of {sorted(KINDS)}"
+    if not isinstance(title, str) or not isinstance(body, str):  # str(None) would send an email reading "None"
+        return None, "title and body are required and must be text"
+    title, body = title.strip(), body.strip()
     if not title or not body or len(title) > MAX_TITLE or len(body) > MAX_BODY:
         return None, "title and body are required and must be a sensible length"
     if kind == "outreach_email":
