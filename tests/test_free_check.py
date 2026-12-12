@@ -561,3 +561,30 @@ def test_page_title_uses_only_the_first_title_tag():
     p = site_audit._PageParser()
     p.feed(html)
     assert p.title == "Joe's AC | Fort Worth HVAC"
+
+
+def test_capitalized_https_address_still_counts_as_https(monkeypatch):
+    """Phones capitalize the first letter, so the free check can get "Https://joesac.com".
+    The form keeps it as typed, and with no redirect the page lands on that same spelling.
+    The audit read it as "no https" and the site lost its HTTPS points."""
+    pages = {"https://joesac.com": "<html><head><title>Joe's AC Fort Worth</title></head>"
+                                   "<body><h1>Joe's AC</h1><a href='/about'>About</a></body></html>",
+             "https://joesac.com/about": "<html><body>About Joe</body></html>",
+             "https://joesac.com/robots.txt": "User-agent: *\nAllow: /\n"}
+
+    def fake_fetch(url, timeout=15, landed=None):
+        if landed is not None:
+            landed.append(url)  # no redirect, so urllib reports the address as it was asked for
+        key = url[:5].lower() + url[5:]
+        return (200, pages[key]) if key in pages else (404, "")
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    for typed in ("Https://joesac.com", "HTTPS://joesac.com"):
+        a = site_audit.audit(typed)
+        assert a["https"] is True and a["url"] == "https://joesac.com"
+        assert a["robots_txt_found"] is True and a["internal_links"] == 1
+    pages["http://joesac.com"] = pages["https://joesac.com"]
+    a = site_audit.audit("Http://joesac.com")
+    assert a["https"] is False and a["url"] == "http://joesac.com"
+    # Onboarding crawl doesn't count the homepage twice under two spellings either
+    assert [p["url"] for p in site_audit.crawl("Https://joesac.com")] == ["https://joesac.com", "https://joesac.com/about"]

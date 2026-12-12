@@ -314,10 +314,19 @@ def _landed_url(url: str, landed: list) -> str:
     return final if final and urlparse(final).scheme in ("http", "https") and urlparse(final).hostname else url
 
 
+def _with_scheme(url: str) -> str:
+    """Address with a lowercase http(s):// in front. Phones capitalize the first letter, so a
+    visitor can type "Https://joesac.com". Fetching still works, but with no redirect the page
+    lands on that same spelling, and "Https" must still count as https."""
+    scheme = urlparse(url).scheme
+    if not scheme:
+        return "https://" + url
+    return scheme.lower() + url[len(scheme):]
+
+
 def crawl(url: str, max_pages: int = 8) -> list[dict]:
     """Homepage plus the most useful internal pages, as plain text. Used for onboarding."""
-    if not urlparse(url).scheme:
-        url = "https://" + url
+    url = _with_scheme(url)
     landed = []
     status, html = _fetch(url, landed=landed)
     if not html:
@@ -351,12 +360,11 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
 def audit(url: str) -> dict:
     if not url:
         return {"error": "Client has no website yet. Recommend building one before SEO work."}
-    if not urlparse(url).scheme:
-        url = "https://" + url
+    url = _with_scheme(url)
 
     landed = []
     status, html = _fetch(url, landed=landed)
-    if not html and status == 0 and url.lower().startswith("https://"):
+    if not html and status == 0 and url.startswith("https://"):
         # Some small business sites have no working https (no certificate, or a broken one).
         # The free check adds https:// to a bare address, so try http:// once before giving up.
         # The report then says honestly that the site isn't secure.
@@ -406,7 +414,7 @@ def audit(url: str) -> dict:
     return {
         "url": url,
         "status": status,
-        "https": url.startswith("https://"),
+        "https": urlparse(url).scheme.lower() == "https",
         "title": p.title,
         "title_length": len(p.title),
         "meta_description": p.meta.get("description", ""),
