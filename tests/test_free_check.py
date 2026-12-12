@@ -526,3 +526,28 @@ def test_headings_and_faq_questions_with_bold_words_are_read_whole():
     assert p.headings["h2"] == ["Frequently asked questions", "Same day service"]
     assert p.questions == ["Are you licensed?", "Do you work weekends?", "Do you offer financing?"]
     assert "licensed" in " ".join(p.text_parts)
+
+
+def test_heading_with_only_a_logo_image_reads_its_alt_text(monkeypatch):
+    # Many themes put the logo image inside the h1 (<h1><a href="/"><img alt="Joe's AC"></a></h1>).
+    # The heading had no text, so it wasn't recorded, and the free check said "none" and took off
+    # all 4 "Clear H1 heading" points. Browsers and screen readers name that heading by the image's
+    # alt text, so the audit does too. Alt text is only a fallback, so an icon next to real words
+    # doesn't change the heading or stop a question ending in "?" from counting.
+    p = site_audit._PageParser()
+    p.feed("<html><body><h1><a href='/'><img src='/logo.png' alt=\"Joe's AC Repair\"></a></h1>"
+           "<h2><img src='/phone.svg' alt='phone icon'> Call us today</h2>"
+           "<h3>Is it safe? <img src='/arrow.svg' alt='open'></h3>"
+           "<h2><img src='/divider.png'></h2>"
+           "<h2><img src='/x.png' alt='   '></h2>"
+           "<noscript><h2><img src='/px.gif' alt='pixel'></h2></noscript>"
+           "</body></html>")
+    assert p.headings["h1"] == ["Joe's AC Repair"]
+    assert p.headings["h2"] == ["Call us today"]
+    assert p.questions == ["Is it safe?"]
+
+    home = "<html><body><h1><img src='/logo.png' alt='Hill Country Dental'></h1><p>We care for teeth.</p></body></html>"
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, home) if url == "https://example.com" else (404, ""))
+    a = site_audit.audit("https://example.com")
+    assert a["h1"] == ["Hill Country Dental"]

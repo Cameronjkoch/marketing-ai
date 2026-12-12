@@ -97,19 +97,21 @@ class _PageParser(HTMLParser):
         self._dropdown_q, self._heading_q = [], []  # FAQ dropdown titles / headings that end in "?"
         self.text_parts = []
         self._stack = []
-        self._whole = []  # [tag, text pieces] for each open heading or question tag
+        self._whole = []  # [tag, text pieces, image alt texts] for each open heading or question tag
 
     def _separate(self, tag):
         if tag not in _INLINE_TAGS:
-            for _, parts in self._whole:
+            for _, parts, _ in self._whole:
                 parts.append(" ")
 
     def _finish(self, tag):
         """A heading or question tag closed. Record its whole text, bold and linked words included."""
         if not self._whole or self._whole[-1][0] != tag:
             return
-        _, parts = self._whole.pop()
-        text = " ".join("".join(parts).split())
+        _, parts, alts = self._whole.pop()
+        # A heading with no words of its own, only an image (a logo in the h1 is common), is
+        # named by the image's alt text, the way browsers and screen readers read it.
+        text = " ".join("".join(parts).split()) or " ".join(" ".join(alts).split())
         if not text:
             return
         if tag in self.headings:
@@ -125,7 +127,7 @@ class _PageParser(HTMLParser):
         self._separate(tag)
         self._stack.append((tag, a))
         if tag in _WHOLE_TEXT_TAGS:
-            self._whole.append([tag, []])
+            self._whole.append([tag, [], []])
         if tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
             if key:
@@ -141,6 +143,8 @@ class _PageParser(HTMLParser):
             self.images += 1
             if not (a.get("alt") or "").strip():
                 self.images_missing_alt += 1
+            for _, _, alts in self._whole:
+                alts.append(a.get("alt") or "")
         elif tag == "a" and a.get("href"):
             self.links.append(a["href"])
         elif tag == "link" and a.get("rel") == "canonical":
@@ -177,7 +181,7 @@ class _PageParser(HTMLParser):
         # Headings and questions are read whole when their tag closes, so a bold or linked word
         # inside one ("Are you <strong>licensed</strong>?") doesn't split it into pieces. The space
         # between two inline tags is kept, so "<span>Joe's</span> <span>AC</span>" reads "Joe's AC".
-        for _, parts in self._whole:
+        for _, parts, _ in self._whole:
             parts.append(data)
         if text:
             self.text_parts.append(text)
