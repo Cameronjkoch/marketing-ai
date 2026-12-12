@@ -316,13 +316,14 @@ def _same_site(url: str, other: str) -> bool:
 def _internal_pages(url: str, links: list[str]) -> set[str]:
     """Other pages on the same site the homepage links to. Each page counts once however its
     link is written (/about, /about/, https://www.site.com/about). Same-page jumps like #top or
-    #services and links back to the homepage aren't other pages, so they don't count."""
+    #services and links back to the homepage aren't other pages, so they don't count. Nor do links
+    to files: a photo gallery linking each full size photo (/uploads/1.jpg) isn't linking to pages."""
     home = urlparse(url)
     home_key = (home.path.rstrip("/"), home.query)
     pages = set()
     for link in links:
         full = urlparse(urljoin(url, link))
-        if not _same_site(url, full.geturl()):
+        if not _same_site(url, full.geturl()) or _is_file_link(full.geturl()):
             continue
         key = (full.path.rstrip("/"), full.query)
         if key != home_key:
@@ -347,6 +348,13 @@ def _file_found(status: int, body: str) -> bool:
 NOT_PAGES = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".svg", ".bmp", ".tif", ".tiff",
              ".ico", ".heic", ".zip", ".rar", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".ppt", ".pptx",
              ".mp4", ".mov", ".webm", ".mp3", ".wav", ".m4a")
+
+
+
+def _is_file_link(url: str) -> bool:
+    """True for a link to a photo, document or media file rather than a page."""
+    return urlparse(url).path.lower().endswith(NOT_PAGES)
+
 
 PRIORITY_WORDS = ["about", "service", "pricing", "price", "faq", "contact", "team", "areas", "special", "offer"]
 
@@ -384,10 +392,9 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     candidates = []
     for link in home.links:
         full = urljoin(url, link).split("#")[0].rstrip("/")
-        parsed = urlparse(full)
         if not _same_site(url, full) or full in candidates or full.rstrip("/") == url.rstrip("/"):
             continue
-        if parsed.path.lower().endswith(NOT_PAGES):
+        if _is_file_link(full):
             continue
         candidates.append(full)
     candidates.sort(key=lambda u: not any(w in u.lower() for w in PRIORITY_WORDS))
@@ -430,9 +437,11 @@ def audit(url: str) -> dict:
     internal = _internal_pages(url, p.links)
 
     # Many sites keep the FAQ on its own page. Follow the first internal link that looks like one.
+    # A link to a file (faq.pdf) isn't a page. Read as HTML it has no questions, and the owner
+    # would be told their FAQ page has none.
     faq_page = None
     faq_link = next((urljoin(url, l) for l in p.links
-                     if _same_site(url, urljoin(url, l))
+                     if _same_site(url, urljoin(url, l)) and not _is_file_link(urljoin(url, l))
                      and any(w in urlparse(urljoin(url, l)).path.lower() for w in ("faq", "frequently-asked", "questions"))), None)
     if faq_link:
         faq_status, faq_html = _fetch(faq_link)

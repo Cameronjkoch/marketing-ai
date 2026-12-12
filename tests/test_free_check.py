@@ -672,3 +672,22 @@ def test_crawl_skips_photos_and_documents(monkeypatch):
     crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
     assert crawled == ["https://joesac.com", "https://joesac.com/about", "https://joesac.com/services"]
     assert seen == crawled
+
+
+def test_links_to_photos_and_files_are_not_internal_pages_or_the_faq_page(monkeypatch):
+    """A photo gallery that links each full size photo (common on WordPress) got "Internal links
+    (10+)" points for linking to no other pages, and a faq.pdf link was read as an HTML page with
+    no questions, so the owner was told their FAQ page had none."""
+    gallery = [f"/wp-content/uploads/job-{i}.JPG" for i in range(10)]
+    links = gallery + ["/uploads/FAQ.pdf", "/menu.docx", "/about", "/faq"]
+    home = ("<html><head><title>Joe's AC in Fort Worth</title></head><body>"
+            + "".join(f"<a href='{l}'>x</a>" for l in links) + "</body></html>")
+    faq = "<html><body>" + "".join(f"<h3>Question {i}?</h3>" for i in range(3)) + "</body></html>"
+    pages = {"https://joesac.com": home, "https://joesac.com/faq": faq}
+    fetched = []
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: fetched.append(url) or ((200, pages[url]) if url in pages else (404, "")))
+    a = site_audit.audit("joesac.com")
+    assert a["internal_links"] == 2  # /about and /faq
+    assert a["faq_page"]["url"] == "https://joesac.com/faq" and a["faq_page"]["questions"] == 3
+    assert "https://joesac.com/uploads/FAQ.pdf" not in fetched
