@@ -290,6 +290,16 @@ def test_business_schema_counts_specific_local_business_types():
     assert points(["WebSite", "WebPage", "BreadcrumbList"]) == 0
     assert points([]) == 0
 
+    # Shops, clinics and online stores tagged with their specific schema.org type (ToyStore, a
+    # subtype of Store) were scored 0 of 8 and told to add schema they already have.
+    for t in ("ToyStore", "HardwareStore", "ClothingStore", "HobbyShop", "PetStore", "Florist", "BookStore",
+              "SportingGoodsStore", "VeterinaryCare", "Hotel", "BedAndBreakfast", "Campground", "GolfCourse",
+              "IndividualPhysician", "PhysiciansOffice", "BankOrCreditUnion", "EducationalOrganization",
+              "OnlineStore", "OnlineBusiness", "MotorcycleRepair", "ArtGallery", "NGO", "MusicGroup"):
+        assert points([t]) == 8, t
+    # Types that describe a page or a thing, not the business, still don't count
+    assert points(["Product", "Service", "Place", "Person", "Thing", "FAQPage"]) == 0
+
 
 def test_free_check_page_has_share_preview_and_canonical_tags(env, monkeypatch):
     monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")

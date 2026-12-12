@@ -116,20 +116,36 @@ def ask_assistants(brand: Brand) -> list[dict]:
 
 
 # schema.org LocalBusiness and Organization types that tell AI who the business is. A roofer
-# tagged RoofingContractor has business schema just as much as one tagged LocalBusiness.
+# tagged RoofingContractor or a toy shop tagged ToyStore has business schema just as much as one
+# tagged LocalBusiness. This is every current (not superseded) type that is LocalBusiness,
+# Organization or a subtype of either, read from schema.org's own vocabulary file
+# (https://schema.org/version/latest/schemaorg-current-https.jsonld) on 2026-12-12.
 BUSINESS_SCHEMA_TYPES = {t.lower() for t in """
-    LocalBusiness Organization Corporation ProfessionalService
-    HomeAndConstructionBusiness HVACBusiness Plumber Electrician RoofingContractor GeneralContractor
-    HousePainter Locksmith MovingCompany
-    AutomotiveBusiness AutoRepair AutoBodyShop AutoDealer AutoPartsStore AutoRental AutoWash
-    MedicalBusiness MedicalClinic MedicalOrganization Dentist Physician Optician Pharmacy
-    HealthAndBeautyBusiness BeautySalon DaySpa HairSalon NailSalon HealthClub TattooParlor
-    LegalService Attorney Notary
-    FinancialService AccountingService InsuranceAgency RealEstateAgent
-    FoodEstablishment Restaurant Bakery BarOrPub Brewery CafeOrCoffeeShop FastFoodRestaurant
-    IceCreamShop Winery Distillery
-    Store ChildCare DryCleaningOrLaundry EmploymentAgency TravelAgency SelfStorage
-    LodgingBusiness SportsActivityLocation ExerciseGym EntertainmentBusiness AnimalShelter
+    AccountingService AdultEntertainment Airline AmusementPark AnimalShelter ArchiveOrganization
+    ArtGallery Attorney AutoBodyShop AutoDealer AutoPartsStore AutoRental AutoRepair AutoWash
+    AutomatedTeller AutomotiveBusiness Bakery BankOrCreditUnion BarOrPub BeautySalon BedAndBreakfast
+    BikeStore BookStore BowlingAlley Brewery CafeOrCoffeeShop Campground Casino ChildCare
+    ClothingStore CollegeOrUniversity ComedyClub ComputerStore Consortium ConvenienceStore Cooperative
+    Corporation CovidTestingFacility DanceGroup DaySpa Dentist DepartmentStore DiagnosticLab
+    Distillery DryCleaningOrLaundry EducationalOrganization Electrician ElectronicsStore
+    ElementarySchool EmergencyService EmploymentAgency EntertainmentBusiness ExerciseGym
+    FastFoodRestaurant FinancialService FireStation Florist FoodEstablishment FundingAgency
+    FundingScheme FurnitureStore GardenStore GasStation GeneralContractor GolfCourse GovernmentOffice
+    GovernmentOrganization GroceryStore HVACBusiness HairSalon HardwareStore HealthAndBeautyBusiness
+    HealthClub HighSchool HobbyShop HomeAndConstructionBusiness HomeGoodsStore Hospital Hostel Hotel
+    HousePainter IceCreamShop IndividualPhysician InsuranceAgency InternetCafe JewelryStore
+    LegalService Library LibrarySystem LiquorStore LocalBusiness Locksmith LodgingBusiness
+    MedicalBusiness MedicalClinic MedicalOrganization MensClothingStore MiddleSchool MobilePhoneStore
+    Motel MotorcycleDealer MotorcycleRepair MovieRentalStore MovieTheater MovingCompany MusicGroup
+    MusicStore NGO NailSalon NewsMediaOrganization NightClub Notary OfficeEquipmentStore
+    OnlineBusiness OnlineMarketplace OnlineStore Optician Organization OutletStore PawnShop
+    PerformingGroup PetStore Pharmacy Physician PhysiciansOffice Plumber PoliceStation PoliticalParty
+    PostOffice Preschool ProfessionalService Project PublicSwimmingPool RadioStation RealEstateAgent
+    RecyclingCenter ResearchOrganization ResearchProject Resort Restaurant RoofingContractor School
+    SearchRescueOrganization SelfStorage ShoeStore ShoppingCenter SkiResort SportingGoodsStore
+    SportsActivityLocation SportsClub SportsOrganization SportsTeam StadiumOrArena Store TattooParlor
+    TelevisionStation TennisComplex TheaterGroup TireShop TouristInformationCenter ToyStore
+    TravelAgency VacationRental VeterinaryCare WholesaleStore Winery WorkersUnion
 """.split()}
 
 
