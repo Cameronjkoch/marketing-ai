@@ -137,6 +137,18 @@ def _signal(label, points, max_points, measured):
     return {"label": label, "points": round(points, 1), "max": max_points, "measured": measured}
 
 
+_FAQ_WORDS = re.compile(r"\bfaqs?\b|frequently asked", re.IGNORECASE)
+
+
+def _is_faq_heading(heading: str) -> bool:
+    """True for a heading that titles an FAQ section ("FAQ", "Frequently Asked Questions", "Common
+    Questions"). A contact banner like "Have questions? Call us today" asks the visitor a question,
+    it isn't a list of answers, so it must not earn the FAQ points."""
+    if _FAQ_WORDS.search(heading):
+        return True
+    return "question" in heading.lower() and "?" not in heading
+
+
 def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     has_site = "error" not in audit
     a = audit if has_site else {}
@@ -145,7 +157,7 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     local_schema = any(t in BUSINESS_SCHEMA_TYPES for t in schema)
     fp = a.get("faq_page") or {}
     fp_path = urlparse(fp.get("url", "")).path or "FAQ page"
-    if "faqpage" in schema or any("faq" in h.lower() or "question" in h.lower() for h in a.get("h2", [])) \
+    if "faqpage" in schema or any(_is_faq_heading(h) for h in a.get("h2", [])) \
             or a.get("homepage_questions", 0) >= 3:
         faq, faq_found = True, "on the homepage"
     elif fp.get("found") and (fp.get("questions", 0) >= 3 or fp.get("faq_schema")):

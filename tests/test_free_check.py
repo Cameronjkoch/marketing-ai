@@ -691,3 +691,21 @@ def test_links_to_photos_and_files_are_not_internal_pages_or_the_faq_page(monkey
     assert a["internal_links"] == 2  # /about and /faq
     assert a["faq_page"]["url"] == "https://joesac.com/faq" and a["faq_page"]["questions"] == 3
     assert "https://joesac.com/uploads/FAQ.pdf" not in fetched
+
+
+def test_have_questions_contact_banner_is_not_an_faq_section():
+    """An h2 like "Have questions? Call us today" (a contact banner on many small business sites) got
+    all 7 "FAQ content" points, so a site with no FAQ was never told to add one."""
+    brand = free_check._brand(FORM)
+
+    def faq_points(h2):
+        s = geo.score(brand, {**AUDIT, "h2": h2}, [])
+        return next(x["points"] for x in s["groups"]["Content readiness"]["signals"] if x["label"] == "FAQ content")
+
+    for banner in (["Have questions? Call us today"], ["Got Questions?"], ["Questions about your order? Contact us"]):
+        assert faq_points(banner) == 0, banner
+    for title in (["FAQ"], ["FAQs"], ["Frequently Asked Questions"], ["Common Questions"], ["Questions & Answers"],
+                  ["Have questions? Read our FAQ"]):
+        assert faq_points(title) == 7, title
+    assert faq_points(["Our services"]) == 0
+    assert any(f["key"] == "FAQ content" for f in free_check.fixes({**FORM, "audit": {**AUDIT, "h2": ["Have questions?"]}}, 99))
