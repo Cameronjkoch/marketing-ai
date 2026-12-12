@@ -59,6 +59,9 @@ def _clean(d: dict) -> tuple[dict | None, str]:
         if not mailer.EMAIL_RE.match(to):
             return None, "outreach_email needs meta.to with one valid email address"
         meta["to"] = to
+        name = meta.pop("first_name", None)  # blank read "Hi   ," and a number crashed the send, so keep tidy text only
+        if isinstance(name, str) and name.strip():
+            meta["first_name"] = name.strip()
         meta["auto_schedule"] = True  # approving it sends it, no second step
     return {"kind": kind, "title": title, "body": body, "meta": meta}, ""
 

@@ -187,3 +187,17 @@ def test_resend_payload_carries_bcc(env, monkeypatch):
     m["Bcc"] = "me@outlook.com"
     mailer._resend_api(m, "key", None)
     assert sent["bcc"] == ["me@outlook.com"] and sent["to"] == ["owner@joesac.com"]
+
+
+@pytest.mark.parametrize("given,want", [("  Joe ", "Joe"), ("   ", None), (5, None), (None, None), (["Joe"], None)])
+def test_outreach_first_name_is_tidy_text_or_left_out(env, given, want):
+    # a blank first name read "Hi   ," and a number crashed the send with a TypeError
+    r = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(first_name=given)]})
+    assert r.get_json()["added"] == 1
+    d = store.list_drafts(client="ravenmark")[0]
+    assert d["meta"].get("first_name") == want
+    from marketing_ai import brand as brands
+    b = brands.load("ravenmark")
+    people = mailer.recipients(d, b)
+    body = mailer.build(d, b, people[0]["email"], people[0]["first_name"]).get_body().get_content()
+    assert body.startswith(f"Hi {want or 'there'}, I ran")
