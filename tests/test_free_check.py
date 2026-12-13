@@ -855,3 +855,20 @@ def test_business_schema_written_as_microdata_counts(monkeypatch):
     p.feed("<script type='application/ld+json'>{\"@type\": \"Dentist\"}</script>"
            "<div itemscope itemtype='https://schema.org/Dentist https://schema.org/MedicalBusiness'></div>")
     assert site_audit._page_schema_types(p) == ["Dentist", "MedicalBusiness"]
+
+
+def test_site_address_counts_as_mention_when_typed_with_extras():
+    """A visitor may paste the address with a tracking tag, a #section or a port. AI citing the
+    site (joesac.com/services) must still count as naming the business."""
+    for typed in ("joesac.com", "joesac.com?fbclid=abc", "JoesAC.com#contact", "joesac.com:443",
+                  "https://www.joesac.com/?ref=fb", "joesac.com/about"):
+        values, err = free_check.clean_inputs({"url": typed, "business_name": "Joe Heating",
+                                               "city": "Fort Worth", "business_type": "HVAC"})
+        assert not err
+        brand = free_check._brand(values)
+        assert "joesac.com" in brand.names(), typed
+        assert geo._mentioned(brand, "Try these two.", ["https://joesac.com/services"]), typed
+        assert not geo._mentioned(brand, "Try these two.", ["https://otherac.com/"]), typed
+    # An odd address must not break name matching
+    assert Brand("x", {"name": "Joe Heating", "website": "https://joe[s.com"}).names() == ["Joe Heating"]
+    assert Brand("x", {"name": "Joe Heating", "website": ""}).names() == ["Joe Heating"]

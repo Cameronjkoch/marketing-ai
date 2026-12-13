@@ -8,6 +8,7 @@ A client folder holds:
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
@@ -72,8 +73,14 @@ class Brand:
                 v = LEGAL_END_RE.sub("", v).strip()
                 if v not in out and len(key(v).split()) >= 2 and key(v) not in places:
                     out.append(v)
-        site = (self.get("website") or "").lower()
-        domain = re.sub(r"^https?://(www\.)?", "", site).split("/")[0]
+        # Read the host only, so an address typed with a tracking tag, a #section or a port
+        # ("joesac.com?fbclid=..", "joesac.com:443") still matches AI citing joesac.com.
+        site = (self.get("website") or "").strip()
+        try:
+            host = (urlparse(site if "://" in site else "https://" + site).hostname or "") if site else ""
+        except ValueError:  # "joe[s.com" reads as a broken IPv6 address
+            host = ""
+        domain = re.sub(r"^www\.", "", host.rstrip("."))
         if domain:
             out.append(domain)
         return [n for n in out if n]
