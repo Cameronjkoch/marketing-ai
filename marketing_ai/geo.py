@@ -111,8 +111,16 @@ def ask_assistants(brand: Brand) -> list[dict]:
     for item in named["answers"]:
         if 0 <= item["index"] < len(results):
             r = results[item["index"]]
-            r["businesses"] = [b for b in item["businesses_named"]  # only names really in the answer,
-                               if _norm(b) in _norm(r["answer"]) and not _mentioned(brand, b, [])]  # and not the client
+            # Only names really in the answer, and not the client. Each business once, as first written
+            # ("Snooze" and "snooze." are one), and never a blank: an empty name is "in" every answer,
+            # so before, the report could read "Instead it named , Snooze, Snooze".
+            seen, kept = set(), []
+            for b in item["businesses_named"]:
+                b, key = b.strip(), _norm(b)
+                if key and key not in seen and key in _norm(r["answer"]) and not _mentioned(brand, b, []):
+                    seen.add(key)
+                    kept.append(b)
+            r["businesses"] = kept
     for r in results:
         r.setdefault("businesses", [])
     return results

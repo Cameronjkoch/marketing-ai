@@ -872,3 +872,27 @@ def test_site_address_counts_as_mention_when_typed_with_extras():
     # An odd address must not break name matching
     assert Brand("x", {"name": "Joe Heating", "website": "https://joe[s.com"}).names() == ["Joe Heating"]
     assert Brand("x", {"name": "Joe Heating", "website": ""}).names() == ["Joe Heating"]
+
+
+def test_named_instead_list_has_no_blanks_or_repeats():
+    """The name list AI extraction returns can repeat a business ("Snooze" twice, or "snooze" and "Snooze.")
+    or hold a blank or a lone dash. A blank passed the "is it in the answer" check (an empty string is in
+    every string), so the report read "Instead it named , Snooze, Snooze". Each business is listed once,
+    as first written, and names with no letters or digits are dropped."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+    import marketing_ai.llm as llm_mod
+
+    answer = "Try Snooze, an A.M. Eatery, or Denver Biscuit Co. Snooze is busy on weekends."
+    orig = (geo.active_platforms, llm_mod.structured)
+    try:
+        geo.active_platforms = lambda: {geo.CORE_PLATFORM: lambda q: (answer, [])}
+        llm_mod.structured = lambda *a, **k: {"answers": [{"index": 0, "businesses_named": [
+            "", "Snooze", " ", "—", "snooze", "Snooze.", "Denver Biscuit Co", "Denver Biscuit Co."]}]}
+        b = Brand("x", {"name": "Cafe Brazil", "website": "https://example.org", "city": "Denver",
+                        "geo_queries": ["best brunch in Denver?"]})
+        r = geo.ask_assistants(b)
+    finally:
+        geo.active_platforms, llm_mod.structured = orig
+    assert r[0]["mentioned"] is False
+    assert r[0]["businesses"] == ["Snooze", "Denver Biscuit Co"]
