@@ -69,3 +69,16 @@ def test_ordinals_are_checked_as_numbers():
     assert unsupported_numbers("Visit us at 410 W 42nd St", "Find us at 410 W 42nd St") == []
     assert unsupported_numbers("Visit us at 410 W 43rd St", "Find us at 410 W 42nd St") == ["43rd"]
     assert unsupported_numbers("10% off your 1st visit", "10% off new clients") == []
+
+
+def test_short_amounts_read_as_full_numbers():
+    facts = "We have served 300 homes. Jobs start at $5,000. Over $1,500,000 in repairs. Sponsor of the 5K fun run."
+    # Made-up big numbers written short used to pass with no warning ($2M was read as $2, a harmless 2).
+    assert unsupported_numbers("Over 10K happy customers", facts) == ["10K"]
+    assert unsupported_numbers("$2M in repairs", facts) == ["$2M"]
+    # The same amount written short or long is backed by the site.
+    assert unsupported_numbers("Projects from $5k", facts) == []
+    assert unsupported_numbers("$1.5M in repairs", facts) == []
+    assert unsupported_numbers("Join our 5K fun run", facts) == []
+    # A glued m without a $ is minutes or meters, and kg is a unit, so neither is read as a scale.
+    assert unsupported_numbers("a 2kg bag", facts) == []

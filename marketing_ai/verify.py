@@ -7,15 +7,23 @@
    plus risky wording like guarantees or "#1".
 """
 import re
+from decimal import Decimal
 
 from . import llm
 from .brand import Brand
 
 # An ordinal (1st, 2nd, 25th, 42nd) is read as its number. Before, a digit glued to "th" had no word
 # break after it, so "our 30th year" was never checked and a site's "25th anniversary" didn't back "25 years".
-NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th)?\b",
+# Short amounts are read as the full number: 10K is 10000, $1.5M is 1500000, $2B is 2000000000. Before,
+# "10K happy customers" was never read and "$2M in repairs" was read as $2, so both passed with no warning,
+# and "$1.5M" was flagged as "$1.5" even when the site said $1,500,000. M and B count only after a $,
+# since 10m is more often minutes or meters.
+NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?(?:(?:k|mm|m|bn|b)\b)?|\d+(?:\.\d+)?\s?%"
+                       r"|\b\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th|k)?\b",
                        re.IGNORECASE)
 ORDINAL_RE = re.compile(r"(?<=\d)(?:st|nd|rd|th)$", re.IGNORECASE)
+SCALE_RE = re.compile(r"(?<=\d)(k|mm|m|bn|b)$", re.IGNORECASE)
+SCALES = {"k": 10**3, "m": 10**6, "mm": 10**6, "b": 10**9, "bn": 10**9}
 # US phone numbers in any common spelling: 817-555-1234, (817) 555-1234, 817.555.1234, 817 555 1234.
 PHONE_RE = re.compile(r"(?<![\d.\-])(?:\+?\b1[\s.\-]?)?\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(?![.\-]\d)")
 # Clock times: 8am, 8 a.m., 8:00 AM, 8:30pm, and bare 8:00 or 18:00.
@@ -63,6 +71,10 @@ CLAIM_SCHEMA = {
 
 def _norm_number(n: str) -> str:
     n = ORDINAL_RE.sub("", re.sub(r"[\s,$%]", "", n))
+    scale = SCALE_RE.search(n)
+    if scale:
+        whole = Decimal(n[:scale.start()]) * SCALES[scale.group(1).lower()]
+        n = format(whole.normalize(), "f")
     # $89.00 and $89, or 10.0% and 10%, are the same number. Without this a draft that
     # wrote the price the short way got a false "numbers not in the facts" warning.
     if "." in n:
