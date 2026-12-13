@@ -152,8 +152,10 @@ def clean_inputs(form) -> tuple[dict, str]:
 
 def questions(city: str, business_type: str) -> list[str]:
     """Three questions a customer might type into ChatGPT. Templates, so they cost nothing to make."""
-    # Lowercase for a natural sentence, but keep acronyms like AI, AC or HVAC as typed.
-    t = " ".join(w if len(w) > 1 and w.isupper() else w.lower() for w in business_type.split())
+    # Lowercase for a natural sentence, but keep acronyms (AI, AC, HVAC) and brand spellings with a
+    # capital after the first letter (iPhone, QuickBooks, CrossFit, eBay) as typed.
+    t = " ".join(w if any(ch.isupper() for ch in w[1:]) or (len(w) > 1 and w.isupper()) else w.lower()
+                 for w in business_type.split())
     c = city.strip()
     if not c:  # online or nationwide business: ask without a place
         return [f"What's the best {t}?",

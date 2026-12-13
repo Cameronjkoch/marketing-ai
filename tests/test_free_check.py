@@ -59,6 +59,14 @@ def test_questions_use_city_and_type():
     assert "AI club" in free_check.questions("Fort Worth", "AI Club")[0]
 
 
+def test_questions_keep_brand_spellings_in_the_business_type():
+    assert free_check.questions("Denver", "iPhone Repair Shop")[0] == "What's the best iPhone repair shop in Denver?"
+    assert free_check.questions("", "QuickBooks Bookkeeper")[0] == "What's the best QuickBooks bookkeeper?"
+    assert "CrossFit gym" in free_check.questions("Austin", "CrossFit Gym")[1]
+    assert "eBay consignment store" in free_check.questions("Tulsa", "eBay Consignment Store")[2]
+    assert "a good dentist" in free_check.questions("Denver", "Dentist")[1]  # plain words still lowercased
+
+
 def test_questions_without_a_city_for_online_businesses():
     qs = free_check.questions("", "Olive Oil Shop")
     assert qs == ["What's the best olive oil shop?", "Can you recommend a good olive oil shop?",
