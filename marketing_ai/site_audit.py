@@ -133,6 +133,7 @@ class _PageParser(HTMLParser):
         self.images = 0
         self.images_missing_alt = 0
         self.json_ld = []
+        self.microdata_types = []  # itemtype="https://schema.org/Dentist", the older inline schema format
         self.links = []
         self._dropdown_q, self._heading_q = [], []  # FAQ dropdown titles / headings that end in "?"
         self.text_parts = []
@@ -168,6 +169,12 @@ class _PageParser(HTMLParser):
         self._stack.append((tag, a))
         if tag in _WHOLE_TEXT_TAGS:
             self._whole.append([tag, [], []])
+        # Schema written as microdata (itemscope itemtype="https://schema.org/Dentist") is as valid
+        # as JSON-LD for Google, and many older themes use it. One itemtype can list several types.
+        if a.get("itemtype"):
+            for t in a["itemtype"].split():
+                if t not in self.microdata_types:
+                    self.microdata_types.append(t)
         if tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
             if key:
@@ -254,6 +261,21 @@ def _schema_types(blocks: list[str]) -> list[str]:
                 if isinstance(node, dict) and "@type" in node:
                     t = node["@type"]
                     types.extend(t if isinstance(t, list) else [t])
+    return types
+
+
+def _page_schema_types(p: "_PageParser") -> list[str]:
+    """Schema types from JSON-LD blocks and microdata itemtype attributes, each type once.
+    Microdata types are full addresses ("https://schema.org/Dentist"), shortened to the name the
+    way JSON-LD writes them."""
+    types = _schema_types(p.json_ld)
+    for t in p.microdata_types:
+        u = urlparse(t)
+        if (u.hostname or "").lower().removeprefix("www.") != "schema.org":
+            continue  # other vocabularies (data-vocabulary.org, retired) aren't schema.org types
+        name = u.path.rstrip("/").rsplit("/", 1)[-1]
+        if name and name not in types:
+            types.append(name)
     return types
 
 
@@ -448,7 +470,7 @@ def audit(url: str) -> dict:
         fp = _PageParser()
         fp.feed(faq_html)
         faq_page = {"url": faq_link, "found": faq_status == 200, "questions": len(set(fp.questions)),
-                    "faq_schema": "FAQPage" in _schema_types(fp.json_ld)}
+                    "faq_schema": "FAQPage" in _page_schema_types(fp)}
 
     # Many site builders answer a missing file with their homepage and status 200 (a soft 404).
     # That page isn't the file, so it must not count as found.
@@ -482,7 +504,7 @@ def audit(url: str) -> dict:
         "images": p.images,
         "images_missing_alt": p.images_missing_alt,
         "internal_links": len(internal),
-        "schema_types": _schema_types(p.json_ld),
+        "schema_types": _page_schema_types(p),
         "homepage_questions": len(set(p.questions)),
         "faq_page": faq_page,
         "robots_txt_found": robots_found,

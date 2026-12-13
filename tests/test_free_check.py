@@ -824,3 +824,34 @@ def test_mention_found_with_or_without_accents():
         geo.active_platforms, llm_mod.structured = orig
     assert r[0]["mentioned"] is True
     assert r[0]["businesses"] == ["Snooze"]
+
+
+def test_business_schema_written_as_microdata_counts(monkeypatch):
+    """Many older themes mark up the business with microdata (itemscope itemtype="https://schema.org/Dentist")
+    instead of a JSON-LD block. Google reads both, but only JSON-LD was read, so such a site got 0 of 8
+    and was told to add schema it already has. An FAQ page marked up as microdata FAQPage counts too."""
+    home = ("<html><head><title>Smile Dental | Denver Dentist</title></head><body>"
+            "<div itemscope itemtype='https://schema.org/Dentist'><h1 itemprop='name'>Smile Dental</h1>"
+            "<div itemprop='address' itemscope itemtype='http://schema.org/PostalAddress'>Denver</div></div>"
+            "<span itemscope itemtype='http://data-vocabulary.org/Breadcrumb'>Home</span>"
+            "<a href='/faq'>FAQ</a></body></html>")
+    faq = ("<html><body><div itemscope itemtype='https://schema.org/FAQPage'>"
+           "<div itemprop='mainEntity' itemscope itemtype='https://schema.org/Question'>"
+           "<h3 itemprop='name'>Do you take walk-ins</h3></div></div></body></html>")
+    pages = {"https://smiledental.com": home, "https://smiledental.com/faq": faq}
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
+    a = site_audit.audit("smiledental.com")
+    assert a["schema_types"] == ["Dentist", "PostalAddress"]
+    assert a["faq_page"]["faq_schema"] is True
+
+    brand = free_check._brand({"business_name": "Smile Dental", "url": "smiledental.com", "city": "Denver",
+                               "business_type": "dentist"})
+    signals = geo.score(brand, a, [])["groups"]["Technical setup"]["signals"]
+    assert next(s["points"] for s in signals if s["label"] == "Business schema on homepage") == 8
+
+    # JSON-LD and microdata on one page: each type listed once
+    p = site_audit._PageParser()
+    p.feed("<script type='application/ld+json'>{\"@type\": \"Dentist\"}</script>"
+           "<div itemscope itemtype='https://schema.org/Dentist https://schema.org/MedicalBusiness'></div>")
+    assert site_audit._page_schema_types(p) == ["Dentist", "MedicalBusiness"]
