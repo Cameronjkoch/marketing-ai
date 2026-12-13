@@ -201,3 +201,18 @@ def test_outreach_first_name_is_tidy_text_or_left_out(env, given, want):
     people = mailer.recipients(d, b)
     body = mailer.build(d, b, people[0]["email"], people[0]["first_name"]).get_body().get_content()
     assert body.startswith(f"Hi {want or 'there'}, I ran")
+
+
+@pytest.mark.parametrize("title,name,want", [
+    ("Quick question, {first_name}", "Joe", "Quick question, Joe"),
+    ("Quick question, {first_name}?", "", "Quick question?"),
+    ("{first_name}, your spring checklist", "", "Your spring checklist"),
+    ("Follow-up 2: {first_name}, one more idea", "Ann", "Ann, one more idea"),
+    ("No name here", "", "No name here"),
+])
+def test_subject_fills_first_name_like_the_body(env, title, name, want):
+    # the body filled {first_name} but the subject sent it as the literal text "{first_name}"
+    from marketing_ai import brand as brands
+    d = {**email(), "title": title}
+    m = mailer.build(d, brands.load("ravenmark"), "owner@joesac.com", name)
+    assert m["Subject"] == want and "{" not in m["Subject"]

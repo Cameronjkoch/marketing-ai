@@ -193,8 +193,17 @@ def attachments(draft: dict) -> list[tuple[str, object]]:
 
 # ---------- Building and sending ----------
 
-def subject_for(draft: dict) -> str:
-    return re.sub(r"^Follow-up \d+:\s*", "", draft["title"]).strip()
+def subject_for(draft: dict, first_name: str = "") -> str:
+    """The subject line, with {first_name} filled in like the body, or dropped neatly when there's no name."""
+    s = re.sub(r"^Follow-up \d+:\s*", "", draft["title"]).strip()
+    if first_name:
+        return s.replace("{first_name}", first_name)
+    if "{first_name}" not in s:
+        return s
+    s = re.sub(r"^\{first_name\}\s*[,:!\-]?\s*", "", s)  # "{first_name}, your checklist" -> "your checklist"
+    s = re.sub(r"\s*,?\s*\{first_name\}", "", s)  # "Quick question, {first_name}?" -> "Quick question?"
+    s = re.sub(r"\s+", " ", s).strip(" ,:-")
+    return s[:1].upper() + s[1:]
 
 
 def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMessage:
@@ -208,7 +217,7 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     else:
         body += f"Unsubscribe: {unsub}\n" if unsub else "To stop these emails, reply with \"unsubscribe\".\n"
     msg = EmailMessage()
-    msg["Subject"] = subject_for(draft)
+    msg["Subject"] = subject_for(draft, first_name)
     msg["From"] = formataddr((cfg.get("from_name") or brand.name, s["newsletter_from"] or "dry-run@example.invalid"))
     msg["To"] = to
     if reply_to:
