@@ -93,7 +93,10 @@ PLAIN_FIXES = {
 NO_PLACE = {"online", "online only", "online store", "online shop", "internet", "web", "nationwide", "national",
             "usa", "us", "u.s", "u.s.a", "united states", "anywhere", "everywhere", "worldwide", "global", "remote",
             "n/a", "na", "none", "-"}
-_TEXT_RE = re.compile(r"^[\w .,&'/()+-]+$", re.UNICODE)
+# Real business names use "!", "#", ":" and dashes ("Yo! Sushi", "Joe's Pizza #2", "Smith Dental: Kids",
+# "N.A.I.L. — Neeley AI Leadership Club", and phones turn "--" into "—"). Mention matching ignores them.
+# Still no < > " = @ or other characters that could start markup or a spreadsheet formula.
+_TEXT_RE = re.compile(r"^[\w .,&'/()+!#:?\u2013\u2014-]+$", re.UNICODE)
 
 
 def _int_env(name: str, default: int) -> int:

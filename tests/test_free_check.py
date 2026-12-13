@@ -8,6 +8,7 @@ import io
 import pytest
 
 from marketing_ai import config, free_check, geo, site_audit
+from marketing_ai.brand import Brand
 
 AUDIT = {"url": "https://joesac.com/", "https": True, "title_length": 30, "meta_description_length": 0,
          "h1": ["Joe's AC"], "word_count": 120, "internal_links": 2, "images": 0, "images_missing_alt": 0,
@@ -357,6 +358,26 @@ def test_curly_apostrophes_from_phones_are_accepted():
     _, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe<script>",
                                       "city": "Fort Worth", "business_type": "HVAC"})
     assert "business name" in err
+
+
+def test_business_names_with_common_punctuation_are_accepted():
+    # Real names like these used to get "Please keep the business name to plain words".
+    for name in ["Yo! Sushi", "Joe's Pizza #2", "Smith Dental: Kids", "Why Not? Boutique",
+                 "N.A.I.L. \u2014 Neeley AI Leadership Club", "Ace \u2013 Plumbing"]:
+        v, err = free_check.clean_inputs({"url": "a.com", "business_name": name,
+                                          "city": "Denver", "business_type": "pizza shop"})
+        assert err == "", name
+        assert v["business_name"] == name
+    # AI answers drop the punctuation, and the business still counts as named.
+    brand = Brand("x", {"name": "Yo! Sushi", "website": "https://yosushi.example"})
+    assert geo._mentioned(brand, "Try Yo Sushi on Main Street.", [])
+    brand = Brand("x", {"name": "Joe's Pizza #2", "website": ""})
+    assert geo._mentioned(brand, "Joe's Pizza #2 has great slices.", [])
+    # Markup and spreadsheet formula characters are still refused.
+    for bad in ["Joe<b>", 'Joe "Pizza"', "=SUM(A1)", "joe@pizza"]:
+        _, err = free_check.clean_inputs({"url": "a.com", "business_name": bad,
+                                          "city": "Denver", "business_type": "pizza shop"})
+        assert "business name" in err, bad
 
 
 def test_schema_types_never_crash_and_read_graphs_inside_lists():
