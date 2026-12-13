@@ -305,10 +305,15 @@ def _blocked_ai_crawlers(robots: str) -> list[str]:
             rules.append((key, value))
     close()
 
+    def whole_site(path):
+        # "/" and "/*" (any number of *) both match every address on the site (RFC 9309).
+        return path.startswith("/") and not path.lstrip("/").strip("*") and path.count("/") == 1
+
     blocked = []
     for bot in AI_CRAWLERS:
         rules = groups.get(bot.lower(), groups.get("*"))
-        if rules and ("disallow", "/") in rules and ("allow", "/") not in rules:
+        whole = {kind for kind, path in rules or [] if whole_site(path)}
+        if "disallow" in whole and "allow" not in whole:
             blocked.append(bot)
     return sorted(blocked)
 

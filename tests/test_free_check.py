@@ -248,6 +248,18 @@ def test_robots_check_matches_bot_names_in_any_case_and_respects_own_group():
     assert blocked("User-agent: *\nDisallow: /admin\n") == []
 
 
+def test_robots_check_reads_disallow_star_as_a_whole_site_block():
+    """"Disallow: /*" blocks every page, same as "Disallow: /". It was read as a partial path,
+    so a site blocking GPTBot this way got the 8 "AI crawlers allowed" points and was told so."""
+    blocked = site_audit._blocked_ai_crawlers
+    assert blocked("User-agent: GPTBot\nDisallow: /*\n") == ["GPTBot"]
+    assert blocked("User-agent: *\nDisallow: /*\n") == sorted(site_audit.AI_CRAWLERS)
+    # "Allow: /*" in the bot's own group still lets it in
+    assert "GPTBot" not in blocked("User-agent: *\nDisallow: /*\n\nUser-agent: GPTBot\nAllow: /*\n")
+    # Partial paths are still not a full block
+    assert blocked("User-agent: *\nDisallow: /*.pdf\nDisallow: /wp-admin/*\nDisallow: //\n") == []
+
+
 def test_audit_treats_www_and_bare_domain_as_one_site(monkeypatch):
     """Owner types joesac.com but the site links to https://www.joesac.com/... The FAQ page
     and internal links were missed, so the report said there was no FAQ page."""
