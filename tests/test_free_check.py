@@ -772,3 +772,34 @@ def test_mention_found_without_legal_ending_or_with_and_for_ampersand():
     assert not hit("Smith LLC", "Smith Plumbing is good.")
     assert not hit("Denver LLC", "The best plumber in Denver is Ace.")
     assert not hit("Smith Plumbing LLC", "Jones Plumbing is good.")
+
+
+def test_mention_found_with_or_without_accents():
+    """A visitor typing "Café Brazil" was told AI did not name them when the answer said "Cafe Brazil"
+    (or the other way round), and their own business was listed as a competitor AI named instead."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def brand(name):
+        return Brand("x", {"name": name, "website": "https://example.org", "city": "Denver"})
+
+    assert geo._mentioned(brand("Café Brazil"), "Try Cafe Brazil for brunch.", [])
+    assert geo._mentioned(brand("Cafe Brazil"), "Try Café Brazil for brunch.", [])
+    assert geo._mentioned(brand("Señor Taco"), "Senor Taco has the best al pastor.", [])
+    # A decomposed é (e plus a combining accent, as some phones and copied text write it) is the same
+    assert geo._mentioned(brand("Café Brazil"), "Try Café Brazil for brunch.", [])
+    assert not geo._mentioned(brand("Café Brazil"), "Try Cafe Rio for brunch.", [])
+
+    # The client is not listed as a competitor when AI drops the accent
+    import marketing_ai.llm as llm_mod
+    orig = (geo.active_platforms, llm_mod.structured)
+    try:
+        geo.active_platforms = lambda: {geo.CORE_PLATFORM: lambda q: ("Try Cafe Brazil or Snooze.", [])}
+        llm_mod.structured = lambda *a, **k: {"answers": [{"index": 0, "businesses_named": ["Cafe Brazil", "Snooze"]}]}
+        b = brand("Café Brazil")
+        b.data["geo_queries"] = ["best brunch in Denver?"]
+        r = geo.ask_assistants(b)
+    finally:
+        geo.active_platforms, llm_mod.structured = orig
+    assert r[0]["mentioned"] is True
+    assert r[0]["businesses"] == ["Snooze"]

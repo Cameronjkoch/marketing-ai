@@ -5,6 +5,7 @@ says what. We only report AI platforms we actually queried. Platforms we can't
 query are shown as "not measured" instead of a made up number.
 """
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 from . import llm
@@ -69,6 +70,8 @@ def platform_status() -> dict:
 
 
 def _norm(s: str) -> str:
+    # Accents dropped, so "Café Brazil" and "Cafe Brazil" (the way AI answers often write it) match.
+    s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
     return re.sub(r"\W+", " ", s.lower()).strip()
 
 
