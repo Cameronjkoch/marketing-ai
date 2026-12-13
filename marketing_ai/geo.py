@@ -72,6 +72,9 @@ def platform_status() -> dict:
 def _norm(s: str) -> str:
     # Accents dropped, so "Café Brazil" and "Cafe Brazil" (the way AI answers often write it) match.
     s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+    # Apostrophes join a word instead of splitting it, so "Joes Pizza" (typed on a phone) and
+    # "Joe's Pizza" or "Joe’s Pizza" (as AI writes it) match. Before, "Joe's" read as "joe s".
+    s = re.sub(r"['`‘’ʼ]", "", s)
     return re.sub(r"\W+", " ", s.lower()).strip()
 
 

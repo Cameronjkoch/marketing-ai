@@ -838,6 +838,37 @@ def test_mention_found_with_or_without_accents():
     assert r[0]["businesses"] == ["Snooze"]
 
 
+def test_mention_found_with_or_without_apostrophe():
+    """Visitors often type a name without its apostrophe ("Joes Pizza"). AI answers write "Joe's Pizza"
+    (straight or curly), which read as "joe s pizza", so the report said AI did not name them and listed
+    their own business as a competitor AI named instead."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def brand(name):
+        return Brand("x", {"name": name, "website": "https://example.org", "city": "Denver"})
+
+    assert geo._mentioned(brand("Joes Pizza"), "Try Joe's Pizza on Main.", [])
+    assert geo._mentioned(brand("Joes Pizza"), "Try Joe\u2019s Pizza on Main.", [])
+    assert geo._mentioned(brand("Joe's Pizza"), "Joes Pizza has great slices.", [])
+    assert geo._mentioned(brand("Joe\u2019s Pizza"), "Try Joe's Pizza.", [])
+    assert geo._mentioned(brand("Rock 'n' Roll Sushi"), "Rock n Roll Sushi is fun.", [])
+    assert not geo._mentioned(brand("Joes Pizza"), "Try Moe's Pizza on Main.", [])
+
+    import marketing_ai.llm as llm_mod
+    orig = (geo.active_platforms, llm_mod.structured)
+    try:
+        geo.active_platforms = lambda: {geo.CORE_PLATFORM: lambda q: ("Try Joe's Pizza or Moe's Pizza.", [])}
+        llm_mod.structured = lambda *a, **k: {"answers": [{"index": 0, "businesses_named": ["Joe's Pizza", "Moe's Pizza"]}]}
+        b = brand("Joes Pizza")
+        b.data["geo_queries"] = ["best pizza in Denver?"]
+        r = geo.ask_assistants(b)
+    finally:
+        geo.active_platforms, llm_mod.structured = orig
+    assert r[0]["mentioned"] is True
+    assert r[0]["businesses"] == ["Moe's Pizza"]
+
+
 def test_business_schema_written_as_microdata_counts(monkeypatch):
     """Many older themes mark up the business with microdata (itemscope itemtype="https://schema.org/Dentist")
     instead of a JSON-LD block. Google reads both, but only JSON-LD was read, so such a site got 0 of 8
