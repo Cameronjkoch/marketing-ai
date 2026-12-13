@@ -744,3 +744,23 @@ def test_have_questions_contact_banner_is_not_an_faq_section():
         assert faq_points(title) == 7, title
     assert faq_points(["Our services"]) == 0
     assert any(f["key"] == "FAQ content" for f in free_check.fixes({**FORM, "audit": {**AUDIT, "h2": ["Have questions?"]}}, 99))
+
+
+def test_mention_found_without_legal_ending_or_with_and_for_ampersand():
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer):
+        return geo._mentioned(Brand("x", {"name": name, "website": "https://example.org", "city": "Denver"}), answer, [])
+
+    # Visitors type the legal name. AI answers drop the ending, so the report said "not named" by mistake.
+    assert hit("Smith Plumbing LLC", "Try Smith Plumbing, they answer fast.")
+    assert hit("Smith Plumbing, Inc.", "Smith Plumbing is well rated.")
+    assert hit("Lone Star Law PLLC", "Lone Star Law handles wills.")
+    # "&" and "and" are the same name
+    assert hit("Smith & Sons Roofing", "Smith and Sons Roofing is well rated.")
+    assert hit("Smith and Sons Roofing", "Smith & Sons Roofing is well rated.")
+    # A one-word leftover never matches someone else
+    assert not hit("Smith LLC", "Smith Plumbing is good.")
+    assert not hit("Denver LLC", "The best plumber in Denver is Ace.")
+    assert not hit("Smith Plumbing LLC", "Jones Plumbing is good.")

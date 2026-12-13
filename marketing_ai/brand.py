@@ -22,6 +22,7 @@ DEFAULT_BANNED_WORDS = [
 ]
 # Banned verbs are caught in every form ("leveraging", "streamlined", "unlocks"). Before, only the
 # bare word matched, so the forms an AI writer reaches for most passed the style check with no warning.
+LEGAL_END_RE = re.compile(r"(?i)[\s,]+(?:llc|l\.l\.c\.?|inc\.?|corp\.?|ltd\.?|pllc|llp|l\.l\.p\.?)$")
 BANNED_VERBS = {"leverage", "streamline", "delve", "unlock", "empower", "elevate", "revolutionize"}
 
 
@@ -60,6 +61,14 @@ class Brand:
             part = part.strip()
             if part != self.name and len(re.sub(r"\W", "", part)) >= 4 and key(part) not in places:
                 out.append(part)
+        # AI answers rarely keep a legal ending or the "&" as typed. "Smith Plumbing LLC" is written
+        # "Smith Plumbing", and "Smith & Sons" is written "Smith and Sons" (or the other way round).
+        # Variants keep at least two words, so "Smith LLC" never matches every "Smith Plumbing".
+        for n in list(out):
+            for v in (LEGAL_END_RE.sub("", n), re.sub(r"\s*&\s*", " and ", n), re.sub(r"(?i)\band\b", "&", n)):
+                v = LEGAL_END_RE.sub("", v).strip()
+                if v not in out and len(key(v).split()) >= 2 and key(v) not in places:
+                    out.append(v)
         site = (self.get("website") or "").lower()
         domain = re.sub(r"^https?://(www\.)?", "", site).split("/")[0]
         if domain:
