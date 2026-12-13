@@ -63,7 +63,7 @@
       <label class="field">Business name<input type="text" name="business_name" required maxlength="80" placeholder="Comfort Heating & Air" value="{{ values.business_name or '' }}" autocomplete="organization"></label>
       <div class="two">
         <label class="field">What you do<input type="text" name="business_type" required maxlength="60" placeholder="AC repair company" value="{{ values.business_type or '' }}"></label>
-        <label class="field">City<input type="text" name="city" required maxlength="60" placeholder="Fort Worth, TX" value="{{ values.city or '' }}"></label>
+        <label class="field">City <span class="muted">(skip if you sell online)</span><input type="text" name="city" maxlength="60" placeholder="Fort Worth, TX" value="{{ values.city or '' }}"></label>
       </div>
       <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="company_site" tabindex="-1" autocomplete="off"></label></div>
       <button class="btn primary lg">Check my business {{ icon('arrow', 15) }}</button>
@@ -74,7 +74,7 @@
   {% elif step == 'email' %}
   <div class="label">Free check · {{ domain }}</div>
   <h1>We read your website. Now let's ask AI.</h1>
-  <p class="lede">{% if fix_count %}We found <b>{{ fix_count }} thing{{ 's' if fix_count != 1 }}</b> on {{ domain }} that make{{ 's' if fix_count == 1 }} it harder for AI to recommend you.{% else %}Your website has the basics AI looks for. Nice work.{% endif %} Next we'll ask AI these questions, the way a customer in {{ r.city }} would.</p>
+  <p class="lede">{% if fix_count %}We found <b>{{ fix_count }} thing{{ 's' if fix_count != 1 }}</b> on {{ domain }} that make{{ 's' if fix_count == 1 }} it harder for AI to recommend you.{% else %}Your website has the basics AI looks for. Nice work.{% endif %} Next we'll ask AI these questions, the way a customer{% if r.city %} in {{ r.city }}{% endif %} would.</p>
   <ul class="qs">{% for q in questions %}<li>“{{ q }}”</li>{% endfor %}</ul>
   <div class="card">
     {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
@@ -99,7 +99,7 @@
     {% if r.status == 'done' and s.asked %}
       {% set cls = 'yes' if s.hits == s.asked else ('some' if s.hits else 'no') %}
       <p class="verdict {{ cls }}">{% if s.hits == s.asked %}Yes, in all {{ s.asked }} answers.{% elif s.hits %}Sometimes. It named you in {{ s.hits }} of {{ s.asked }} answers.{% else %}Not yet. It didn't name you in any of {{ s.asked }} answers.{% endif %}</p>
-      <p class="small muted" style="margin:8px 0 0">We asked an AI model from the same family that powers ChatGPT, searching the web live, what a customer in {{ r.city }} might ask. Answers change over time, so this is one snapshot.</p>
+      <p class="small muted" style="margin:8px 0 0">We asked an AI model from the same family that powers ChatGPT, searching the web live, what a customer{% if r.city %} in {{ r.city }}{% endif %} might ask. Answers change over time, so this is one snapshot.</p>
       <div class="ans">
         {% for a in s.answers %}
         <div class="a">

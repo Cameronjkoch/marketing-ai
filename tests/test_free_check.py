@@ -59,6 +59,31 @@ def test_questions_use_city_and_type():
     assert "AI club" in free_check.questions("Fort Worth", "AI Club")[0]
 
 
+def test_questions_without_a_city_for_online_businesses():
+    qs = free_check.questions("", "Olive Oil Shop")
+    assert qs == ["What's the best olive oil shop?", "Can you recommend a good olive oil shop?",
+                  "Which olive oil shop has the best reviews?"]
+    for typed in ("", "Online", "online only", "Nationwide", "USA", "U.S.", "Anywhere", "  "):
+        v, err = free_check.clean_inputs({**FORM, "city": typed})
+        assert err == "" and v["city"] == "", typed
+    v, err = free_check.clean_inputs({**FORM, "city": "Onley, VA"})  # a real town is kept
+    assert err == "" and v["city"] == "Onley, VA"
+
+
+def test_online_shop_can_run_the_free_check_without_a_city(env):
+    c = env["c"]
+    assert 'name="city" required' not in c.get("/free-check").get_data(as_text=True)
+    page_url = start(c, city="Online", business_type="olive oil shop")
+    gate = c.get(page_url).get_data(as_text=True)
+    assert "What&#39;s the best olive oil shop?" in gate or "What's the best olive oil shop?" in gate
+    assert " in Online" not in gate and "near Online" not in gate and "customer in " not in gate
+    c.post(page_url, data={"email": "owner@oliveoil.example"})
+    assert env["asked"] == [["What's the best olive oil shop?", "Can you recommend a good olive oil shop?",
+                             "Which olive oil shop has the best reviews?"]]
+    report = c.get(page_url).get_data(as_text=True)
+    assert "customer in " not in report and "It named you in 1 of 3 answers" in report
+
+
 def test_email_gate_before_ai_and_full_report(env):
     c = env["c"]
     page_url = start(c)
@@ -139,7 +164,7 @@ def test_hourly_ip_limit_on_website_checks(env):
 def test_honeypot_and_bad_input(env):
     c = env["c"]
     assert c.post("/free-check", data={**FORM, "company_site": "spam"}).status_code == 400
-    assert c.post("/free-check", data={**FORM, "city": ""}).status_code == 400
+    assert c.post("/free-check", data={**FORM, "business_type": ""}).status_code == 400
     assert c.post("/free-check", data={**FORM, "url": "not a site"}).status_code == 400
     assert c.post("/free-check", data={**FORM, "city": "<script>"}).status_code == 400
     assert env["audited"] == []

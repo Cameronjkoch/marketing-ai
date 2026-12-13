@@ -1,7 +1,7 @@
 """Free public "Does AI recommend you?" check, the lead magnet on app.ravenmarkx.com/free-check.
 
 Flow, built so AI money is only spent on people who leave an email:
-  1. Visitor gives a website, business name, city and business type. We run the free
+  1. Visitor gives a website, business name, business type and (optionally) a city. We run the free
      website audit (plain HTTP requests, no AI) and save a row.
   2. Visitor gives an email. That row becomes a lead. If the caps allow, we ask AI three
      buyer questions in the background.
@@ -89,6 +89,10 @@ PLAIN_FIXES = {
                        "Link your homepage to your services, about and contact pages so every page gets found."),
 }
 
+# Typed in the city box by a business with no single town. Treated as no city.
+NO_PLACE = {"online", "online only", "online store", "online shop", "internet", "web", "nationwide", "national",
+            "usa", "us", "u.s", "u.s.a", "united states", "anywhere", "everywhere", "worldwide", "global", "remote",
+            "n/a", "na", "none", "-"}
 _TEXT_RE = re.compile(r"^[\w .,&'/()+-]+$", re.UNICODE)
 
 
@@ -127,8 +131,11 @@ def clean_inputs(form) -> tuple[dict, str]:
     v = {k: " ".join((form.get(k) or "").split()) for k in ("url", "business_name", "city", "business_type")}
     # Phones type curly apostrophes by default ("Joe’s AC", "Coeur d’Alene"). Store them as plain ones.
     v = {k: val.replace("\u2019", "'").replace("\u2018", "'") for k, val in v.items()}
-    if not v["url"] or not v["business_name"] or not v["city"] or not v["business_type"]:
-        return v, "Fill in all four boxes so we know what to ask AI."
+    if not v["url"] or not v["business_name"] or not v["business_type"]:
+        return v, "Fill in your website, business name and what you do so we know what to ask AI."
+    # City is optional. Online shops and software companies leave it blank or type "online".
+    if v["city"].lower().strip(" .") in NO_PLACE:
+        v["city"] = ""
     url = v["url"]
     if " " in url or "." not in url or len(url) > 200:
         return v, "That website doesn't look right. Try something like yourbusiness.com."
@@ -136,6 +143,8 @@ def clean_inputs(form) -> tuple[dict, str]:
         url = "https://" + url
     v["url"] = url
     for key, label, most in (("business_name", "business name", 80), ("city", "city", 60), ("business_type", "type of business", 60)):
+        if key == "city" and not v[key]:
+            continue
         if len(v[key]) > most or not _TEXT_RE.match(v[key]):
             return v, f"Please keep the {label} to plain words, under {most} characters."
     return v, ""
@@ -146,6 +155,10 @@ def questions(city: str, business_type: str) -> list[str]:
     # Lowercase for a natural sentence, but keep acronyms like AI, AC or HVAC as typed.
     t = " ".join(w if len(w) > 1 and w.isupper() else w.lower() for w in business_type.split())
     c = city.strip()
+    if not c:  # online or nationwide business: ask without a place
+        return [f"What's the best {t}?",
+                f"Can you recommend a good {t}?",
+                f"Which {t} has the best reviews?"]
     return [f"What's the best {t} in {c}?",
             f"Can you recommend a good {t} near {c}?",
             f"Which {t} in {c} has the best reviews?"]
