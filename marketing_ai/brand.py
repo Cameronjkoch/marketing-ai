@@ -20,6 +20,17 @@ DEFAULT_BANNED_WORDS = [
     "robust", "seamless", "unlock", "empower", "elevate", "revolutionize", "game changer",
     "game-changer", "in today's world", "landscape", "synergy",
 ]
+# Banned verbs are caught in every form ("leveraging", "streamlined", "unlocks"). Before, only the
+# bare word matched, so the forms an AI writer reaches for most passed the style check with no warning.
+BANNED_VERBS = {"leverage", "streamline", "delve", "unlock", "empower", "elevate", "revolutionize"}
+
+
+def _word_re(word: str) -> str:
+    w = word.lower()
+    if w in BANNED_VERBS:
+        stem, ends = (w[:-1], "(?:e|es|ed|ing)") if w.endswith("e") else (w, "(?:s|ed|ing)?")
+        return rf"\b{re.escape(stem)}{ends}\b"
+    return rf"\b{re.escape(w)}\b"
 
 
 @dataclass
@@ -134,7 +145,7 @@ class Brand:
         if rules.get("no_semicolons", True) and ";" in text:
             warnings.append("contains a semicolon")
         if rules.get("avoid_ai_words", True):
-            hits = [w for w in self.banned_words() if re.search(rf"\b{re.escape(w.lower())}\b", lower)]
+            hits = [w for w in self.banned_words() if re.search(_word_re(w), lower)]
             if hits:
                 warnings.append("banned words: " + ", ".join(hits))
         if "[confirm" in lower:
