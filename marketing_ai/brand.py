@@ -24,10 +24,13 @@ DEFAULT_BANNED_WORDS = [
 # bare word matched, so the forms an AI writer reaches for most passed the style check with no warning.
 LEGAL_END_RE = re.compile(r"(?i)[\s,]+(?:llc|l\.l\.c\.?|inc\.?|corp\.?|ltd\.?|pllc|llp|l\.l\.p\.?)$")
 BANNED_VERBS = {"leverage", "streamline", "delve", "unlock", "empower", "elevate", "revolutionize"}
+# Curly and modifier apostrophes read as a straight one. AI writers and phones type ’, so before,
+# "In today’s world" passed the style check that caught "In today's world".
+APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
 
 
 def _word_re(word: str) -> str:
-    w = word.lower()
+    w = word.lower().translate(APOSTROPHES)
     if w in BANNED_VERBS:
         stem, ends = (w[:-1], "(?:e|es|ed|ing)") if w.endswith("e") else (w, "(?:s|ed|ing)?")
         return rf"\b{re.escape(stem)}{ends}\b"
@@ -148,7 +151,7 @@ class Brand:
         """Deterministic style check so the reviewer sees rule breaks at a glance."""
         rules = self.get("style_rules", {})
         warnings = []
-        lower = text.lower()
+        lower = text.lower().translate(APOSTROPHES)
         if rules.get("no_dashes", True) and DASH_RE.search(text):
             warnings.append("contains a dash")
         if rules.get("no_semicolons", True) and ";" in text:

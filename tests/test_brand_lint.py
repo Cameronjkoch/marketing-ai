@@ -25,3 +25,12 @@ def test_similar_plain_words_not_flagged():
 def test_owner_avoid_words_match_whole_word_only():
     assert _lint("Call us cheap today.", voice={"avoid": ["cheap"]}) == ["banned words: cheap"]
     assert _lint("Cheaper parts.", voice={"avoid": ["cheap"]}) == []
+
+
+def test_curly_apostrophes_match_banned_phrases():
+    # AI writers and phones type the curly apostrophe. Before, "In today’s world" passed the style check.
+    for text in ("In today’s world, owners are busy.", "In today‘s world.", "In todayʼs world."):
+        assert "banned words: in today's world" in _lint(text), text
+    # An owner's avoid word typed with a curly apostrophe still matches a straight one in a draft.
+    assert _lint("We're Fort Worth's finest.", voice={"avoid": ["Fort Worth’s finest"]}) == [
+        "banned words: Fort Worth’s finest"]
