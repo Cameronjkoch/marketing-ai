@@ -17,8 +17,9 @@ UNSUB_RE = re.compile(r"unsubscribe|opt.?out", re.I)
 
 
 def key(question: str) -> str:
-    q = re.sub(r"[^a-z0-9 ]+", " ", question.lower())
-    q = re.sub(r"\b(the|business|business s|company|our|your|a|an)\b", " ", q)
+    q = re.sub(r"['\u2019]s\b", "", question.lower())  # "the business's phone" is the same blank as "phone"
+    q = re.sub(r"[^a-z0-9 ]+", " ", q)
+    q = re.sub(r"\b(the|business|company|our|your|a|an)\b", " ", q)
     return re.sub(r"\s+", " ", q).strip()
 
 
