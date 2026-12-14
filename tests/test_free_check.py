@@ -69,6 +69,20 @@ def test_questions_keep_brand_spellings_in_the_business_type():
     assert "a good dentist" in free_check.questions("Denver", "Dentist")[1]  # plain words still lowercased
 
 
+def test_questions_drop_sentence_words_before_the_business_type():
+    # "What you do" is often answered as a sentence. Before, this read "What's the best a plumber in Denver?"
+    for typed in ("A plumber", "a plumber.", "We are a plumber", "We're a plumber", "I'm a plumber!",
+                  "I\u2019m a plumber", "The plumber", "  an   plumber "):
+        assert free_check.questions("Denver", typed)[0] == "What's the best plumber in Denver?", typed
+    assert free_check.questions("", "An HVAC company")[0] == "What's the best HVAC company?"
+    assert free_check.questions("Austin", "We run a CrossFit gym.")[1] == "Can you recommend a good CrossFit gym near Austin?"
+    # Words that only look like an article are kept
+    assert free_check.questions("Denver", "A/C repair")[0] == "What's the best A/C repair in Denver?"
+    assert free_check.questions("Denver", "Theater")[0] == "What's the best theater in Denver?"
+    assert free_check.questions("Denver", "Bakery")[0] == "What's the best bakery in Denver?"
+    assert free_check.questions("Denver", "A")[0] == "What's the best a in Denver?"  # nothing left, keep as typed
+
+
 def test_questions_without_a_city_for_online_businesses():
     qs = free_check.questions("", "Olive Oil Shop")
     assert qs == ["What's the best olive oil shop?", "Can you recommend a good olive oil shop?",

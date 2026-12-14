@@ -173,12 +173,24 @@ def clean_inputs(form) -> tuple[dict, str]:
     return v, ""
 
 
+# People answer "What you do" as a sentence ("A plumber", "We are a bakery", "I'm a dentist."). Those
+# words before the trade would read "What's the best a plumber in Denver?", so they are dropped.
+_TYPE_LEAD_RE = re.compile(r"^(?:(?:we are|we're|i am|i'm|we run|i run|we own|i own)\s+)?(?:an?|the)\s+(?=\S)",
+                           re.IGNORECASE)
+
+
+def _type_words(business_type: str) -> str:
+    t = " ".join(business_type.replace("’", "'").split()).strip(" .!?,:;")
+    rest = _TYPE_LEAD_RE.sub("", t, count=1)
+    return rest if rest.strip(" .!?,:;-") else t
+
+
 def questions(city: str, business_type: str) -> list[str]:
     """Three questions a customer might type into ChatGPT. Templates, so they cost nothing to make."""
     # Lowercase for a natural sentence, but keep acronyms (AI, AC, HVAC) and brand spellings with a
     # capital after the first letter (iPhone, QuickBooks, CrossFit, eBay) as typed.
     t = " ".join(w if any(ch.isupper() for ch in w[1:]) or (len(w) > 1 and w.isupper()) else w.lower()
-                 for w in business_type.split())
+                 for w in _type_words(business_type).split())
     c = city.strip()
     if not c:  # online or nationwide business: ask without a place
         return [f"What's the best {t}?",
