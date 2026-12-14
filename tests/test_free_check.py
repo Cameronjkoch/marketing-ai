@@ -993,3 +993,17 @@ def test_empty_duplicate_meta_description_does_not_erase_the_real_one():
     p = site_audit._PageParser()
     p.feed('<head><meta name="description" content="  "></head>')
     assert p.meta["description"] == ""
+
+
+def test_json_ld_read_when_script_type_has_capitals_or_spaces():
+    """MIME types match in any letter case, and browsers strip spaces around a script's type.
+    A theme writing type="application/LD+JSON" or type=" application/ld+json " was read as an
+    ordinary script, so its schema was skipped and the site lost the 8 "Business schema" points."""
+    for t in ("application/LD+JSON", " application/ld+json ", "Application/Ld+Json"):
+        p = site_audit._PageParser()
+        p.feed(f"<script type='{t}'>{{\"@type\": \"Dentist\"}}</script>")
+        assert site_audit._page_schema_types(p) == ["Dentist"], t
+    # Ordinary scripts are still not read as schema
+    p = site_audit._PageParser()
+    p.feed("<script type='text/javascript'>var x = {\"@type\": \"Dentist\"};</script><script>1</script>")
+    assert site_audit._page_schema_types(p) == []

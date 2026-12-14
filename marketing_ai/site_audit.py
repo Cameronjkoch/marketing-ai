@@ -220,7 +220,9 @@ class _PageParser(HTMLParser):
         if not self._stack:
             return
         tag, attrs = self._stack[-1]
-        if tag == "script" and attrs.get("type") == "application/ld+json":
+        # MIME types match in any letter case, and browsers strip spaces around the type, so
+        # type="application/LD+JSON" is still a schema block.
+        if tag == "script" and (attrs.get("type") or "").strip().lower() == "application/ld+json":
             self.json_ld.append(data)
             return
         text = " ".join(data.split())  # line breaks and indentation in the HTML aren't page text
