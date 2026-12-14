@@ -1007,3 +1007,17 @@ def test_json_ld_read_when_script_type_has_capitals_or_spaces():
     p = site_audit._PageParser()
     p.feed("<script type='text/javascript'>var x = {\"@type\": \"Dentist\"};</script><script>1</script>")
     assert site_audit._page_schema_types(p) == []
+
+
+def test_canonical_link_found_when_rel_has_capitals_or_more_words():
+    """rel is a list of words matched in any letter case (HTML standard), so rel="Canonical" and
+    rel=" canonical " are canonical links. Before, only rel="canonical" exactly counted, so the audit
+    said "canonical": "" and the SEO audit could tell a customer to add a tag their site already has."""
+    for rel in ("Canonical", " canonical ", "CANONICAL", "canonical alternate"):
+        p = site_audit._PageParser()
+        p.feed(f'<head><link rel="{rel}" href="https://joesac.com/"></head>')
+        assert p.meta.get("canonical") == "https://joesac.com/", rel
+    # Other link types are not canonical
+    p = site_audit._PageParser()
+    p.feed('<head><link rel="stylesheet" href="/s.css"><link rel="noncanonical" href="/x"><link rel="icon" href="/i.png"></head>')
+    assert "canonical" not in p.meta

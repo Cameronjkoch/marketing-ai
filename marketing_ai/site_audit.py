@@ -198,7 +198,8 @@ class _PageParser(HTMLParser):
                 alts.append(a.get("alt") or "")
         elif tag == "a" and a.get("href"):
             self.links.append(a["href"])
-        elif tag == "link" and a.get("rel") == "canonical":
+        # rel is a list of words matched in any letter case, so rel="Canonical" is a canonical link too.
+        elif tag == "link" and "canonical" in (a.get("rel") or "").lower().split():
             self.meta["canonical"] = a.get("href", "")
 
     def handle_endtag(self, tag):
