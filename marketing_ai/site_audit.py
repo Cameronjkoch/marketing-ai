@@ -180,7 +180,11 @@ class _PageParser(HTMLParser):
             if key:
                 # A bare `content` with no value is None. Line breaks and indentation inside the
                 # value aren't shown by browsers or Google, so they mustn't count toward its length.
-                self.meta[key] = " ".join((a.get("content") or "").split())
+                value = " ".join((a.get("content") or "").split())
+                # A theme and an SEO plugin can both print a tag, one of them empty. An empty
+                # duplicate shows nothing, so it mustn't erase a real value found before it.
+                if value or key not in self.meta:
+                    self.meta[key] = value
         elif tag == "img":
             # An <img> inside <noscript> only shows with JavaScript off. It's a tracking pixel
             # (the Facebook Pixel snippet adds one) or a copy of a lazy-loaded photo, not a photo

@@ -962,3 +962,20 @@ def test_fixes_for_an_online_business_skip_where_and_area_you_serve():
         assert " where" not in online[key] and "area you serve" not in online[key], key
     assert "what you do and where" in local["Clear H1"] and "area you serve" in local["Enough text"]
     assert local.keys() == online.keys()
+
+
+def test_empty_duplicate_meta_description_does_not_erase_the_real_one():
+    # Some sites print the description twice, a real one from an SEO plugin and an empty one from
+    # the theme (or the other way round). The empty tag used to overwrite the real one, so the free
+    # check said "meta 0 chars" and told the owner to write a description they already have.
+    real = "Family owned AC and heating repair in Fort Worth since 1998. Same day service."
+    for html in (f'<head><meta name="description" content="{real}"><meta name="description" content=""></head>',
+                 f'<head><meta name="description" content=""><meta name="description" content="{real}"></head>',
+                 f'<head><meta name="description" content="{real}"><meta name="description"></head>'):
+        p = site_audit._PageParser()
+        p.feed(html)
+        assert p.meta["description"] == real
+    # A page with only an empty description still has none
+    p = site_audit._PageParser()
+    p.feed('<head><meta name="description" content="  "></head>')
+    assert p.meta["description"] == ""
