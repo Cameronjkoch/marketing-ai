@@ -128,6 +128,17 @@ def _contact_from_row(line: str) -> list[str] | None:
     return [emails[0].lower(), first]
 
 
+# An address inside a pasted line: after "mailto:", inside quotes or <>, or before a comma or a full stop.
+_EMAIL_IN_TEXT_RE = re.compile(r"[^@\s,;:<>\"'()]+@[^@\s,;:<>\"'()]+\.[A-Za-z]{2,}")
+
+
+def _emails_in(line: str) -> list[str]:
+    """Every email address written anywhere on a line, lowercase. The Unsubscribed box only kept a
+    line that was a bare address, so "jane@x.com," or "Jane <jane@x.com>" was dropped without a
+    word and Jane kept getting email. For opt outs, any address on the line counts."""
+    return [e.lower() for e in _EMAIL_IN_TEXT_RE.findall(line) if EMAIL_RE.match(e)]
+
+
 def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[int, list[str]]:
     """Each contacts line is 'email, first name' (name optional). Returns (saved, rejected lines)."""
     rows, bad = [], []
@@ -146,7 +157,7 @@ def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[in
     csv.writer(buf, lineterminator="\n").writerows(rows)
     brand.folder.mkdir(parents=True, exist_ok=True)
     _list_path(brand).write_text(buf.getvalue(), encoding="utf-8")
-    unsub = sorted({l.strip().lower() for l in unsub_text.splitlines() if EMAIL_RE.match(l.strip())})
+    unsub = sorted({e for l in unsub_text.splitlines() for e in _emails_in(l)})
     _unsub_path(brand).write_text("\n".join(unsub) + ("\n" if unsub else ""), encoding="utf-8")
     return len(rows), bad
 

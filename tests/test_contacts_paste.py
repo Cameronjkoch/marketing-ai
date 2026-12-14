@@ -29,3 +29,15 @@ def test_unclear_names_and_headers():
     # first and last name cells can't be told apart, and a second address is never a name
     assert got == {"jane@example.com": "", "a@x.com": ""}
     assert bad == ["Email, First name", "no email here"]
+
+
+def test_unsubscribed_paste_keeps_every_address_written_any_way():
+    """A line in the Unsubscribed box that wasn't a bare address was dropped without a word, so that
+    person stayed on the list and kept getting email. Any address on a line now counts."""
+    b = brand.load("ravenmark")
+    unsub = ("a@x.com\nB@X.com,\nCee Dee <c@x.com>\n\"d@x.com\"\nd2@x.com, Dee\ne@x.com; f@x.com\n"
+             "mailto:g@x.com\nh@x.com.\nno email here\n")
+    mailer.save_contacts(b, "a@x.com\nb@x.com\nc@x.com\nz@x.com", unsub)
+    assert mailer.unsubscribed(b) == {"a@x.com", "b@x.com", "c@x.com", "d@x.com", "d2@x.com", "e@x.com",
+                                      "f@x.com", "g@x.com", "h@x.com"}
+    assert [c["email"] for c in mailer.contacts(b)] == ["z@x.com"]
