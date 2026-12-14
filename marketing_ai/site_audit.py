@@ -423,13 +423,20 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     home.feed(html)
     pages = [{"url": url, "title": home.title, "text": " ".join(home.text_parts)}]
 
+    # Each page is read once however its link is written (/about, /about/, https://www.site.com/about,
+    # http://site.com/about), and a link back to the homepage isn't another page. Otherwise one page
+    # took several of the 8 slots and pages like Services and Contact were never read.
+    def page_key(u):
+        p = urlparse(u)
+        return _site_host(u), p.path.rstrip("/"), p.query
+
+    seen = {page_key(url)}
     candidates = []
     for link in home.links:
         full = urljoin(url, link).split("#")[0].rstrip("/")
-        if not _same_site(url, full) or full in candidates or full.rstrip("/") == url.rstrip("/"):
+        if not _same_site(url, full) or _is_file_link(full) or page_key(full) in seen:
             continue
-        if _is_file_link(full):
-            continue
+        seen.add(page_key(full))
         candidates.append(full)
     candidates.sort(key=lambda u: not any(w in u.lower() for w in PRIORITY_WORDS))
 

@@ -9,6 +9,7 @@ import pytest
 
 from marketing_ai import config, free_check, geo, site_audit
 from marketing_ai.brand import Brand
+from urllib.parse import urlparse
 
 AUDIT = {"url": "https://joesac.com/", "https": True, "title_length": 30, "meta_description_length": 0,
          "h1": ["Joe's AC"], "word_count": 120, "internal_links": 2, "images": 0, "images_missing_alt": 0,
@@ -1021,3 +1022,27 @@ def test_canonical_link_found_when_rel_has_capitals_or_more_words():
     p = site_audit._PageParser()
     p.feed('<head><link rel="stylesheet" href="/s.css"><link rel="noncanonical" href="/x"><link rel="icon" href="/i.png"></head>')
     assert "canonical" not in p.meta
+
+
+def test_crawl_reads_each_page_once(monkeypatch):
+    """The onboarding crawl reads up to 8 pages for the facts drafts quote. It kept each link as
+    written, so the homepage linked as https://www.joesac.com/ was read again as another page, and
+    one About page linked as /about, https://www.joesac.com/about and http://joesac.com/about took
+    three of the 8 slots. Pages like Services and Contact were then never read."""
+    links = ["/", "https://www.joesac.com/", "http://joesac.com", "/#services", "/about", "/about/",
+             "https://www.joesac.com/about", "http://joesac.com/about", "https://WWW.JoesAC.com/about#team",
+             "/services", "/contact", "/reviews", "/areas", "/team", "/specials", "/blog", "/careers"]
+    home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
+    fetched = []
+
+    def fake_fetch(url, timeout=15, landed=None):
+        fetched.append(url)
+        return 200, "<html><body>Page</body></html>" if fetched[1:] else home
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
+    paths = [urlparse(u).path.rstrip("/") for u in crawled]
+    assert paths.count("") == 1  # the homepage once
+    assert paths.count("/about") == 1
+    assert len(crawled) == 8 and len(set(paths)) == 8
+    assert "/services" in paths and "/contact" in paths
