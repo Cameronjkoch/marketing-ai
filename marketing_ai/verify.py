@@ -18,8 +18,10 @@ from .brand import Brand
 # "10K happy customers" was never read and "$2M in repairs" was read as $2, so both passed with no warning,
 # and "$1.5M" was flagged as "$1.5" even when the site said $1,500,000. M and B count only after a $,
 # since 10m is more often minutes or meters.
+# A number with other letters glued on ("10x", "20yrs", "30min") is read as its number. Before, it
+# wasn't read at all, so a made-up "10x more calls" or "Over 20yrs experience" passed with no warning.
 NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?(?:(?:k|mm|m|bn|b)\b)?|\d+(?:\.\d+)?\s?%"
-                       r"|\b\d[\d,]*(?:\.\d+)?(?:st|nd|rd|th|k)?\b",
+                       r"|\b\d[\d,]*(?:\.\d+)?(?:(?:st|nd|rd|th|k)\b|(?=[a-z])|\b)",
                        re.IGNORECASE)
 ORDINAL_RE = re.compile(r"(?<=\d)(?:st|nd|rd|th)$", re.IGNORECASE)
 SCALE_RE = re.compile(r"(?<=\d)(k|mm|m|bn|b)$", re.IGNORECASE)

@@ -82,3 +82,22 @@ def test_short_amounts_read_as_full_numbers():
     assert unsupported_numbers("Join our 5K fun run", facts) == []
     # A glued m without a $ is minutes or meters, and kg is a unit, so neither is read as a scale.
     assert unsupported_numbers("a 2kg bag", facts) == []
+
+
+def test_numbers_glued_to_letters_are_checked():
+    """Before, a number with letters stuck to it ("10x", "20yrs", "30min") was never read, so a
+    made-up "10x more calls" or "Over 20yrs experience" passed with no warning."""
+    facts = "Family owned for 12 years. We answer calls within 30 minutes. Bags of 25 kg."
+    assert unsupported_numbers("Get 10x more calls", facts) == ["10"]
+    assert unsupported_numbers("Over 20yrs experience", facts) == ["20"]
+    assert unsupported_numbers("We reply in 45min", facts) == ["45"]
+    assert unsupported_numbers("2.5x faster", facts) == ["2.5"]
+    # The same number written glued or spaced is backed by the site, either way round.
+    assert unsupported_numbers("Over 12yrs in business", facts) == []
+    assert unsupported_numbers("We reply in 30min", facts) == []
+    assert unsupported_numbers("a 25kg bag", facts) == []
+    assert unsupported_numbers("12 years", "Serving you for 12yrs") == []
+    # Ordinals, short amounts and small harmless numbers read as before.
+    assert unsupported_numbers("Our 12th year", facts) == []
+    assert unsupported_numbers("Over 10K customers", facts) == ["10K"]
+    assert unsupported_numbers("Print in 3D", facts) == []
