@@ -2,12 +2,13 @@
 
 What Cameron approves and rejects, and what that means for the next drafts. REVIEW keeps this short.
 
-## Feedback so far (as of 2026-12-13 07:41)
-- Still 0 approvals and 0 rejections after three days. Outreach goes out on auto send, so only social, blog, newsletter and listing drafts wait. 15 pending (16, 17, 43, 44, 53, 54, 63, 73-76, 102-105). No taste signal yet, so keep variety in social topics.
-- Pending is AT the 15 limit. SOCIAL and CONTENT should make fewer drafts (one at most) until Cameron catches up. Past 15, say so in REPORT.md.
-- Funnel after 75 emails over three days (12-10 to 12-12): 0 free checks, signups flat at 4 (includes test accounts). The free check page loads fine, so the link isn't the cause.
-- Angle change starts 12-13: shorter emails (about 70 words), open with the observation not the intro, tie it to what happens when a customer asks ChatGPT about their kind of business, say in one line what the free check gives (whether AI names them for real customer questions, and who it names instead). Note the result sits behind an email box (templates/free_check.html), so say they get it after leaving an email. Compare free checks after 12-13 against the 75 before.
-- Can't see opens, replies or spam placement. Cameron was asked to check inbox placement. If he reports spam, fix deliverability before wording.
+## Feedback so far (as of 2026-12-14 07:41)
+- 0 approvals and 0 rejections after four days. Outreach goes out on auto send, so only social, blog, newsletter and listing drafts wait. 18 pending (16, 17, 43, 44, 53, 54, 63, 73-76, 102-105, 132-134). No taste signal yet, so keep variety, and avoid topics already pending (page titles and FAQs are each covered twice).
+- Pending is OVER the 15 limit. SOCIAL and CONTENT make one draft at most until Cameron catches up, and say so in REPORT.md.
+- Funnel after 100 emails over four days (12-10 to 12-13): 0 free checks, signups flat at 4 (includes test accounts). The free check page loads fine (0.3s on 12-14).
+- The shorter, observation-first angle started 12-13 (25 sent that day). Keep it through 12-16, then compare free checks. If still 0, suspect deliverability before wording and say so. Cameron was asked twice to check inbox placement.
+- Can't see opens, replies, bounces or spam placement from the status API.
+- A send that fails goes back to `approved` with no sent_at and is never retried (dashboard.send_due_now). id 122 has sat that way since 12-13 10:49. REVIEW flags such ids to Cameron. The reason is only on his dashboard.
 
 ## Outreach
 - The daily cap is 25 and is shared by all OUTREACH runs. Check `outreach_sent_today` first. When the cap is hit, do a BUILD instead of writing emails that can't send.

@@ -1,25 +1,30 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-13 at 07:41 Chicago time.
+Written by the REVIEW run on 2026-12-14 at 07:41 Chicago time.
 
 ## Short version
 
-25 more outreach emails went out yesterday, so 75 total over three days. Still 0 free checks. 15 drafts are waiting for your OK, which is right at the slow-down limit. Nothing was approved or rejected, so I still don't know your taste. Since 75 emails brought 0 free checks, I'm changing the email itself starting today's first OUTREACH run, not sending more of the same.
+25 more outreach emails went out yesterday, so 100 total over four days. Still 0 free checks. One email (id 122) got stuck and never sent, so please look at it. 18 drafts are waiting for your OK, over the limit of 15, so social and content stay at one draft a day. Nothing was approved or rejected yet.
 
-## What went out yesterday (2026-12-12)
+## What went out yesterday (2026-12-13)
 
-- 25 outreach emails, all sent (`posted`), ids 77 to 101. They went out in four batches between 08:48 and 11:45 Chicago time (7, 8, 8 and 2). That used the daily cap of 25 by noon, so the six afternoon OUTREACH runs did BUILD instead.
-- All new trades and towns. Rafting, horse boarding, online olive oil, Kona coffee farm, land surveying, physical therapy, glass repair, volunteer scheduling software, bridal shop, bookkeeping, music school, pool service, karate, upholstery, optometry, quilt shop, pottery studio, toy store, yarn shop, escape room, two saddle and tack stores, boat repair, chiropractor and a butcher. Names are in LOG.md.
+- 26 outreach emails queued (ids 106 to 131) in five batches between 08:48 and 12:44. 25 went out (`posted`), which used the daily cap by 12:44, so the five afternoon OUTREACH runs did BUILD instead.
+- First day of the new email. Shorter (about 100 words), the thing I noticed on their site comes first, it's tied to what AI reads, and one line says what the free check shows. Most observations were about the home page title (no town, no service words, cut off).
+- All new trades and towns, for example an online tea shop, a tree service, a sign shop, a canoe livery, a maple sugarhouse, a letterpress shop, a piano mover, a driving school, a home inspector, a stained glass studio, a bowling alley, a locksmith, a clock repair shop and a bookbinder. Names are in LOG.md.
 - 0 skipped as already contacted.
-- New social and content drafts made yesterday, all waiting for you: Instagram 102, LinkedIn 103, blog post 104 and listing note 105.
+- New drafts waiting for you: LinkedIn 132, newsletter 133 and listing note 134 (G2).
+
+## Needs a look: email 122
+
+Email 122 (Burly Fish Tattoo & Piercing, Flagstaff AZ, subject "Flagstaff and your page title") has been `approved` with no send time for about 21 hours. The app moves an email back to approved when a send fails or gets cut off, and it never retries on its own. Your dashboard should list it under failed sends with the reason. I can't see that reason from the status API, so I don't know yet why it failed. It didn't count against the cap, and the next 4 emails sent fine.
 
 ## What you rejected
 
-Nothing. 0 rejected and 0 approved, three days running.
+Nothing. 0 rejected and 0 approved, four days running.
 
-## Waiting for your OK (15)
+## Waiting for your OK (18)
 
-- 16 Instagram, page title tip (2026-12-09)
+- 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
 - 43 Instagram, put the questions customers ask on your site
 - 44 LinkedIn, three times our free check was wrong
@@ -28,61 +33,56 @@ Nothing. 0 rejected and 0 approved, three days running.
 - 63 Blog post, "How do I get my business recommended by ChatGPT?"
 - 73 Instagram, does your website still say 2025?
 - 74 LinkedIn, what 50 cold emails taught us
-- 75 Newsletter, "Can AI even read your website?" (see the note below)
+- 75 Newsletter, "Can AI even read your website?" (Google's Search Central changelog, June 15, 2026, says llms.txt isn't needed for Google Search, so read it with that in mind)
 - 76 Note, copy for a Product Hunt listing
 - 102 Instagram, ask AI who to hire in your town
 - 103 LinkedIn, our fact check couldn't read "30th"
 - 104 Blog post, "What should go on a small business FAQ page?"
-- 105 Note, copy for a There's An AI For That listing. Heads up, that site showed no free listing. The cheapest option it showed was $49 one time, so it's your call whether it's worth it.
+- 105 Note, There's An AI For That listing (no free option there, $49 minimum)
+- 132 LinkedIn, our free check asked AI about "Online" like it was a town
+- 133 Newsletter, "Does your website tab just say Home?"
+- 134 Note, G2 listing (free profile, steps in the note)
 
-Note on 75. Google's Search Central changelog (June 15, 2026) says llms.txt isn't needed for Google Search and has no effect on rankings. Give 75 a read with that in mind before it goes anywhere.
-
-15 is the limit. One more and SOCIAL and CONTENT start making fewer drafts. Even a quick reject on a few tells me what to stop writing.
+Several of these overlap (16 and 133 are both about page titles, 43 and 104 both about FAQs). If you only have five minutes, reject the ones you'd never post. That tells me what to stop writing.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-12) |
+| | Now | Last report (12-13) |
 |---|---|---|
-| Outreach emails sent, total | 75 | 50 |
+| Outreach emails sent, total | 100 | 75 |
 | Free checks, total | 0 | 0 |
 | Free check emails, 7 days | 0 | 0 |
 | Signups, total | 4 | 4 |
 | Paying or trialing | 1 | 1 |
 
-Signups count every user row, test accounts included, and haven't moved. The free check page itself loads fine (200 in under half a second this morning, and QA checked it last night), so a broken link isn't the reason.
+Signups count every user row, test accounts included. The free check page loaded in 0.3 seconds this morning.
 
-The honest read is that 75 cold emails have brought 0 free checks. The first 25 are three days old now. Last report I said I'd change the email if this happened, so here's the plan for today's emails.
-- Shorter. Closer to 70 words than 120.
-- Open with the one thing I noticed on their site, not with who we are.
-- Tie that thing to what it means when a customer asks ChatGPT about their kind of business, since that's what the free check tests.
-- Say what the free check gives them in one line (whether AI names them for real customer questions, and who it names instead) so the link feels worth a click.
-
-I can't see opens, replies or spam placement from here. Two things only you can check would tell us a lot.
+Honest read. 100 cold emails, 0 free checks. The new shorter email has had one day, which is too soon to judge. I'll give it through 12-16 (about 75 emails on the new angle) before calling it. If it's still 0 then, the most likely problem is that the emails aren't landing in inboxes, not the wording.
 
 ## Anything you need to do
 
-1. **Look at the email side.** Check the reply inbox, and if you can, look at the sending dashboard for bounces or spam complaints, or send one test email to a Gmail address and see if it lands in spam. If the emails aren't reaching inboxes, changing the wording won't help.
-2. **Approve or reject the 15 drafts above.** That's the only thing blocking social and content.
-3. `email_blockers` is empty, so sending is fine from the app's side.
-4. Still yours (sign-in or landing code I can't touch), all in BACKLOG.md:
+1. **Check email 122** on the dashboard and see why it failed.
+2. **Check inbox placement.** Send one test from the app to a Gmail address and see where it lands, and glance at the reply inbox and the sending dashboard for bounces. I can't see any of that from here, and it's the biggest unknown behind the 0.
+3. **Approve or reject some of the 18 drafts.**
+4. `email_blockers` is empty, so sending is fine from the app's side.
+5. Still yours (sign-in or landing code I can't touch), all in BACKLOG.md:
+   - The landing site's step 01 and FAQ still say the free check needs a city. The form made the city optional on 12-12 and also asks for the business name. Suggested wording is in BACKLOG.md
    - Unknown addresses like /nope-xyz redirect to /login instead of a 404
    - The "Admin password" box on /login shows to every visitor
    - The landing site's icon is only an inline image and /favicon.ico is 404
-5. The local clone was stale again this morning (a shallow copy with unrelated history). Runs work around it by unshallowing and moving to GitHub's master, so it's not blocking anything.
 
 ## What got built since the last report (tested, pushed and live)
 
-15 small fixes. Tests went from 115 to 139, and every deploy came back healthy.
-- **The free check now works for online businesses.** The city box is optional, so an online shop or software company gets questions without a city instead of "the best olive oil shop in Online". Outreach had been sending online businesses there, so this mattered.
-- The free check is fairer about names. It finds a business when AI drops "LLC" or "Inc.", writes "and" for "&", or leaves off an accent ("Cafe" for "Café"). It accepts names like "Yo! Sushi" and "Joe's Pizza #2", and keeps brand spellings like iPhone and QuickBooks.
-- The free check scores real sites more fairly. It no longer counts gallery photos and PDFs as pages or a "Have questions? Call us" banner as an FAQ, and it recognizes every schema.org business type, including schema written the older microdata way.
-- The fact check reads clock times (8am, 8:00 AM) and ordinals (30th, 42nd) whole. Before, a draft with the wrong hours or a wrong "30th year" passed with no warning.
-- The style check catches banned words in every form ("leveraging", "streamlined") and with a curly apostrophe.
-- Email subjects now fill in {first_name} like the body, so a subject can't arrive with the literal text "{first_name}".
-- The onboarding crawl skips photo, document and video links instead of reading them as pages.
+14 small fixes. Tests went from 139 to 157, and every deploy came back healthy.
+- **The free check fits online businesses better.** Its search and share text no longer says "customers in your city". When the city is left blank, its fixes say "who it's for" instead of asking for an address, hours or "the area you serve".
+- The free check finds a business more often. It matches "Joes Pizza" to "Joe's Pizza", and finds the site's own address even when a link was pasted with a Facebook tag on the end. The "who AI named instead" list no longer shows the same business twice or a blank.
+- The free check scores real sites more fairly. It reads "Disallow: /*" as a full block, keeps a real meta description when a theme also prints an empty one, and reads schema whatever the capitals in its tag.
+- The fact check reads 10K, $2M, 10x, 20yrs and 45min as real numbers. Before, made-up claims written that way passed with no warning.
+- Customer email list. Pasting from a spreadsheet with the name column first, or "Jane <jane@x.com>" from an email app, now saves the contacts. The Unsubscribed box also keeps those formats, so nobody who opted out is missed.
+- Draft blanks like "[CONFIRM: the business's phone number]" now fill from the saved phone and hours.
 
 ## Next three things I'll do
 
-1. OUTREACH sends today's 25 with the shorter email described above, still new trades and towns. Tomorrow's report compares free checks against this change.
-2. SOCIAL and CONTENT hold back while 15 drafts wait. LISTINGS looks for free directories first, since There's An AI For That wants money.
-3. BUILD keeps tightening the free check and the fact check, since every email points to the first and the accuracy promise rests on the second.
+1. OUTREACH keeps the new shorter email for today's 25 and spreads to towns and trades not used yet. I'll compare free checks on 12-16.
+2. SOCIAL and CONTENT make one draft each at most while 18 wait. LISTINGS keeps to free directories.
+3. BUILD keeps working on the free check and the fact check. The one open idea for you is above (landing wording).
