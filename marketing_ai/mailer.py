@@ -100,6 +100,34 @@ def contacts(brand: Brand, include_unsubscribed: bool = False) -> list[dict]:
     return out
 
 
+_ANGLE_RE = re.compile(r"<([^<>\s]+)>")
+
+
+def _contact_from_row(line: str) -> list[str] | None:
+    """A pasted row whose email isn't first: a spreadsheet with the name column first
+    ("Jane Smith<tab>jane@example.com"), cells in quotes, or "Jane Smith <jane@example.com>"
+    copied from an email app. Returns [email, first name] or None when the row has no one email."""
+    cells = [c.strip().strip('"').strip("'").strip() for c in re.split(r"[,\t;]", line)]
+    emails, names = [], []
+    for c in cells:
+        m = _ANGLE_RE.search(c)
+        if m and EMAIL_RE.match(m.group(1).strip()):
+            emails.append(m.group(1).strip())
+            before = c[:m.start()].strip().strip('"').strip("'").strip()
+            if before:
+                names.append(before)
+        elif EMAIL_RE.match(c):
+            emails.append(c)
+        elif c and not emails:
+            names.append(c)
+    if len(emails) != 1:
+        return None
+    # One name cell ("Jane Smith") gives Jane. Two or more (first and last, or last and first) can't be
+    # told apart, so leave the name blank rather than greet someone by their last name.
+    first = names[0].split()[0] if len(names) == 1 else ""
+    return [emails[0].lower(), first]
+
+
 def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[int, list[str]]:
     """Each contacts line is 'email, first name' (name optional). Returns (saved, rejected lines)."""
     rows, bad = [], []
@@ -108,7 +136,10 @@ def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[in
             continue
         parts = [p.strip() for p in re.split(r"[,\t;]", line, maxsplit=1)]
         if EMAIL_RE.match(parts[0]):
-            rows.append([parts[0].lower(), parts[1] if len(parts) > 1 else ""])
+            name = parts[1].strip('"').strip("'").strip() if len(parts) > 1 else ""
+            rows.append([parts[0].lower(), "" if "@" in name else name])  # never greet "Hi b@x.com"
+        elif found := _contact_from_row(line):
+            rows.append(found)
         else:
             bad.append(line.strip())
     buf = io.StringIO()
