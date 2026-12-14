@@ -67,3 +67,4 @@ Re-ranked by REVIEW 2026-12-13 07:41. Still no open BUILD-safe item. The 3 open 
 - [x] Add a test for every customer page (`my_home.html`, drafts, calendar, account) that checks it loads for a signed-in customer and shows no AI jargon ("agent", "GEO", "LLM").
 - [x] Free check report: after the result, show one plain sentence on what Ravenmark would do first for this business, based only on the audit findings.
 - [x] Growth drafts: show `meta.image_idea` and `meta.sources` on the draft card so Cameron can see where claims came from.
+- [x] (BUILD 2026-12-14 01:41) Email list box says "copy and paste from a spreadsheet" but rows with the name column first, quoted cells, or "Jane Smith <jane@x.com>" were all rejected as "weren't email addresses". Fixed in mailer.save_contacts, test in tests/test_contacts_paste.py.
