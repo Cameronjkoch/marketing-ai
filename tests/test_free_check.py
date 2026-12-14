@@ -359,6 +359,16 @@ def test_free_check_page_has_share_preview_and_canonical_tags(env, monkeypatch):
     assert 'name="robots" content="noindex"' in report and "og:url" not in report and "canonical" not in report
 
 
+def test_free_check_search_and_share_text_fits_online_sellers(env):
+    # The city box is optional ("skip if you sell online"), so the search snippet and link
+    # preview must not say the check is only about "customers in your city".
+    html = env["c"].get("/free-check").get_data(as_text=True)
+    text = ("Free check. See if AI like ChatGPT recommends your business when customers ask, "
+            "and get simple fixes for your website.")
+    assert f'<meta name="description" content="{text}">' in html
+    assert f'<meta property="og:description" content="{text}">' in html
+    assert "in your city" not in html
+
 def test_curly_apostrophes_from_phones_are_accepted():
     # iPhones type ’ by default. "Joe’s AC" used to get "Please keep the business name to plain words".
     v, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe’s AC",
