@@ -964,6 +964,20 @@ def test_fixes_for_an_online_business_skip_where_and_area_you_serve():
     assert local.keys() == online.keys()
 
 
+def test_schema_and_llms_fixes_for_an_online_business_skip_address_hours_and_where_you_work():
+    # An online shop has no street address or opening hours, and no "where you work".
+    audit = {**AUDIT, "schema_types": [], "llms_txt_found": False}
+    local = {f["key"]: f["how"] for f in free_check.fixes({**FORM, "audit": audit}, 99)}
+    online = {f["key"]: f["how"] for f in free_check.fixes({**FORM, "city": "", "audit": audit}, 99)}
+    for key in ("Business schema", "llms.txt"):
+        assert key in local and key in online, key
+        for word in ("address, phone", "hours", "where you work"):
+            assert word not in online[key], (key, word)
+    assert "address, phone number and hours" in local["Business schema"]
+    assert "where you work" in local["llms.txt"]
+    assert "who it's for" in online["llms.txt"]
+
+
 def test_empty_duplicate_meta_description_does_not_erase_the_real_one():
     # Some sites print the description twice, a real one from an SEO plugin and an empty one from
     # the theme (or the other way round). The empty tag used to overwrite the real one, so the free

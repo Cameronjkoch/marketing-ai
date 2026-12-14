@@ -92,6 +92,13 @@ PLAIN_FIXES = {
 # The same fixes for a business with no city (online shops, software companies). The wording above
 # talks about "where" and "the area you serve", which reads wrong to someone who sells everywhere.
 PLAIN_FIXES_ONLINE = {
+    "Business schema": ("Add your business details in a format AI can read",
+                        "Ask whoever runs your website to add your business name, what you sell, your website address "
+                        "and how to reach you to the homepage in the standard format search engines read (it's called "
+                        "schema markup). It helps AI tools confirm who you are."),
+    "llms.txt": ("Add a short summary written for AI",
+                 "Add a small text file to your site that says who you are, what you do and who it's for. It gives "
+                 "AI tools a quick, accurate summary of your business."),
     "Title and meta": ("Fix how your site shows up in search results",
                        "Your page title and the short description under it should say what you do and who it's for, "
                        "in a sentence or two."),
