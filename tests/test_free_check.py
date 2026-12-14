@@ -949,3 +949,16 @@ def test_named_instead_list_has_no_blanks_or_repeats():
         geo.active_platforms, llm_mod.structured = orig
     assert r[0]["mentioned"] is False
     assert r[0]["businesses"] == ["Snooze", "Denver Biscuit Co"]
+
+
+def test_fixes_for_an_online_business_skip_where_and_area_you_serve():
+    # A shop with no city (it sells online) shouldn't be told to say "where" or "the area you serve".
+    audit = {**AUDIT, "h1": [], "word_count": 50}
+    local = {f["key"]: f["how"] for f in free_check.fixes({**FORM, "audit": audit}, 99)}
+    online = {f["key"]: f["how"] for f in free_check.fixes({**FORM, "city": "", "audit": audit}, 99)}
+    for key in ("Title and meta", "Clear H1", "Enough text"):
+        assert key in local and key in online, key
+        assert "who it's for" in online[key], key
+        assert " where" not in online[key] and "area you serve" not in online[key], key
+    assert "what you do and where" in local["Clear H1"] and "area you serve" in local["Enough text"]
+    assert local.keys() == online.keys()

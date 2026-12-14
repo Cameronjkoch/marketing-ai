@@ -89,6 +89,19 @@ PLAIN_FIXES = {
                        "Link your homepage to your services, about and contact pages so every page gets found."),
 }
 
+# The same fixes for a business with no city (online shops, software companies). The wording above
+# talks about "where" and "the area you serve", which reads wrong to someone who sells everywhere.
+PLAIN_FIXES_ONLINE = {
+    "Title and meta": ("Fix how your site shows up in search results",
+                       "Your page title and the short description under it should say what you do and who it's for, "
+                       "in a sentence or two."),
+    "Clear H1": ("Add a clear headline",
+                 "Your homepage should open with one headline that says what you do and who it's for."),
+    "Enough text": ("Say more on your homepage",
+                    "AI tools can only repeat what they can read. Add a few short paragraphs about what you sell, who "
+                    "it's for and what makes you different."),
+}
+
 # Typed in the city box by a business with no single town. Treated as no city.
 NO_PLACE = {"online", "online only", "online store", "online shop", "internet", "web", "nationwide", "national",
             "usa", "us", "u.s", "u.s.a", "united states", "anywhere", "everywhere", "worldwide", "global", "remote",
@@ -296,7 +309,7 @@ def fixes(r: dict, limit: int = 3) -> list[dict]:
             if s["points"] < s["max"]:
                 key = next((k for k in PLAIN_FIXES if s["label"].startswith(k)), None)
                 if key:
-                    plain = PLAIN_FIXES[key]
+                    plain = (not (r.get("city") or "").strip() and PLAIN_FIXES_ONLINE.get(key)) or PLAIN_FIXES[key]
                     out.append({"key": key, "title": plain[0], "how": plain[1], "lost": s["max"] - s["points"]})
     out.sort(key=lambda f: -f["lost"])
     return out[:limit]
