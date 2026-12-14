@@ -1046,3 +1046,28 @@ def test_crawl_reads_each_page_once(monkeypatch):
     assert paths.count("/about") == 1
     assert len(crawled) == 8 and len(set(paths)) == 8
     assert "/services" in paths and "/contact" in paths
+
+
+def test_index_file_links_are_the_homepage(monkeypatch):
+    """Older sites link "Home" to index.html or index.php. That is the homepage, not another page.
+    Before, the audit counted it as an internal page and the onboarding crawl read the homepage a
+    second time, using up one of its 8 page slots. /blog/index.html is the /blog page."""
+    links = ["index.html", "/index.php", "/Index.HTM", "/default.aspx", "/about", "/blog/index.html", "/blog/",
+             "/index-of-services", "/services/index.html?x=1"]
+    home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, home) if url == "https://joesac.com" else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert a["internal_links"] == 4  # /about, /blog, /index-of-services, /services?x=1
+
+    fetched = []
+
+    def fake_fetch(url, timeout=15, landed=None):
+        fetched.append(url)
+        return 200, "<html><body>Page</body></html>" if fetched[1:] else home
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    paths = [urlparse(p["url"]).path for p in site_audit.crawl("joesac.com")]
+    assert not set(paths) & {"/index.html", "/index.php", "/Index.HTM", "/default.aspx"}  # homepage read once
+    assert sum(1 for p in paths if p.startswith("/blog")) == 1
+    assert len(paths) == 5  # homepage, /about, /blog, /index-of-services, /services?x=1

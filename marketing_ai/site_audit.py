@@ -347,19 +347,29 @@ def _same_site(url: str, other: str) -> bool:
     return bool(_site_host(url)) and _site_host(url) == _site_host(other)
 
 
+# A directory's default page. "/index.html" and "/" are the same page (old sites often link "Home"
+# to index.html or index.php), so they must count once and be read once.
+_INDEX_PAGE = re.compile(r"/(index|default)\.(html?|php|aspx?)$", re.IGNORECASE)
+
+
+def _page_path(path: str) -> str:
+    """The path that names a page, with a trailing slash or a default index file dropped."""
+    return _INDEX_PAGE.sub("", path).rstrip("/")
+
+
 def _internal_pages(url: str, links: list[str]) -> set[str]:
     """Other pages on the same site the homepage links to. Each page counts once however its
     link is written (/about, /about/, https://www.site.com/about). Same-page jumps like #top or
     #services and links back to the homepage aren't other pages, so they don't count. Nor do links
     to files: a photo gallery linking each full size photo (/uploads/1.jpg) isn't linking to pages."""
     home = urlparse(url)
-    home_key = (home.path.rstrip("/"), home.query)
+    home_key = (_page_path(home.path), home.query)
     pages = set()
     for link in links:
         full = urlparse(urljoin(url, link))
         if not _same_site(url, full.geturl()) or _is_file_link(full.geturl()):
             continue
-        key = (full.path.rstrip("/"), full.query)
+        key = (_page_path(full.path), full.query)
         if key != home_key:
             pages.add(f"{key[0]}?{key[1]}" if key[1] else key[0])
     return pages
@@ -428,7 +438,7 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     # took several of the 8 slots and pages like Services and Contact were never read.
     def page_key(u):
         p = urlparse(u)
-        return _site_host(u), p.path.rstrip("/"), p.query
+        return _site_host(u), _page_path(p.path), p.query
 
     seen = {page_key(url)}
     candidates = []
