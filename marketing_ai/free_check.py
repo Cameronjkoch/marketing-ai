@@ -359,9 +359,13 @@ def summary(r: dict) -> dict:
     """Headline numbers for the report."""
     answers = (r.get("result") or {}).get("answers") or []
     hits = sum(a["mentioned"] for a in answers)
-    others = []
+    # Each answer's list is already deduped, but two answers can write one business differently
+    # ("Joe’s AC" and "joe's ac."), so the combined list matches names the way mention matching does.
+    others, seen = [], set()
     for a in answers:
         for b in a["businesses"]:
-            if b not in others:
+            key = geo._norm(b)
+            if key and key not in seen:
+                seen.add(key)
                 others.append(b)
     return {"answers": answers, "asked": len(answers), "hits": hits, "others": others[:6]}

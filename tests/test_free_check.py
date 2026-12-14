@@ -1085,3 +1085,17 @@ def test_index_file_links_are_the_homepage(monkeypatch):
     assert not set(paths) & {"/index.html", "/index.php", "/Index.HTM", "/default.aspx"}  # homepage read once
     assert sum(1 for p in paths if p.startswith("/blog")) == 1
     assert len(paths) == 5  # homepage, /about, /blog, /index-of-services, /services?x=1
+
+
+def test_summary_lists_each_other_business_once_across_answers():
+    # Each answer is deduped on its own, but the three answers can write the same business
+    # differently ("Joe’s AC" with a curly apostrophe in one, "Joe's AC" or "joe's ac." in another).
+    # The report's "who AI named instead" list should show it once, as first written.
+    r = {"result": {"answers": [
+        {"query": "q1", "mentioned": False, "businesses": ["Joe’s AC", "Cool Air"]},
+        {"query": "q2", "mentioned": False, "businesses": ["Joe's AC", "COOL AIR."]},
+        {"query": "q3", "mentioned": True, "businesses": ["joe's ac", "Polar Bear HVAC"]},
+    ]}}
+    s = free_check.summary(r)
+    assert s["others"] == ["Joe’s AC", "Cool Air", "Polar Bear HVAC"]
+    assert s["asked"] == 3 and s["hits"] == 1
