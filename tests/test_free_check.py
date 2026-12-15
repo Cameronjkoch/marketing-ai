@@ -1099,3 +1099,20 @@ def test_summary_lists_each_other_business_once_across_answers():
     s = free_check.summary(r)
     assert s["others"] == ["Joe’s AC", "Cool Air", "Polar Bear HVAC"]
     assert s["asked"] == 3 and s["hits"] == 1
+
+
+def test_report_with_no_fixes_only_says_local_directories_to_a_local_business(env, monkeypatch):
+    # A site with nothing to fix gets one next step. "Local directories" reads wrong to an online shop
+    # or software company that left the city blank, so they are pointed at directories in their field.
+    monkeypatch.setattr(free_check, "fixes", lambda r, limit=3: [])
+    c = env["c"]
+    local = start(c)
+    c.post(local, data={"email": "x@y.com"})
+    page = c.get(local).get_data(as_text=True)
+    assert "has the basics AI tools look for" in page and "review sites and local directories" in page
+
+    online = start(c, ip="2.2.2.2", city="", business_type="candle shop")
+    c.post(online, data={"email": "a@b.com"})
+    page = c.get(online).get_data(as_text=True)
+    assert "has the basics AI tools look for" in page and "local directories" not in page
+    assert "review sites and directories in your field" in page
