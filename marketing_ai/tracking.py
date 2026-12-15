@@ -34,13 +34,20 @@ def save(brand: Brand, **changes) -> dict:
 
 
 def update_from_form(brand: Brand, form) -> dict:
-    was_on = settings(brand)["enabled"]
+    was = settings(brand)
+    was_on, owed = was["enabled"], is_due(brand)
     weekday = min(max(int(form.get("weekday", 0)), 0), 6)
     hour = min(max(int(form.get("hour", 8)), 0), 23)
     enabled = bool(form.get("enabled"))
     changes = {"enabled": enabled, "weekday": weekday, "hour": hour}
+    now = datetime.now().isoformat(timespec="seconds")
     if enabled and not was_on:  # start fresh: first check is the next slot, not right now
-        changes.update(last_attempt=datetime.now().isoformat(timespec="seconds"), last_error="")
+        changes.update(last_attempt=now, last_error="")
+    elif enabled and not owed and (weekday, hour) != (was["weekday"], was["hour"]):
+        # Moving the day or hour also waits for the next slot. Before, moving Monday 8 AM to
+        # Tuesday 9 AM on a Tuesday at 10 AM read the new slot as missed and ran a second paid
+        # check right away. A check already owed (say the server was down) still runs.
+        changes.update(last_attempt=now)
     return save(brand, **changes)
 
 
