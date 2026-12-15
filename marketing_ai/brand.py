@@ -35,7 +35,17 @@ def _word_re(word: str) -> str:
     if w in BANNED_VERBS:
         stem, ends = (w[:-1], "(?:e|es|ed|ing)") if w.endswith("e") else (w, "(?:s|ed|ing)?")
         return rf"\b{re.escape(stem)}{ends}\b"
-    return rf"\b{re.escape(w)}\b"
+    # Lookarounds instead of \b, so an owner's word that starts or ends with a symbol ("#1", "100%")
+    # still matches. \b needs a letter or digit at both edges, so before "We're #1" never matched "#1".
+    return rf"(?<!\w){re.escape(w)}(?!\w)"
+
+
+def _words(items) -> list[str]:
+    """An owner's word list from profile.yaml, as clean text. A blank "- " item reads as None and
+    "- 100" as a number, which crashed the style check and the brand brief."""
+    if isinstance(items, str):
+        items = [items]
+    return [str(i).strip() for i in (items or []) if i is not None and str(i).strip()]
 
 
 @dataclass
@@ -120,8 +130,8 @@ class Brand:
             "",
             "# Voice",
             f"Tone: {voice.get('tone', 'friendly and plain spoken')}",
-            f"Phrases they like: {', '.join(voice.get('use', [])) or 'none given'}",
-            f"Never say: {', '.join(voice.get('avoid', [])) or 'nothing extra'}",
+            f"Phrases they like: {', '.join(_words(voice.get('use'))) or 'none given'}",
+            f"Never say: {', '.join(_words(voice.get('avoid'))) or 'nothing extra'}",
         ]
         confirmed = {q: a for q, a in (d.get("owner_answers") or {}).items() if str(a).strip()}
         if confirmed:
@@ -152,7 +162,7 @@ class Brand:
         return "\n".join(lines)
 
     def banned_words(self) -> list[str]:
-        return DEFAULT_BANNED_WORDS + self.get("voice", {}).get("avoid", [])
+        return DEFAULT_BANNED_WORDS + _words((self.get("voice") or {}).get("avoid"))
 
     def lint(self, text: str) -> list[str]:
         """Deterministic style check so the reviewer sees rule breaks at a glance."""

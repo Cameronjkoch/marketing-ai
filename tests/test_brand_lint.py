@@ -34,3 +34,16 @@ def test_curly_apostrophes_match_banned_phrases():
     # An owner's avoid word typed with a curly apostrophe still matches a straight one in a draft.
     assert _lint("We're Fort Worth's finest.", voice={"avoid": ["Fort Worth’s finest"]}) == [
         "banned words: Fort Worth’s finest"]
+
+
+def test_owner_avoid_words_with_symbols_match():
+    assert _lint("We are #1 in town.", voice={"avoid": ["#1"]}) == ["banned words: #1"]
+    assert _lint("100% sure.", voice={"avoid": ["100%"]}) == ["banned words: 100%"]
+    assert _lint("Call #12 today.", voice={"avoid": ["#1"]}) == []
+
+
+def test_blank_or_number_avoid_items_do_not_crash():
+    b = Brand(slug="t", data={"name": "Joe's AC", "voice": {"avoid": [None, "  ", 24, "cheap"], "use": [None]}})
+    assert b.lint("Open 24 hours, cheap.") == ["banned words: 24, cheap"]
+    brief = b.brief()
+    assert "Never say: 24, cheap" in brief and "Phrases they like: none given" in brief
