@@ -249,6 +249,18 @@ class _PageParser(HTMLParser):
         return self._dropdown_q or self._heading_q
 
 
+def _schema_name(t):
+    """A schema.org type written as its full address ("https://schema.org/FAQPage", as JSON-LD
+    allows and microdata requires) shortened to the name ("FAQPage"), the way Google reads it.
+    Plain names and other vocabularies are kept as written."""
+    if not isinstance(t, str):
+        return t
+    u = urlparse(t.strip())
+    if u.scheme.lower() in ("http", "https") and (u.hostname or "").removeprefix("www.") == "schema.org":
+        return u.path.rstrip("/").rsplit("/", 1)[-1] or t
+    return t
+
+
 def _schema_types(blocks: list[str]) -> list[str]:
     types = []
     for raw in blocks:
@@ -267,7 +279,7 @@ def _schema_types(blocks: list[str]) -> list[str]:
             for node in graph if isinstance(graph, list) else [item]:
                 if isinstance(node, dict) and "@type" in node:
                     t = node["@type"]
-                    types.extend(t if isinstance(t, list) else [t])
+                    types.extend(_schema_name(x) for x in (t if isinstance(t, list) else [t]))
     return types
 
 
@@ -275,7 +287,10 @@ def _page_schema_types(p: "_PageParser") -> list[str]:
     """Schema types from JSON-LD blocks and microdata itemtype attributes, each type once.
     Microdata types are full addresses ("https://schema.org/Dentist"), shortened to the name the
     way JSON-LD writes them."""
-    types = _schema_types(p.json_ld)
+    types = []
+    for t in _schema_types(p.json_ld):
+        if t not in types:
+            types.append(t)
     for t in p.microdata_types:
         u = urlparse(t)
         if (u.hostname or "").lower().removeprefix("www.") != "schema.org":

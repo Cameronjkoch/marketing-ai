@@ -1126,3 +1126,27 @@ def test_report_with_no_fixes_only_says_local_directories_to_a_local_business(en
     page = c.get(online).get_data(as_text=True)
     assert "has the basics AI tools look for" in page and "local directories" not in page
     assert "review sites and directories in your field" in page
+
+
+def test_json_ld_types_written_as_full_schema_org_addresses(monkeypatch):
+    """JSON-LD may name a type by its full address ("@type": "https://schema.org/FAQPage"), which
+    schema.org and Google read the same as "FAQPage". The FAQ page check only matched the short name,
+    so an FAQ page marked up that way got faq_schema False, and the same type from JSON-LD and
+    microdata was listed twice."""
+    home = ("<html><head><title>Smile Dental | Denver Dentist</title></head><body>"
+            "<script type='application/ld+json'>{\"@context\": \"https://schema.org\", "
+            "\"@type\": \"http://schema.org/Dentist\"}</script>"
+            "<div itemscope itemtype='https://schema.org/Dentist'></div>"
+            "<a href='/faq'>FAQ</a></body></html>")
+    faq = ("<html><body><script type='application/ld+json'>{\"@context\": \"https://schema.org\", "
+           "\"@type\": \"https://www.schema.org/FAQPage/\"}</script><div id='app'></div></body></html>")
+    pages = {"https://smiledental.com": home, "https://smiledental.com/faq": faq}
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
+    a = site_audit.audit("smiledental.com")
+    assert a["schema_types"] == ["Dentist"]
+    assert a["faq_page"]["faq_schema"] is True
+
+    # Types from other vocabularies and plain names are kept as written
+    assert site_audit._schema_types(['{"@type": ["Plumber", "https://example.org/Thing"]}']) == \
+        ["Plumber", "https://example.org/Thing"]
