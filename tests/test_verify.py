@@ -101,3 +101,16 @@ def test_numbers_glued_to_letters_are_checked():
     assert unsupported_numbers("Our 12th year", facts) == []
     assert unsupported_numbers("Over 10K customers", facts) == ["10K"]
     assert unsupported_numbers("Print in 3D", facts) == []
+
+
+def test_spelled_out_numbers_in_facts_back_digits():
+    assert unsupported_numbers("Open 7 days a week", "We're open seven days a week.") == []
+    assert unsupported_numbers("Over 25 years in business", "Serving Denver for twenty-five years") == []
+    assert unsupported_numbers("Family run for 30 years", "Thirty years and counting") == []
+    assert unsupported_numbers("12 flavors", "Twelve flavors made fresh") == []
+    assert unsupported_numbers("100 jobs done", "over a hundred jobs") == []
+    # A different number is still flagged, and a draft's digits are never skipped.
+    assert unsupported_numbers("Open 6 days a week", "Open seven days a week") == ["6"]
+    assert unsupported_numbers("Over 20 years", "twenty-five years") == ["20"]
+    # Words only back numbers on the facts side, a spelled-out draft number adds no backing.
+    assert unsupported_numbers("Open 7 days, seven days a week", "Open 6 days") == ["7"]

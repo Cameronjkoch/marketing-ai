@@ -116,8 +116,31 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     return out + [(m, _norm_number(m)) for m in NUMBER_RE.findall(rest)]
 
 
+_UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen " \
+         "sixteen seventeen eighteen nineteen".split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+WORD_NUMBERS = {w: i for i, w in enumerate(_UNITS)} | {w: 20 + 10 * i for i, w in enumerate(_TENS)} \
+    | {"hundred": 100, "thousand": 1000}
+WORD_NUMBER_RE = re.compile(r"\b(%s)(?:[\s-](%s))?\b" % ("|".join(_TENS), "|".join(_UNITS[1:10]))
+                            + r"|\b(%s)\b" % "|".join(WORD_NUMBERS), re.IGNORECASE)
+
+
+def _word_numbers(text: str) -> set[str]:
+    """Numbers the facts spell out ("seven days a week", "twenty-five years", "a hundred jobs"), as
+    digits. Before, only digits were read, so a site saying "Open seven days a week" didn't back a
+    draft's "Open 7 days" and the owner got a false "numbers not in the facts" warning. Only the
+    facts side reads words, so every number a draft writes in digits is still checked."""
+    out = set()
+    for m in WORD_NUMBER_RE.finditer(text):
+        if m.group(1):
+            out.add(str(WORD_NUMBERS[m.group(1).lower()] + (WORD_NUMBERS[m.group(2).lower()] if m.group(2) else 0)))
+        else:
+            out.add(str(WORD_NUMBERS[m.group(3).lower()]))
+    return out
+
+
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
-    known = {n for _, n in _numbers(facts_text)}
+    known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text)
     found = []
     for m, n in _numbers(text):
         ok = _time_ok(n, known) if n.startswith("t") else (n in known or n in HARMLESS)
