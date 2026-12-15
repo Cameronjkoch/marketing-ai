@@ -12,7 +12,9 @@ GROWTH_AUTO_SEND=1 skips the wait for outreach emails, up to OUTREACH_DAILY_CAP 
 Social posts always wait, since they're posted by hand.
 """
 import hmac
+import json
 import os
+import re
 import sqlite3
 from datetime import datetime, timedelta
 
@@ -71,7 +73,6 @@ def already_contacted(email: str) -> bool:
     with store.connect() as conn:
         rows = conn.execute("SELECT meta FROM drafts WHERE client = ? AND kind = 'outreach_email' AND status != 'rejected'",
                             (CLIENT,)).fetchall()
-    import json
     return any(json.loads(r["meta"]).get("to") == email for r in rows)
 
 
@@ -136,13 +137,36 @@ def schedule_outreach(d: dict) -> bool:
     return True
 
 
+_ANY_EMAIL = re.compile(r"[^@\s,;:<>()\[\]\"']+@[^@\s,;:<>()\[\]\"']+")
+
+
+def _send_error(send_log) -> str:
+    """Why a send failed, saved by the scheduler on a draft it put back to approved. Before, the
+    reason was only on the dashboard, so the agent could only report "stuck". Mail server errors
+    often quote the recipient ("550 <joe@x.com> rejected"), so any address is replaced."""
+    try:
+        log = json.loads(send_log or "{}")
+    except (TypeError, ValueError):
+        return ""
+    err = log.get("error") if isinstance(log, dict) else None
+    if not isinstance(err, str) or not err.strip():
+        return ""
+    return _ANY_EMAIL.sub("[address]", " ".join(err.split()))[:300]
+
+
 def status() -> dict:
     """What the agent needs to learn from. Counts only, plus its own drafts' titles and outcomes."""
     week_ago = (datetime.now() - timedelta(days=7)).isoformat(timespec="seconds")
     with store.connect() as conn:
-        mine = [dict(r) for r in conn.execute(
-            "SELECT id, kind, title, status, created_at, sent_at FROM drafts WHERE client = ? AND agent = ?"
-            " ORDER BY id DESC LIMIT 60", (CLIENT, AGENT))]
+        mine = []
+        for r in conn.execute("SELECT id, kind, title, status, created_at, sent_at, send_log FROM drafts"
+                              " WHERE client = ? AND agent = ? ORDER BY id DESC LIMIT 60", (CLIENT, AGENT)):
+            d = dict(r)
+            log = d.pop("send_log")
+            err = _send_error(log) if d["status"] == "approved" and not d["sent_at"] else ""
+            if err:
+                d["send_error"] = err
+            mine.append(d)
         counts = {r[0]: r[1] for r in conn.execute(
             "SELECT status, COUNT(*) FROM drafts WHERE client = ? AND agent = ? GROUP BY status", (CLIENT, AGENT))}
 

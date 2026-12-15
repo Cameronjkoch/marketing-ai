@@ -216,3 +216,15 @@ def test_subject_fills_first_name_like_the_body(env, title, name, want):
     d = {**email(), "title": title}
     m = mailer.build(d, brands.load("ravenmark"), "owner@joesac.com", name)
     assert m["Subject"] == want and "{" not in m["Subject"]
+
+
+def test_status_shows_why_a_send_failed_without_the_address(env):
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), email(to="owner@other.com")]})
+    failed, fine = sorted(d["id"] for d in store.list_drafts(client="ravenmark"))
+    store.unschedule(failed, "approved", {"error": "550 5.1.1 <owner@joesac.com>: Recipient address rejected",
+                                          "at": "2026-12-13T10:49:00"})
+    s = env.get("/api/growth/status", headers=AUTH).get_json()
+    rows = {d["id"]: d for d in s["recent_drafts"]}
+    assert rows[failed]["send_error"] == "550 5.1.1 <[address]>: Recipient address rejected"
+    assert "send_error" not in rows[fine] and "send_log" not in rows[fine]
+    assert "owner@joesac.com" not in json.dumps(s)
