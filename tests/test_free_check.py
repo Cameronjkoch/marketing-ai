@@ -594,6 +594,22 @@ def test_images_inside_noscript_do_not_count_toward_alt_text():
     assert (p.images, p.images_missing_alt) == (1, 1)
 
 
+def test_template_and_dropdown_text_does_not_count_as_page_words():
+    # A contact form's state list (50 options) and a hidden cart drawer in <template> were read as
+    # homepage words, so a page with a few real words looked far fuller ("Enough text" points)
+    # and the drawer's heading and photo counted as the page's own.
+    states = "".join(f"<option>State {i}</option>" for i in range(50))
+    p = site_audit._PageParser()
+    p.feed("<html><body><h1>Joe's AC</h1><p>We fix air conditioners.</p>"
+           f"<form><select name='state'><option value=''>Choose</option>{states}</select>"
+           "<datalist id='c'><option value='Denver'>Denver</option></datalist></form>"
+           "<template><h2>Your cart</h2><p>Your cart is empty right now</p><img src='/x.jpg'></template>"
+           "<p>Call us today.</p></body></html>")
+    assert " ".join(p.text_parts) == "Joe's AC We fix air conditioners. Call us today."
+    assert p.headings == {"h1": ["Joe's AC"], "h2": []}
+    assert (p.images, p.images_missing_alt) == (0, 0)
+
+
 def test_homepage_served_for_missing_files_does_not_count_as_found(monkeypatch):
     """Many site builders answer every unknown address with their homepage and status 200
     (a soft 404). /robots.txt, /sitemap.xml and /llms.txt then looked found, so the free check

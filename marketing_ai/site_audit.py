@@ -189,7 +189,8 @@ class _PageParser(HTMLParser):
             # An <img> inside <noscript> only shows with JavaScript off. It's a tracking pixel
             # (the Facebook Pixel snippet adds one) or a copy of a lazy-loaded photo, not a photo
             # visitors see, so it mustn't count toward "Image alt text".
-            if any(t == "noscript" for t, _ in self._stack[:-1]):
+            # An <img> inside <template> is never shown until a script copies it out.
+            if any(t in ("noscript", "template") for t, _ in self._stack[:-1]):
                 return
             self.images += 1
             if not (a.get("alt") or "").strip():
@@ -228,7 +229,10 @@ class _PageParser(HTMLParser):
             return
         text = " ".join(data.split())  # line breaks and indentation in the HTML aren't page text
         open_tags = {t for t, _ in self._stack}
-        if open_tags & {"script", "style", "noscript"}:
+        # <template> holds markup a script may show later (cart drawers, popups), never shown as is.
+        # <select> and <datalist> options are a form's choices (a 50 state list, a country list),
+        # not words about the business, so they mustn't count toward "Enough text" or headings.
+        if open_tags & {"script", "style", "noscript", "template", "select", "datalist"}:
             return
         if "title" in open_tags:
             # An icon's <svg><title> labels the icon, not the page.
