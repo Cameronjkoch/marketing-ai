@@ -1166,3 +1166,23 @@ def test_json_ld_types_written_as_full_schema_org_addresses(monkeypatch):
     # Types from other vocabularies and plain names are kept as written
     assert site_audit._schema_types(['{"@type": ["Plumber", "https://example.org/Thing"]}']) == \
         ["Plumber", "https://example.org/Thing"]
+
+
+def test_empty_sitemap_or_llms_txt_does_not_count_as_found(monkeypatch):
+    """Some hosts answer a missing file with status 200 and an empty body, and a site can have an
+    empty placeholder llms.txt. A file with nothing in it was counted as found, so the free check
+    gave the Sitemap and llms.txt points and said "found" for files that tell AI nothing. An empty
+    robots.txt is still found (it's valid and lets every crawler in)."""
+    from marketing_ai import site_audit
+    home = "<!DOCTYPE html><html><head><title>Joe's AC</title></head><body>Hi</body></html>"
+    pages = {"https://joesac.com": home, "https://joesac.com/robots.txt": "",
+             "https://joesac.com/sitemap.xml": "", "https://joesac.com/llms.txt": " \n﻿\n"}
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert (a["robots_txt_found"], a["sitemap_found"], a["llms_txt_found"]) == (True, False, False)
+    assert a["ai_crawlers_blocked"] == []
+
+    # An empty sitemap at /sitemap.xml still lets the one listed in robots.txt count
+    pages["https://joesac.com/robots.txt"] = "Sitemap: https://joesac.com/sitemap_index.xml\n"
+    pages["https://joesac.com/sitemap_index.xml"] = "<?xml version='1.0'?><sitemapindex></sitemapindex>"
+    assert site_audit.audit("joesac.com")["sitemap_found"] is True

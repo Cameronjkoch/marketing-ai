@@ -402,7 +402,12 @@ def _is_html_page(body: str) -> bool:
     return head.startswith(("<!doctype html", "<html")) or (head.startswith("<") and ("<head" in head or "<body" in head))
 
 
-def _file_found(status: int, body: str) -> bool:
+def _file_found(status: int, body: str, empty_ok: bool = False) -> bool:
+    """True when a file really exists. Some hosts answer a missing file with 200 and an empty body,
+    and an empty sitemap.xml or llms.txt tells AI nothing, so blank only counts when `empty_ok`
+    (an empty robots.txt is valid and lets every crawler in)."""
+    if not empty_ok and not body.strip("\ufeff \t\r\n"):
+        return False
     return status == 200 and not _is_html_page(body)
 
 
@@ -523,7 +528,7 @@ def audit(url: str) -> dict:
     # Many site builders answer a missing file with their homepage and status 200 (a soft 404).
     # That page isn't the file, so it must not count as found.
     robots_status, robots = _fetch(urljoin(url, "/robots.txt"))
-    robots_found = _file_found(robots_status, robots)
+    robots_found = _file_found(robots_status, robots, empty_ok=True)
     if not robots_found:
         robots = ""
     sitemap_found = _file_found(*_fetch(urljoin(url, "/sitemap.xml")))
