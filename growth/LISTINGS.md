@@ -9,6 +9,15 @@ The starter links below are unverified. Check each page loads and really takes s
 - [x] Futurepedia, no public submit page as of 2026-12-13 (/submit-tool, /submit, /submit-a-tool 404, none in sitemap, only /update-a-tool for listed tools and /contact). Skipped, retry later or ask via /contact
 - [ ] BetaList (https://betalist.com/submit redirects to /submissions/new). Paid only per betalist.com/help ("no free submission option", price at checkout, refund if not selected). Fits its criteria (software, own domain). Draft after the free ones, cost is Cameron's call
 - [x] G2 (https://www.g2.com/products/new, free request form then free claim, per sell.g2.com/create-a-profile. Form returns 403 to curl, fields not seen) drafted 2026-12-13, note id 134
-- [ ] Capterra (https://www.capterra.com/vendors/sign-up now redirects to a 404 at /sign-up/ on 2026-12-13, find the current vendor page)
+- [x] Capterra, covered by G2. On 2026-12-14 capterra.com/vendors/ says "Capterra, part of the G2 ecosystem" and its "Get Your Product Listed" buttons go to g2.com/add_product_requests/new, so the G2 note (id 134) covers it
 - [ ] AlternativeTo (https://alternativeto.net/, 403 to curl on 2026-12-13, submit page not verified)
 - [ ] SaaSHub (https://www.saashub.com/, 403 to curl on 2026-12-13, submit page not verified)
+- [x] Future Tools (https://futuretools.io/submit-a-tool, free, no account, fields name, tool name, URL, short description, category, pricing tier, email, captcha) drafted 2026-12-14, note id 171
+- [ ] Launching Next (https://www.launchingnext.com/submit/, free per the page, optional $99 for review within 1 business day. Fields seen 2026-12-14: name, URL, 5 to 8 word headline (100 max), full description (2,500 max), 5 to 10 tags, funding type, 90-day marketing budget, name, email)
+- [ ] Uneed (https://www.uneed.best/submit-a-tool, asks name and URL first, reads the page, then sign-up to save. Free vs paid launch options not checked, see uneed.best/launch.txt)
+- [ ] DevHunt (https://devhunt.org/, loads 2026-12-14, submit flow not checked, aimed at dev tools so may be a weak fit)
+- [ ] AI Tools Directory (https://aitoolsdirectory.com/submit-tool, loads 2026-12-14, fields and price not checked)
+- [ ] Startup Stash (https://www.startupstash.com/submit/ redirects to /get-listed/, loads 2026-12-14, fields and price not checked)
+- [ ] Aixploria (https://www.aixploria.com/en/submit-ai/ redirects to /en/submit-ai-tool-or-feature-company/, loads 2026-12-14, fields and price not checked)
+- [ ] Insidr (https://www.insidr.ai/submit-tools/, loads 2026-12-14, fields and price not checked)
+- Checked 2026-12-14 and not usable by curl: Toolify, TopAI.tools, Peerlist, Indie Hackers, SaaSWorthy, SourceForge (403), AI Tool Hunt /submit-tool and Crozdesk /vendors (404)
