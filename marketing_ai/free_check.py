@@ -173,10 +173,11 @@ def clean_inputs(form) -> tuple[dict, str]:
     return v, ""
 
 
-# People answer "What you do" as a sentence ("A plumber", "We are a bakery", "I'm a dentist."). Those
-# words before the trade would read "What's the best a plumber in Denver?", so they are dropped.
-_TYPE_LEAD_RE = re.compile(r"^(?:(?:we are|we're|i am|i'm|we run|i run|we own|i own)\s+)?(?:an?|the)\s+(?=\S)",
-                           re.IGNORECASE)
+# People answer "What you do" as a sentence ("A plumber", "We are a bakery", "I'm a dentist.", "We are
+# plumbers"). Those words before the trade would read "What's the best a plumber in Denver?", so they are
+# dropped. The article is optional after "we are" and the like, required when it stands alone.
+_TYPE_LEAD_RE = re.compile(r"^(?:(?:we are|we're|i am|i'm|we run|i run|we own|i own)\s+(?:(?:an?|the)\s+)?"
+                           r"|(?:an?|the)\s+)(?=\S)", re.IGNORECASE)
 
 
 def _type_words(business_type: str) -> str:

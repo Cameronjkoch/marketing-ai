@@ -83,6 +83,16 @@ def test_questions_drop_sentence_words_before_the_business_type():
     assert free_check.questions("Denver", "A")[0] == "What's the best a in Denver?"  # nothing left, keep as typed
 
 
+def test_questions_drop_we_are_without_an_article():
+    # Before, "We are plumbers" kept the sentence words: "What's the best we are plumbers in Denver?"
+    assert free_check.questions("Denver", "We are plumbers")[0] == "What's the best plumbers in Denver?"
+    assert free_check.questions("Denver", "I'm photographer")[0] == "What's the best photographer in Denver?"
+    assert free_check.questions("", "We run catering.")[0] == "What's the best catering?"
+    assert free_check.questions("Austin", "we own the bakery")[0] == "What's the best bakery in Austin?"
+    assert free_check.questions("Denver", "We are")[0] == "What's the best we are in Denver?"  # nothing left, keep as typed
+    assert free_check.questions("Denver", "Weavers")[0] == "What's the best weavers in Denver?"  # not "we"
+
+
 def test_questions_without_a_city_for_online_businesses():
     qs = free_check.questions("", "Olive Oil Shop")
     assert qs == ["What's the best olive oil shop?", "Can you recommend a good olive oil shop?",
