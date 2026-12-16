@@ -1268,3 +1268,21 @@ def test_trailing_punctuation_after_the_city_is_dropped():
                                           "city": typed, "business_type": "plumber"})
         assert err == "" and v["city"] == want, typed
     assert free_check.questions(v["city"], "plumber")[0] == "What's the best plumber in Denver?"
+
+
+def test_punctuation_and_wrapping_around_the_website_is_dropped(env):
+    # "joesac.com," or "joesac.com." (a phone adds "." after a double space) or a pasted "<joesac.com>"
+    # became https://joesac.com, and the audit failed, so the visitor got "We couldn't open that website".
+    for typed, want in (("joesac.com,", "https://joesac.com"), ("joesac.com.", "https://joesac.com"),
+                        ("www.joesac.com!", "https://www.joesac.com"), ("<joesac.com>", "https://joesac.com"),
+                        ('"joesac.com"', "https://joesac.com"), ("(joesac.com).", "https://joesac.com"),
+                        ("'https://joesac.com/'", "https://joesac.com/"), ("joesac.com/about.", "https://joesac.com/about"),
+                        ("joesac.com", "https://joesac.com"), ("joesac.com/?a=1", "https://joesac.com/?a=1")):
+        v, err = free_check.clean_inputs({"url": typed, "business_name": "Joe's AC", "city": "",
+                                          "business_type": "AC repair"})
+        assert err == "" and v["url"] == want, typed
+    # Nothing left but punctuation is still not a website.
+    _, err = free_check.clean_inputs({"url": "...", "business_name": "Joe's AC", "city": "", "business_type": "AC"})
+    assert "doesn't look right" in err
+    env["c"].post("/free-check", data={**FORM, "url": "joesac.com,"})
+    assert env["audited"] and env["audited"][-1] == "https://joesac.com"
