@@ -114,3 +114,18 @@ def test_spelled_out_numbers_in_facts_back_digits():
     assert unsupported_numbers("Over 20 years", "twenty-five years") == ["20"]
     # Words only back numbers on the facts side, a spelled-out draft number adds no backing.
     assert unsupported_numbers("Open 7 days, seven days a week", "Open 6 days") == ["7"]
+
+
+def test_start_of_an_hours_range_is_read_as_a_time():
+    # "8-5pm" puts the am or pm on the end time only. Before, the 8 was read as a plain number, so
+    # a draft with the site's own hours got "numbers not in the facts: 8".
+    facts = "Hours: Mon-Fri 8am-5pm"
+    assert unsupported_numbers("Open 8-5pm weekdays", facts) == []
+    assert unsupported_numbers("Open 8 to 5 p.m. weekdays", facts) == []
+    assert unsupported_numbers("Open 8:30–5pm", "Hours 8:30 AM - 5:00 PM") == []
+    # The site wrote the range the short way, so it backs the same hours written in full.
+    assert unsupported_numbers("Open 8am to 5pm", "Hours: 8-5pm") == []
+    # Wrong hours written as a range are still flagged.
+    assert unsupported_numbers("Open 9-5pm weekdays", facts) == ["9"]
+    # A count before a time is not a range start.
+    assert unsupported_numbers("Over 8 years, open until 5pm", facts) == ["8"]

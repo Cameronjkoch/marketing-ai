@@ -34,6 +34,11 @@ TIME_RE = re.compile(
     r"|(?<![\d:.,$])\b(\d{1,2}):([0-5]\d)\b(?![:\d])",
     re.IGNORECASE,
 )
+# The start of an hours range that puts am or pm on the end only: the 8 in "8-5pm", "8 to 5 p.m.", "8:30–5pm".
+RANGE_START_RE = re.compile(
+    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?(?:-|–|—|to)\s?\d{1,2}(?::[0-5]\d)?\s?[ap]\.?\s?m\b)",
+    re.IGNORECASE,
+)
 # Numbers that are almost never a factual claim on their own.
 HARMLESS = {"0", "1", "2", "3", "4", "5"}
 # Reports for the reviewer, not copy that gets published.
@@ -94,6 +99,12 @@ def _time_key(m: re.Match) -> str:
     return f"t{h}:{minute or '00'}{half}"
 
 
+def _range_start_key(m: re.Match) -> str:
+    """"t8:00" for the 8 in "8-5pm". No am or pm, since the range doesn't say ("1-5pm" starts after noon)."""
+    h = int(m.group(1))
+    return f"t{h - 12 if 13 <= h <= 23 else h}:{m.group(2) or '00'}{'p' if 13 <= h <= 23 else ''}"
+
+
 def _time_ok(key: str, known: set[str]) -> bool:
     """A time with am or pm is backed by the same time on the site, or by that clock time
     with no am or pm. A time with no am or pm is backed by that clock time either way."""
@@ -109,6 +120,11 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     were checked one by one and the owner's own phone was flagged as numbers not in the facts."""
     out = [(m.group(0).strip(), re.sub(r"\D", "", m.group(0))[-10:]) for m in PHONE_RE.finditer(text)]
     rest = PHONE_RE.sub(" ", text)
+    # The start of a range like "8-5pm" counts as a clock time with no am or pm, so the site's 8am backs
+    # it (and the site's "8-5pm" backs a draft's 8am). Before, it was read as the plain number 8 and the
+    # owner's own hours were flagged as numbers not in the facts.
+    out += [(m.group(0).strip(), _range_start_key(m)) for m in RANGE_START_RE.finditer(rest)]
+    rest = RANGE_START_RE.sub(" ", rest)
     # A clock time counts as one time. Before, "8am" wasn't read at all (so wrong hours
     # passed) and "8:00" was read as 8 and 00 (so right hours were flagged).
     out += [(m.group(0).strip(), _time_key(m)) for m in TIME_RE.finditer(rest)]
