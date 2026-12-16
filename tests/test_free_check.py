@@ -1286,3 +1286,17 @@ def test_punctuation_and_wrapping_around_the_website_is_dropped(env):
     assert "doesn't look right" in err
     env["c"].post("/free-check", data={**FORM, "url": "joesac.com,"})
     assert env["audited"] and env["audited"][-1] == "https://joesac.com"
+
+
+def test_no_place_words_with_punctuation_or_dashes_still_mean_no_city():
+    # "Online!", "Nationwide," or "online-only" were kept as a city, so every AI question read
+    # "What's the best olive oil shop in Online?" and the fixes talked about "the area you serve".
+    for typed in ("Online!", "Nationwide,", "USA!", "online-only", "Online only.", "Worldwide;", "N/A."):
+        v, err = free_check.clean_inputs({**FORM, "city": typed})
+        assert err == "" and v["city"] == "", typed
+    v, err = free_check.clean_inputs({**FORM, "city": "Online!"})
+    assert free_check.questions(v["city"], "olive oil shop")[0] == "What's the best olive oil shop?"
+    # Real places are untouched.
+    for typed, want in (("Onley, VA", "Onley, VA"), ("Wilkes-Barre", "Wilkes-Barre"), ("U.S. Virgin Islands", "U.S. Virgin Islands")):
+        v, err = free_check.clean_inputs({**FORM, "city": typed})
+        assert err == "" and v["city"] == want, typed

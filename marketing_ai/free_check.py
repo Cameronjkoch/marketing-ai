@@ -159,7 +159,9 @@ def clean_inputs(form) -> tuple[dict, str]:
     if not v["url"] or not v["business_name"] or not v["business_type"]:
         return v, "Fill in your website, business name and what you do so we know what to ask AI."
     # City is optional. Online shops and software companies leave it blank or type "online".
-    if v["city"].lower().strip(" .") in NO_PLACE:
+    # "Online!", "Nationwide," and "online-only" count too, so end punctuation and dashes are ignored here.
+    place = v["city"].lower().strip(" .,;:!?")
+    if place in NO_PLACE or " ".join(place.replace("-", " ").split()) in NO_PLACE:
         v["city"] = ""
     # A full stop or comma typed after the city ("Denver.", "Austin, TX," and phones add "." after a
     # double space) went into every question: "What's the best plumber in Denver.?". Abbreviations
