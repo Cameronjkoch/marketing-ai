@@ -308,11 +308,34 @@ def _resend_api(m: EmailMessage, api_key: str, ctx, timeout: int = 10):
     req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
                                           "User-Agent": "Ravenmark/1.0"})
+    # Resend allows 10 requests a second per team by default and answers 429 with a retry-after header
+    # (https://resend.com/docs/api-reference/rate-limit). A newsletter sent to a list in a tight loop could
+    # hit that, and each 429 used to count as a failed recipient who simply never got the email.
+    for attempt in range(RESEND_429_TRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                return json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < RESEND_429_TRIES:
+                _sleep(_retry_after(e.headers.get("retry-after") if e.headers else None))
+                continue
+            raise RuntimeError(f"Resend said {e.code}: {e.read()[:200].decode(errors='replace')}") from None
+
+
+RESEND_429_TRIES = 3  # retries after a 429, each waiting retry-after seconds (capped), before it counts as failed
+
+
+def _sleep(seconds: float):
+    import time
+    time.sleep(seconds)
+
+
+def _retry_after(value) -> float:
+    """Seconds to wait from a retry-after header, kept between 0.5 and 5 so a send never stalls for long."""
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-            return json.loads(r.read() or b"{}")
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Resend said {e.code}: {e.read()[:200].decode(errors='replace')}") from None
+        return min(max(float(value), 0.5), 5.0)
+    except (TypeError, ValueError):
+        return 1.0
 
 
 def _deliver(messages: list[EmailMessage], force_real: bool = False) -> dict:
