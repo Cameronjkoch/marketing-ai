@@ -1258,3 +1258,13 @@ def test_pipes_semicolons_percent_and_stars_are_accepted():
         _, err = free_check.clean_inputs({"url": "a.com", "business_name": bad,
                                           "city": "Denver", "business_type": "pizza shop"})
         assert "business name" in err, bad
+
+
+def test_trailing_punctuation_after_the_city_is_dropped():
+    # "Denver." used to make the questions read "What's the best plumber in Denver.?".
+    for typed, want in (("Denver.", "Denver"), ("Austin, TX,", "Austin, TX"), ("Boise!", "Boise"),
+                        ("St. Louis.", "St. Louis"), ("Washington D.C.", "Washington D.C."), ("Denver", "Denver")):
+        v, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe's AC",
+                                          "city": typed, "business_type": "plumber"})
+        assert err == "" and v["city"] == want, typed
+    assert free_check.questions(v["city"], "plumber")[0] == "What's the best plumber in Denver?"

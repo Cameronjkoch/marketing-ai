@@ -161,6 +161,10 @@ def clean_inputs(form) -> tuple[dict, str]:
     # City is optional. Online shops and software companies leave it blank or type "online".
     if v["city"].lower().strip(" .") in NO_PLACE:
         v["city"] = ""
+    # A full stop or comma typed after the city ("Denver.", "Austin, TX," and phones add "." after a
+    # double space) went into every question: "What's the best plumber in Denver.?". Abbreviations
+    # that end in a dot after a single letter ("Washington D.C.") keep it.
+    v["city"] = re.sub(r"(?<![.\s]\w)\.+$", "", v["city"].rstrip(" ,;:!?")).rstrip(" ,;:!?")
     url = v["url"]
     if " " in url or "." not in url or len(url) > 200:
         return v, "That website doesn't look right. Try something like yourbusiness.com."
