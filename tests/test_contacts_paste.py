@@ -41,3 +41,12 @@ def test_unsubscribed_paste_keeps_every_address_written_any_way():
     assert mailer.unsubscribed(b) == {"a@x.com", "b@x.com", "c@x.com", "d@x.com", "d2@x.com", "e@x.com",
                                       "f@x.com", "g@x.com", "h@x.com"}
     assert [c["email"] for c in mailer.contacts(b)] == ["z@x.com"]
+
+
+def test_email_first_rows_with_more_columns_keep_only_the_name_cell():
+    """A spreadsheet row with columns after the first name used to save the rest of the row as the
+    name, so the email opened "Hi Jane,Smith,555-0100,"."""
+    n, bad, got = saved("jane@x.com,Jane,Smith,555-0100\npat@x.com\tPat\tLee\nkim@x.com, Kim Park\n"
+                        "bo@x.com,,Bo\ncy@x.com; Cy; Diaz")
+    assert bad == [] and got == {"jane@x.com": "Jane", "pat@x.com": "Pat", "kim@x.com": "Kim Park",
+                                 "bo@x.com": "", "cy@x.com": "Cy"}

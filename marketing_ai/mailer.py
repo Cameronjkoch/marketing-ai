@@ -145,7 +145,10 @@ def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[in
     for line in contacts_text.splitlines():
         if not line.strip():
             continue
-        parts = [p.strip() for p in re.split(r"[,\t;]", line, maxsplit=1)]
+        # Only the cell right after the email is the name. A spreadsheet row with more columns
+        # ("jane@x.com,Jane,Smith,555-0100") used to keep all of them, so the email said
+        # "Hi Jane,Smith,555-0100,". An empty name cell stays empty, never the next column.
+        parts = [p.strip() for p in re.split(r"[,\t;]", line)]
         if EMAIL_RE.match(parts[0]):
             name = parts[1].strip('"').strip("'").strip() if len(parts) > 1 else ""
             rows.append([parts[0].lower(), "" if "@" in name else name])  # never greet "Hi b@x.com"
