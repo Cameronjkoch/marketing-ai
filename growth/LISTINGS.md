@@ -13,7 +13,7 @@ The starter links below are unverified. Check each page loads and really takes s
 - [ ] AlternativeTo (https://alternativeto.net/, 403 to curl on 2026-12-13, submit page not verified)
 - [ ] SaaSHub (https://www.saashub.com/, 403 to curl on 2026-12-13, submit page not verified)
 - [x] Future Tools (https://futuretools.io/submit-a-tool, free, no account, fields name, tool name, URL, short description, category, pricing tier, email, captcha) drafted 2026-12-14, note id 171
-- [ ] Launching Next (https://www.launchingnext.com/submit/, free per the page, optional $99 for review within 1 business day. Fields seen 2026-12-14: name, URL, 5 to 8 word headline (100 max), full description (2,500 max), 5 to 10 tags, funding type, 90-day marketing budget, name, email)
+- [x] Launching Next (https://www.launchingnext.com/submit/, free per the page, optional $99 for review within 1 business day. Fields seen 2026-12-14: name, URL, 5 to 8 word headline (100 max), full description (2,500 max), 5 to 10 tags, funding type, 90-day marketing budget, name, email, math captcha, newsletter box checked by default) drafted 2026-12-15, note id 199
 - [ ] Uneed (https://www.uneed.best/submit-a-tool, asks name and URL first, reads the page, then sign-up to save. Free vs paid launch options not checked, see uneed.best/launch.txt)
 - [ ] DevHunt (https://devhunt.org/, loads 2026-12-14, submit flow not checked, aimed at dev tools so may be a weak fit)
 - [ ] AI Tools Directory (https://aitoolsdirectory.com/submit-tool, loads 2026-12-14, fields and price not checked)
