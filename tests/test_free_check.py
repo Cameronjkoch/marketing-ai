@@ -992,6 +992,28 @@ def test_named_instead_list_has_no_blanks_or_repeats():
     assert r[0]["businesses"] == ["Snooze", "Denver Biscuit Co"]
 
 
+def test_named_instead_list_needs_the_whole_name_in_the_answer():
+    """The "who AI named instead" list keeps only names really written in the answer. The check was a
+    plain substring test, so a name the extraction got wrong ("Ace", "Art Cafe") passed when its letters
+    sat inside other words ("a great place", "Smart Cafe"), and the report listed a business AI never
+    named. Names now have to appear as whole words."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+    import marketing_ai.llm as llm_mod
+
+    answer = "Smart Cafe is a great place for brunch. Joe's Diner is good too."
+    orig = (geo.active_platforms, llm_mod.structured)
+    try:
+        geo.active_platforms = lambda: {geo.CORE_PLATFORM: lambda q: (answer, [])}
+        llm_mod.structured = lambda *a, **k: {"answers": [{"index": 0, "businesses_named": [
+            "Ace", "Art Cafe", "Smart Cafe", "Joe's Diner"]}]}
+        b = Brand("x", {"name": "Cafe Brazil", "website": "https://example.org", "city": "Denver",
+                        "geo_queries": ["best brunch in Denver?"]})
+        r = geo.ask_assistants(b)
+    finally:
+        geo.active_platforms, llm_mod.structured = orig
+    assert r[0]["businesses"] == ["Smart Cafe", "Joe's Diner"]
+
 def test_fixes_for_an_online_business_skip_where_and_area_you_serve():
     # A shop with no city (it sells online) shouldn't be told to say "where" or "the area you serve".
     audit = {**AUDIT, "h1": [], "word_count": 50}

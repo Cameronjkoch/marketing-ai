@@ -117,10 +117,12 @@ def ask_assistants(brand: Brand) -> list[dict]:
             # Only names really in the answer, and not the client. Each business once, as first written
             # ("Snooze" and "snooze." are one), and never a blank: an empty name is "in" every answer,
             # so before, the report could read "Instead it named , Snooze, Snooze".
-            seen, kept = set(), []
+            # Whole words only, so a name the extraction made up ("Ace") can't pass because its letters
+            # sit inside another word of the answer ("place"), the same rule _mentioned uses.
+            seen, kept, hay = set(), [], f" {_norm(r['answer'])} "
             for b in item["businesses_named"]:
                 b, key = b.strip(), _norm(b)
-                if key and key not in seen and key in _norm(r["answer"]) and not _mentioned(brand, b, []):
+                if key and key not in seen and f" {key} " in hay and not _mentioned(brand, b, []):
                     seen.add(key)
                     kept.append(b)
             r["businesses"] = kept
