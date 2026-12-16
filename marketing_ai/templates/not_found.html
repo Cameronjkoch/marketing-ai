@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Page not found · Ravenmark{% endblock %}
+{% block body %}
+<div style="max-width:420px;margin:14vh auto 0" class="card">
+  <h1 style="font-size:22px">We couldn't find that page</h1>
+  <p class="small muted" style="margin:0 0 16px">The link may be wrong or cut off. If you were opening a free check report, you can run a new one.</p>
+  <a class="btn primary lg" href="{{ url_for('free_check_page') }}">Run a new free check</a>
+</div>
+{% endblock %}

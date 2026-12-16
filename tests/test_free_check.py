@@ -1186,3 +1186,16 @@ def test_empty_sitemap_or_llms_txt_does_not_count_as_found(monkeypatch):
     pages["https://joesac.com/robots.txt"] = "Sitemap: https://joesac.com/sitemap_index.xml\n"
     pages["https://joesac.com/sitemap_index.xml"] = "<?xml version='1.0'?><sitemapindex></sitemapindex>"
     assert site_audit.audit("joesac.com")["sitemap_found"] is True
+
+
+def test_bad_report_link_shows_friendly_404(env):
+    r = env["c"].get("/free-check/doesnotexist")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 404
+    assert 'href="/free-check"' in html and "Run a new free check" in html
+    assert "requested URL was not found" not in html
+
+
+def test_api_404_stays_plain(env):
+    r = env["c"].get("/api/growth/status", headers={"Authorization": "Bearer wrong"})
+    assert r.status_code == 404 and "Run a new free check" not in r.get_data(as_text=True)

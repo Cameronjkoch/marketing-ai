@@ -1064,6 +1064,15 @@ def draft_image(draft_id: int, name: str):
     return resp
 
 
+@app.errorhandler(404)
+def not_found(_e):
+    """A wrong or cut-off link (often a free check report link) gets a Ravenmark page with a way back,
+    not Flask's bare "Not Found". API paths keep a plain 404 so callers see no page."""
+    if request.path.startswith("/api/"):
+        return Response("Not Found", status=404, mimetype="text/plain")
+    return render_template("not_found.html", bare=True), 404
+
+
 @app.errorhandler(413)
 def too_big(_e):
     flash("That upload was over 25 MB. Send fewer or smaller images at a time.", "bad")
