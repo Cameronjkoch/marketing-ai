@@ -1221,3 +1221,17 @@ def test_bad_report_link_shows_friendly_404(env):
 def test_api_404_stays_plain(env):
     r = env["c"].get("/api/growth/status", headers={"Authorization": "Bearer wrong"})
     assert r.status_code == 404 and "Run a new free check" not in r.get_data(as_text=True)
+
+
+def test_email_typed_in_website_box_is_refused_with_a_plain_hint(env):
+    # "jane@gmail.com" became https://jane@gmail.com, so the audit ran on gmail.com and the report
+    # showed Gmail's site as theirs.
+    for bad in ["jane@gmail.com", "mailto:jane@joesac.com", "https://jane@joesac.com", "Jane@JoesAC.com/"]:
+        _, err = free_check.clean_inputs({"url": bad, "business_name": "Joe's AC", "city": "", "business_type": "AC repair"})
+        assert "email address" in err, bad
+    # A page path with "@" is still a website.
+    v, err = free_check.clean_inputs({"url": "medium.com/@joesac", "business_name": "Joe's AC", "city": "",
+                                      "business_type": "AC repair"})
+    assert err == "" and v["url"] == "https://medium.com/@joesac"
+    r = env["c"].post("/free-check", data={**FORM, "url": "jane@gmail.com"})
+    assert r.status_code == 400 and b"looks like an email address" in r.data and env["audited"] == []

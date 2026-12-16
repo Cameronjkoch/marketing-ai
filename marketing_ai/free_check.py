@@ -162,6 +162,12 @@ def clean_inputs(form) -> tuple[dict, str]:
     url = v["url"]
     if " " in url or "." not in url or len(url) > 200:
         return v, "That website doesn't look right. Try something like yourbusiness.com."
+    # An email typed in the website box ("jane@gmail.com") would audit gmail.com and report on it as
+    # theirs. Only the address part counts, so a page path with "@" (medium.com/@joe) still works.
+    host_part = re.sub(r"^(?:https?:)?//", "", re.sub(r"^mailto:", "", url, flags=re.IGNORECASE),
+                       flags=re.IGNORECASE).split("/")[0]
+    if url.lower().startswith("mailto:") or "@" in host_part:
+        return v, "That looks like an email address. Enter your website instead, like yourbusiness.com."
     if not url.lower().startswith(("http://", "https://")):
         url = "https://" + url
     v["url"] = url
