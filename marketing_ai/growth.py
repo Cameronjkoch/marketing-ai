@@ -26,6 +26,7 @@ KINDS = {"outreach_email", "instagram_post", "instagram_carousel", "instagram_re
          "blog_post", "note"}
 MAX_PER_CALL = 20
 MAX_TITLE, MAX_BODY = 200, 20_000
+APP_ONLY_META = ("auto_schedule", "images")  # one-tap sending and uploaded pictures
 
 
 def token_ok(header: str) -> bool:
@@ -48,7 +49,11 @@ def _clean(d: dict) -> tuple[dict | None, str]:
     if not isinstance(d, dict):
         return None, "each draft must be an object"
     kind, title, body = d.get("kind"), d.get("title"), d.get("body")
-    meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
+    meta = dict(d["meta"]) if isinstance(d.get("meta"), dict) else {}
+    # Only the app sets these. A newsletter sent in with auto_schedule true went out a minute after
+    # approval to the whole customer list, skipping the step where the owner picks a time.
+    for key in APP_ONLY_META:
+        meta.pop(key, None)
     if kind not in KINDS:
         return None, f"kind must be one of {sorted(KINDS)}"
     if not isinstance(title, str) or not isinstance(body, str):  # str(None) would send an email reading "None"

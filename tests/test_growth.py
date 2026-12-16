@@ -239,3 +239,28 @@ def test_subject_with_a_line_break_still_sends(env, title, name):
     assert "\n" not in m["Subject"] and "\r" not in m["Subject"]
     assert m["Subject"].startswith("Quick question") and m["Subject"].endswith("about your site")
     assert b"about your site" in bytes(m)
+
+
+@pytest.mark.parametrize("kind", ["newsletter", "instagram_post", "note"])
+def test_only_outreach_is_one_tap_send_whatever_meta_says(env, kind):
+    # auto_schedule and images are set by the app, never by the caller. Before, a newsletter sent in
+    # with meta.auto_schedule true was approved straight onto the schedule for a minute later, so it
+    # went to the whole customer list without the owner picking a time.
+    draft = {"kind": kind, "title": "Tips for December", "body": "Three things to check on your site.",
+             "meta": {"auto_schedule": True, "images": ["a1b2c3d4.png"], "image_idea": "a calendar"}}
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [draft]}).get_json()["ids"]
+    d = store.get(did)
+    assert "auto_schedule" not in d["meta"] and "images" not in d["meta"]
+    assert d["meta"]["image_idea"] == "a calendar"
+    with env.session_transaction() as s:
+        s["ok"] = True  # admin
+    env.post(f"/draft/{did}", data={"action": "approved", "title": d["title"], "body": d["body"]})
+    d = store.get(did)
+    assert d["status"] == "approved" and not d.get("scheduled_for")
+
+
+def test_outreach_still_one_tap_and_caller_images_dropped(env):
+    (did,) = env.post("/api/growth/drafts", headers=AUTH,
+                      json={"drafts": [email(auto_schedule=False, images=["a1b2c3d4.png"])]}).get_json()["ids"]
+    meta = store.get(did)["meta"]
+    assert meta["auto_schedule"] is True and "images" not in meta
