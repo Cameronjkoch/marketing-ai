@@ -228,3 +228,14 @@ def test_status_shows_why_a_send_failed_without_the_address(env):
     assert rows[failed]["send_error"] == "550 5.1.1 <[address]>: Recipient address rejected"
     assert "send_error" not in rows[fine] and "send_log" not in rows[fine]
     assert "owner@joesac.com" not in json.dumps(s)
+
+
+@pytest.mark.parametrize("title,name", [("Quick question\nabout your site", ""), ("Quick question\r\nabout your site", ""),
+                                        ("Quick question {first_name}\nabout your site", "Joe\n")])
+def test_subject_with_a_line_break_still_sends(env, title, name):
+    # EmailMessage refuses a Subject with a line break, so before, such a draft failed to send every time
+    from marketing_ai import brand as brands
+    m = mailer.build({**email(), "title": title}, brands.load("ravenmark"), "owner@joesac.com", name)
+    assert "\n" not in m["Subject"] and "\r" not in m["Subject"]
+    assert m["Subject"].startswith("Quick question") and m["Subject"].endswith("about your site")
+    assert b"about your site" in bytes(m)

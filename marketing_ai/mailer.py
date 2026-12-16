@@ -237,9 +237,11 @@ def attachments(draft: dict) -> list[tuple[str, object]]:
 
 def subject_for(draft: dict, first_name: str = "") -> str:
     """The subject line, with {first_name} filled in like the body, or dropped neatly when there's no name."""
-    s = re.sub(r"^Follow-up \d+:\s*", "", draft["title"]).strip()
+    # One line only. A title with a line break (pasted, or written by an agent) made EmailMessage
+    # refuse the Subject header, so the send failed every time and the draft sat stuck as approved.
+    s = re.sub(r"^Follow-up \d+:\s*", "", " ".join(draft["title"].split()))
     if first_name:
-        return s.replace("{first_name}", first_name)
+        return " ".join(s.replace("{first_name}", first_name).split())
     if "{first_name}" not in s:
         return s
     s = re.sub(r"^\{first_name\}\s*[,:!\-]?\s*", "", s)  # "{first_name}, your checklist" -> "your checklist"
