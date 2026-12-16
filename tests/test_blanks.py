@@ -16,3 +16,13 @@ def test_owner_answer_with_possessive_fills_the_same_blank_elsewhere():
     draft = {"title": "x", "body": "Warranty: [CONFIRM: warranty]"}
     assert blanks.fill(draft, b, is_email=False) == ("x", "Warranty: 2 years parts and labor")
     assert blanks.find("[CONFIRM: phone number] and [CONFIRM: the business's phone number]") == ["phone number"]
+
+
+def test_phone_and_hours_blank_is_not_filled_with_the_phone_alone():
+    draft = {"title": "x", "body": "Reach us at [CONFIRM: phone and hours]."}
+    only_phone = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100"})
+    assert blanks.fill(draft, only_phone, is_email=False) is None
+    both = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100", "hours": "Mon-Fri 8-5"})
+    assert blanks.fill(draft, both, is_email=False) == ("x", "Reach us at 817-555-0100, Mon-Fri 8-5.")
+    swapped = {"title": "x", "body": "[CONFIRM: the business's hours and phone]"}
+    assert blanks.fill(swapped, both, is_email=False) == ("x", "817-555-0100, Mon-Fri 8-5")

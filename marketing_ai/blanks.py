@@ -37,11 +37,15 @@ def find(text: str) -> list[str]:
 def known(b: Brand) -> dict[str, str]:
     """Answers we already have for this business, by key()."""
     out = {key(q): a for q, a in (b.get("owner_answers") or {}).items() if str(a).strip()}
-    if b.get("phone"):
-        for q in ("phone number", "phone", "phone and hours"):
-            out.setdefault(key(q), str(b.get("phone")))
-    if b.get("hours"):
-        out.setdefault(key("hours"), str(b.get("hours")))
+    phone, hours = str(b.get("phone") or "").strip(), str(b.get("hours") or "").strip()
+    if phone:
+        for q in ("phone number", "phone"):
+            out.setdefault(key(q), phone)
+    if hours:
+        out.setdefault(key("hours"), hours)
+    if phone and hours:  # a "phone and hours" blank needs both, never just the phone
+        for q in ("phone and hours", "hours and phone"):
+            out.setdefault(key(q), f"{phone}, {hours}")
     return out
 
 
