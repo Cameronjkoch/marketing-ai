@@ -115,8 +115,10 @@ NO_PLACE = {"online", "online only", "online store", "online shop", "internet", 
             "n/a", "na", "none", "-"}
 # Real business names use "!", "#", ":" and dashes ("Yo! Sushi", "Joe's Pizza #2", "Smith Dental: Kids",
 # "N.A.I.L. — Neeley AI Leadership Club", and phones turn "--" into "—"). Mention matching ignores them.
+# People also paste a name the way their page title shows it ("Joe's AC | Heating & Cooling", and
+# Brand.names() splits on " | ") and write the trade with % or ; ("100% organic bakery").
 # Still no < > " = @ or other characters that could start markup or a spreadsheet formula.
-_TEXT_RE = re.compile(r"^[\w .,&'/()+!#:?\u2013\u2014-]+$", re.UNICODE)
+_TEXT_RE = re.compile(r"^[\w .,&'/()+!#:?|;%*\u2013\u2014-]+$", re.UNICODE)
 
 
 def _int_env(name: str, default: int) -> int:

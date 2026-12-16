@@ -1235,3 +1235,26 @@ def test_email_typed_in_website_box_is_refused_with_a_plain_hint(env):
     assert err == "" and v["url"] == "https://medium.com/@joesac"
     r = env["c"].post("/free-check", data={**FORM, "url": "jane@gmail.com"})
     assert r.status_code == 400 and b"looks like an email address" in r.data and env["audited"] == []
+
+
+def test_pipes_semicolons_percent_and_stars_are_accepted():
+    # People paste a name the way their page title shows it ("Joe's AC | Heating & Cooling"), and
+    # write the trade with a % or ; ("100% organic bakery", "Grooming; boarding"). These are not markup
+    # or formula characters, and Brand.names() already splits a name on " | ", but the form refused them
+    # with "Please keep the business name to plain words".
+    v, err = free_check.clean_inputs({"url": "joesac.com", "business_name": "Joe's AC | Heating & Cooling",
+                                      "city": "Denver", "business_type": "100% organic bakery"})
+    assert err == ""
+    assert v["business_name"] == "Joe's AC | Heating & Cooling"
+    assert free_check.questions("Denver", v["business_type"])[0] == "What's the best 100% organic bakery in Denver?"
+    for name, kind in [("Paws*Claws", "Grooming; boarding"), ("Studio 9", "Hair | nails")]:
+        _, err = free_check.clean_inputs({"url": "a.com", "business_name": name, "city": "", "business_type": kind})
+        assert err == "", (name, kind)
+    # "Joe's AC | Heating & Cooling" still counts as named when AI writes only "Joe's AC".
+    brand = Brand("x", {"name": "Joe's AC | Heating & Cooling", "website": ""})
+    assert geo._mentioned(brand, "Call Joe's AC for a tune-up.", [])
+    # Markup and spreadsheet formula characters are still refused.
+    for bad in ["Joe<b>", "=SUM(A1)", "joe@pizza", "Joe`s {AC}"]:
+        _, err = free_check.clean_inputs({"url": "a.com", "business_name": bad,
+                                          "city": "Denver", "business_type": "pizza shop"})
+        assert "business name" in err, bad
