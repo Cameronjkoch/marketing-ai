@@ -144,3 +144,15 @@ def test_scale_words_after_numbers_read_as_full_numbers():
     assert unsupported_numbers("$1.5M in repairs", "Over $1.5 million in repairs") == []
     # A plural like "2019 Millions of people" isn't a scale, so the 2019 is read on its own.
     assert unsupported_numbers("Since 2019 millions of people", "Since 2019") == []
+
+
+def test_noon_and_midnight_in_the_facts_back_12pm_and_12am():
+    # Before, a site saying "9am to noon" didn't back a draft's "9am to 12pm", so the owner's
+    # own hours got "numbers not in the facts: 12pm".
+    assert unsupported_numbers("Open 9am to 12pm Saturday", "Saturday 9am to noon") == []
+    assert unsupported_numbers("Open 6pm to 12am Friday", "Friday 6pm to Midnight") == []
+    assert unsupported_numbers("Open 6pm to 12:00 a.m.", "Friday 6pm to midnight") == []
+    # Wrong hours are still flagged, and noon doesn't back midnight or the other way round.
+    assert unsupported_numbers("Open 9am to 1pm Saturday", "Saturday 9am to noon") == ["1pm"]
+    assert unsupported_numbers("Open until 12am", "Open until noon") == ["12am"]
+    assert unsupported_numbers("Open until 12pm", "Open until midnight") == ["12pm"]

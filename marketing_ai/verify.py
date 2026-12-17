@@ -160,8 +160,16 @@ def _word_numbers(text: str) -> set[str]:
     return out
 
 
+# "noon" and "midnight" in the facts back a draft's 12pm and 12am. Before, a site saying "Saturday 9am
+# to noon" didn't back a draft's "9am to 12pm" and the owner got a false "numbers not in the facts: 12pm".
+# Only the facts side reads these words, so every time a draft writes in digits is still checked.
+CLOCK_WORDS = {"noon": "t12:00p", "midday": "t12:00p", "midnight": "t12:00a"}
+CLOCK_WORD_RE = re.compile(r"\b(%s)\b" % "|".join(CLOCK_WORDS), re.IGNORECASE)
+
+
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
-    known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text)
+    known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text) \
+        | {CLOCK_WORDS[w.lower()] for w in CLOCK_WORD_RE.findall(facts_text)}
     found = []
     for m, n in _numbers(text):
         ok = _time_ok(n, known) if n.startswith("t") else (n in known or n in HARMLESS)
