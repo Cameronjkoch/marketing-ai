@@ -512,6 +512,17 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     return pages
 
 
+_MAY_TITLE_FAQ = re.compile(r"faq|question|frequently", re.IGNORECASE)
+
+
+def _short_h2_list(h2: list[str], keep: int = 15) -> list[str]:
+    """The first `keep` h2 headings, plus up to 3 later ones that may title an FAQ section. FAQs
+    usually sit near the bottom of a long homepage, and page builders put every section and card
+    title in an h2, so a "Frequently Asked Questions" heading past the 15th was cut off and the free
+    check told the owner to add an FAQ they already have. geo.score decides which ones really count."""
+    return h2[:keep] + [h for h in h2[keep:] if _MAY_TITLE_FAQ.search(h)][:3]
+
+
 def audit(url: str) -> dict:
     if not url:
         return {"error": "Client has no website yet. Recommend building one before SEO work."}
@@ -589,7 +600,7 @@ def audit(url: str) -> dict:
         "canonical": p.meta.get("canonical", ""),
         "open_graph_title": p.meta.get("og:title", ""),
         "h1": p.headings["h1"][:5],
-        "h2": p.headings["h2"][:15],
+        "h2": _short_h2_list(p.headings["h2"]),
         "word_count": len(text.split()),
         "images": p.images,
         "images_missing_alt": p.images_missing_alt,

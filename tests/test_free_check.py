@@ -1366,3 +1366,22 @@ def test_mistyped_https_in_the_website_is_repaired(env):
         assert err == "" and v["url"] == want, typed
     env["c"].post("/free-check", data={**FORM, "url": "https//joesac.com"})
     assert env["audited"] and env["audited"][-1] == "https://joesac.com"
+
+
+def test_faq_heading_after_the_first_15_h2s_still_counts(monkeypatch):
+    """The audit keeps only the first 15 h2 headings, and FAQs usually sit near the bottom of a long
+    homepage. Page builders put every section and card title in an h2 and FAQ questions in accordion
+    divs (not headings), so the "Frequently Asked Questions" h2 was cut off and the free check told
+    the owner to add an FAQ they already have."""
+    sections = "".join(f"<h2>Section {i}</h2><p>Text.</p>" for i in range(20))
+    accordion = "".join(f'<div class="tab-title" role="button">Question {i}</div><div>Answer.</div>' for i in range(4))
+    html = f"<html><head><title>Joe's AC</title></head><body><h1>Joe's AC</h1>{sections}" \
+           f"<h2>Frequently Asked Questions</h2>{accordion}<h2>Contact us</h2></body></html>"
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, html) if url == "https://joesac.com" else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert len(a["h2"]) <= 18  # still short for agent prompts
+    assert a["h2"][:15] == [f"Section {i}" for i in range(15)]
+    assert "Frequently Asked Questions" in a["h2"] and "Contact us" not in a["h2"]
+    s = geo.score(free_check._brand(FORM), a, [])
+    assert next(x["points"] for x in s["groups"]["Content readiness"]["signals"] if x["label"] == "FAQ content") == 7
