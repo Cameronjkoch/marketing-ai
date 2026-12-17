@@ -144,6 +144,32 @@ WORD_NUMBERS = {w: i for i, w in enumerate(_UNITS)} | {w: 20 + 10 * i for i, w i
     | {"hundred": 100, "thousand": 1000}
 WORD_NUMBER_RE = re.compile(r"\b(%s)(?:[\s-](%s))?\b" % ("|".join(_TENS), "|".join(_UNITS[1:10]))
                             + r"|\b(%s)\b" % "|".join(WORD_NUMBERS), re.IGNORECASE)
+# A run of number words with a scale word in it ("two hundred", "fifteen hundred", "two hundred and fifty",
+# "three thousand"). Before, "two hundred" was read as 2 and 100, never 200, so a site saying "Over two
+# hundred five-star reviews" didn't back a draft's "200 reviews" and the owner got a false warning.
+_SCALE_WORDS = {"hundred", "thousand", "million"}
+_NUM_WORD = r"(?:%s|hundred|thousand|million)" % "|".join(_TENS + _UNITS)
+NUMBER_RUN_RE = re.compile(r"\b%s(?:(?:[\s-]+|\s+and\s+)%s)+\b" % (_NUM_WORD, _NUM_WORD), re.IGNORECASE)
+
+
+def _run_values(run: str) -> set[int]:
+    """{200} for "two hundred", {1500} for "fifteen hundred", {3000, 3200, 3250} for "three thousand two
+    hundred fifty". The value at each scale word counts too, so "two hundred five-star reviews" backs 200."""
+    total = current = 0
+    out = set()
+    for w in re.findall(r"[a-z]+", run.lower()):
+        if w == "and":
+            continue
+        if w == "hundred":
+            current = (current or 1) * 100
+            out.add(total + current)
+        elif w in ("thousand", "million"):
+            total += (current or 1) * (1000 if w == "thousand" else 10**6)
+            current = 0
+            out.add(total)
+        else:
+            current += WORD_NUMBERS[w]
+    return out | {total + current}
 
 
 def _word_numbers(text: str) -> set[str]:
@@ -157,6 +183,10 @@ def _word_numbers(text: str) -> set[str]:
             out.add(str(WORD_NUMBERS[m.group(1).lower()] + (WORD_NUMBERS[m.group(2).lower()] if m.group(2) else 0)))
         else:
             out.add(str(WORD_NUMBERS[m.group(3).lower()]))
+    for m in NUMBER_RUN_RE.finditer(text):
+        words = set(re.findall(r"[a-z]+", m.group(0).lower()))
+        if words & _SCALE_WORDS:
+            out |= {str(v) for v in _run_values(m.group(0))}
     return out
 
 

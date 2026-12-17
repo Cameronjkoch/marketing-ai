@@ -156,3 +156,15 @@ def test_noon_and_midnight_in_the_facts_back_12pm_and_12am():
     assert unsupported_numbers("Open 9am to 1pm Saturday", "Saturday 9am to noon") == ["1pm"]
     assert unsupported_numbers("Open until 12am", "Open until noon") == ["12am"]
     assert unsupported_numbers("Open until 12pm", "Open until midnight") == ["12pm"]
+
+
+def test_spelled_out_hundreds_and_thousands_back_digits():
+    # "two hundred" on the site is 200, not just 2 and 100.
+    assert unsupported_numbers("Over 200 five-star reviews", "Over two hundred five-star reviews") == []
+    assert unsupported_numbers("1,500 homes painted", "We've painted fifteen hundred homes") == []
+    assert unsupported_numbers("250 families", "two hundred and fifty families served") == []
+    assert unsupported_numbers("3,000 customers", "Three thousand customers") == []
+    assert unsupported_numbers("$2 million in repairs", "two million dollars in repairs") == []
+    # Wrong numbers are still caught.
+    assert unsupported_numbers("300 reviews", "two hundred reviews") == ["300"]
+    assert unsupported_numbers("2,000 customers", "three thousand customers") == ["2,000"]
