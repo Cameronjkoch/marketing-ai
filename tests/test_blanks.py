@@ -26,3 +26,22 @@ def test_phone_and_hours_blank_is_not_filled_with_the_phone_alone():
     assert blanks.fill(draft, both, is_email=False) == ("x", "Reach us at 817-555-0100, Mon-Fri 8-5.")
     swapped = {"title": "x", "body": "[CONFIRM: the business's hours and phone]"}
     assert blanks.fill(swapped, both, is_email=False) == ("x", "817-555-0100, Mon-Fri 8-5")
+
+
+def test_sign_off_name_blank_is_never_the_readers_name():
+    # "{first_name}" is the person the email goes to. A blank asking for the owner's or sender's name
+    # (a sign-off) must stay for the owner, or the email to Jane is signed "Thanks, Jane".
+    b = Brand("t", {"name": "Joe's AC"})
+    for q in ["owner's first name", "owner first name", "your first name", "sender first name",
+              "signature name", "my first name for the sign-off"]:
+        draft = {"title": "x", "body": f"Hi {{first_name}},\n\nThanks,\n[CONFIRM: {q}]"}
+        assert blanks.fill(draft, b, is_email=True) is None, q
+    # The reader's name still becomes the merge field.
+    for q in ["first name", "customer's first name", "recipient first name", "first_name merge field",
+              "your customer's first name"]:
+        draft = {"title": "x", "body": f"Hi [CONFIRM: {q}],"}
+        assert blanks.fill(draft, b, is_email=True) == ("x", "Hi {first_name},"), q
+    # Once the owner answers the sign-off blank, it fills like any other answer.
+    answered = Brand("t", {"name": "Joe's AC", "owner_answers": {"owner's first name": "Joe"}})
+    draft = {"title": "x", "body": "Thanks,\n[CONFIRM: owner's first name]"}
+    assert blanks.fill(draft, answered, is_email=True) == ("x", "Thanks,\nJoe")

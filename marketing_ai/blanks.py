@@ -13,6 +13,10 @@ from .brand import Brand
 
 BLANK_RE = re.compile(r"\[CONFIRM:?\s*([^\]]*)\]", re.I)
 FIRST_NAME_RE = re.compile(r"first.?name|merge field|recipient.?s? name|customer.?s? name", re.I)
+# A name blank about the writer's side (a sign-off) is the owner's to fill. "{first_name}" is the reader,
+# so turning "[CONFIRM: owner's first name]" into it signed the email to Jane "Thanks, Jane".
+SENDER_NAME_RE = re.compile(r"\b(owner|sender|signer|signature|sign.?off|your|my|our|founder|ceo|manager|author|staff)\b", re.I)
+READER_RE = re.compile(r"recipient|reader|customer|client|subscriber|merge field", re.I)  # "your customer's first name" is the reader
 UNSUB_RE = re.compile(r"unsubscribe|opt.?out", re.I)
 
 
@@ -52,7 +56,7 @@ def known(b: Brand) -> dict[str, str]:
 def _sub(text: str, answers: dict[str, str], is_email: bool) -> str:
     def repl(m: re.Match) -> str:
         q = m.group(1).strip()
-        if is_email and FIRST_NAME_RE.search(q):
+        if is_email and FIRST_NAME_RE.search(q) and (READER_RE.search(q) or not SENDER_NAME_RE.search(q)):
             return "{first_name}"
         if is_email and UNSUB_RE.search(q):
             return ""  # every email already gets a real unsubscribe link in the footer
