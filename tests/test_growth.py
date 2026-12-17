@@ -264,3 +264,15 @@ def test_outreach_still_one_tap_and_caller_images_dropped(env):
                       json={"drafts": [email(auto_schedule=False, images=["a1b2c3d4.png"])]}).get_json()["ids"]
     meta = store.get(did)["meta"]
     assert meta["auto_schedule"] is True and "images" not in meta
+
+
+def test_outreach_address_copied_from_a_mailto_link(env):
+    """"mailto:owner@joesac.com" passed as an address, so it was queued with mailto: in front, the
+    send failed, and it slipped past the already contacted and unsubscribed checks."""
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]})
+    out = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [
+        email(to="mailto:Owner@JoesAC.com"), email(to="mailto:hi@other.com?subject=Hello"),
+        email(to="mailto:")]}).get_json()
+    assert out["added"] == 1
+    assert [s["reason"] for s in out["skipped"]][0] == "already contacted"
+    assert sorted(d["meta"]["to"] for d in store.list_drafts(client="ravenmark")) == ["hi@other.com", "owner@joesac.com"]

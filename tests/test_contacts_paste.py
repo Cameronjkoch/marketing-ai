@@ -50,3 +50,12 @@ def test_email_first_rows_with_more_columns_keep_only_the_name_cell():
                         "bo@x.com,,Bo\ncy@x.com; Cy; Diaz")
     assert bad == [] and got == {"jane@x.com": "Jane", "pat@x.com": "Pat", "kim@x.com": "Kim Park",
                                  "bo@x.com": "", "cy@x.com": "Cy"}
+
+
+def test_address_copied_from_a_mailto_link_is_cleaned():
+    """An address copied from a website's email link kept "mailto:" in front, so the send failed and
+    an opt out of the plain address didn't match it."""
+    n, bad, got = saved("mailto:Pat@x.com, Pat\nLee\tMAILTO:lee@x.com?subject=Hi\nmailto:")
+    assert got == {"pat@x.com": "Pat", "lee@x.com": "Lee"}
+    assert bad == ["mailto:"]
+    assert mailer.clean_address(" mailto:Jane@X.com?subject=Hi ") == "jane@x.com"

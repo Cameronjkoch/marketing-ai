@@ -23,6 +23,18 @@ EMAIL_KINDS = ("newsletter", "email_sequence", "outreach_email")
 ONE_TO_ONE = ("outreach_email",)  # goes to meta["to"] only, not the contact list
 OUTBOX = config.DATA_DIR / "outbox"
 EMAIL_RE = re.compile(r"^[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}$")
+_MAILTO_RE = re.compile(r"^mailto:([^?]*)(?:\?.*)?$", re.I)
+
+
+def clean_address(text) -> str:
+    """One address as typed or copied, lowercase. An address copied from a website's email link
+    ("mailto:jane@x.com", maybe with "?subject=Hi") used to pass as is, so it was saved with
+    "mailto:" in front, the send failed and an opt out of jane@x.com didn't match it."""
+    s = str(text or "").strip()
+    m = _MAILTO_RE.match(s)
+    return (m.group(1) if m else s).strip().lower()
+
+
 PLACEHOLDER_RE = re.compile(r"\[CONFIRM[^\]]*\]", re.I)
 MAX_ATTACH_BYTES = 10 * 1024 * 1024  # all images on one email together, so it isn't bounced or clipped
 
@@ -90,9 +102,9 @@ def contacts(brand: Brand, include_unsubscribed: bool = False) -> list[dict]:
         return []
     out, seen, unsub = [], set(), unsubscribed(brand)
     for row in csv.reader(io.StringIO(p.read_text(encoding="utf-8"))):
-        if not row or not EMAIL_RE.match(row[0].strip()):
+        email = clean_address(row[0]) if row else ""  # lists saved before mailto: was cleaned
+        if not EMAIL_RE.match(email):
             continue
-        email = row[0].strip().lower()
         if email in seen or (email in unsub and not include_unsubscribed):
             continue
         seen.add(email)
@@ -116,8 +128,8 @@ def _contact_from_row(line: str) -> list[str] | None:
             before = c[:m.start()].strip().strip('"').strip("'").strip()
             if before:
                 names.append(before)
-        elif EMAIL_RE.match(c):
-            emails.append(c)
+        elif EMAIL_RE.match(clean_address(c)):
+            emails.append(clean_address(c))
         elif c and not emails:
             names.append(c)
     if len(emails) != 1:
@@ -149,9 +161,9 @@ def save_contacts(brand: Brand, contacts_text: str, unsub_text: str) -> tuple[in
         # ("jane@x.com,Jane,Smith,555-0100") used to keep all of them, so the email said
         # "Hi Jane,Smith,555-0100,". An empty name cell stays empty, never the next column.
         parts = [p.strip() for p in re.split(r"[,\t;]", line)]
-        if EMAIL_RE.match(parts[0]):
+        if EMAIL_RE.match(clean_address(parts[0])):
             name = parts[1].strip('"').strip("'").strip() if len(parts) > 1 else ""
-            rows.append([parts[0].lower(), "" if "@" in name else name])  # never greet "Hi b@x.com"
+            rows.append([clean_address(parts[0]), "" if "@" in name else name])  # never greet "Hi b@x.com"
         elif found := _contact_from_row(line):
             rows.append(found)
         else:

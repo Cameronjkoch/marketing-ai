@@ -62,7 +62,7 @@ def _clean(d: dict) -> tuple[dict | None, str]:
     if not title or not body or len(title) > MAX_TITLE or len(body) > MAX_BODY:
         return None, "title and body are required and must be a sensible length"
     if kind == "outreach_email":
-        to = str(meta.get("to", "")).strip().lower()
+        to = mailer.clean_address(meta.get("to", ""))  # "mailto:jane@x.com" copied from a site's email link
         if not mailer.EMAIL_RE.match(to):
             return None, "outreach_email needs meta.to with one valid email address"
         meta["to"] = to
