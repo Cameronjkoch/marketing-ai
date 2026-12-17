@@ -345,6 +345,32 @@ def test_sitemap_listed_in_robots_counts_as_found(monkeypatch):
     assert site_audit._robots_sitemaps("Sitemap: /relative.xml\nSITEMAP: http://a.com/s.xml") == ["http://a.com/s.xml"]
 
 
+def test_later_sitemap_in_robots_counts_when_first_is_gone(monkeypatch):
+    """robots.txt often lists several sitemaps, and the first can be a leftover from an old plugin
+    or theme. Only the first was checked, so a site with a working sitemap listed second was told
+    it has none (5 points off and the wrong fix)."""
+    from marketing_ai import site_audit
+    fetched = []
+    pages = {"https://joesac.com": "<html><head><title>Joe's AC</title></head><body>Hi</body></html>",
+             "https://joesac.com/robots.txt": ("Sitemap: https://joesac.com/old-sitemap.xml\n"
+                                               "Sitemap: https://joesac.com/old-sitemap.xml\n"
+                                               "Sitemap: https://joesac.com/sitemap_index.xml\n"),
+             "https://joesac.com/sitemap_index.xml": "<sitemapindex></sitemapindex>"}
+
+    def fake_fetch(url, timeout=15, **kw):
+        fetched.append(url)
+        return (200, pages[url]) if url in pages else (404, "")
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    assert site_audit.audit("joesac.com")["sitemap_found"] is True
+    assert fetched.count("https://joesac.com/old-sitemap.xml") == 1  # a repeated line is read once
+
+    # Only a few listed sitemaps are tried, so a long list can't slow the check down
+    fetched.clear()
+    pages["https://joesac.com/robots.txt"] = "".join(f"Sitemap: https://joesac.com/gone{i}.xml\n" for i in range(10))
+    assert site_audit.audit("joesac.com")["sitemap_found"] is False
+    assert sum("gone" in u for u in fetched) == 3
+
+
 def test_business_schema_counts_specific_local_business_types():
     """A roofer tagged RoofingContractor (a real schema.org LocalBusiness type) was scored 0 of 8 and told to add schema."""
     brand = free_check._brand({"business_name": "Joe's Roofing", "url": "joesroofing.com", "city": "Fort Worth",

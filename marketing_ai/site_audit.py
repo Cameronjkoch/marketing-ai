@@ -582,10 +582,12 @@ def audit(url: str) -> dict:
     sitemap_found = _file_found(*_fetch(urljoin(url, "/sitemap.xml")))
     if not sitemap_found and robots_found:
         # Many sites keep the sitemap somewhere else (sitemap_index.xml, wp-sitemap.xml, ...) and
-        # say where in robots.txt. Check the first one listed before calling the sitemap missing.
-        listed = _robots_sitemaps(robots)
-        if listed:
-            sitemap_found = _file_found(*_fetch(listed[0]))
+        # say where in robots.txt. The first one listed can be a leftover from an old plugin, so
+        # check up to 3 different ones before calling the sitemap missing.
+        for listed in list(dict.fromkeys(_robots_sitemaps(robots)))[:3]:
+            if _file_found(*_fetch(listed)):
+                sitemap_found = True
+                break
     llms_found = _file_found(*_fetch(urljoin(url, "/llms.txt")))
 
     return {
