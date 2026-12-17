@@ -175,6 +175,12 @@ def clean_inputs(form) -> tuple[dict, str]:
         url = url.rstrip(".,;:!?").strip("\"'<>[]")
         if url.startswith("(") and url.endswith(")"):
             url = url[1:-1]
+    # A mistyped "https://" ("https//joesac.com", "https:/joesac.com", "https:joesac.com", a phone's
+    # "https;//" or "http:///") got a second https:// in front, so the host read "https" and the visitor
+    # was told "We couldn't open that website". Rewrite it as a proper scheme. It needs a ":", ";" or "/"
+    # right after http(s), so a site whose name starts with those letters (httpster.com) is left alone.
+    url = re.sub(r"^(https?)(?:[:;]+/*|/+)(?=[^/])", lambda m: m.group(1).lower() + "://", url,
+                 count=1, flags=re.IGNORECASE)
     v["url"] = url
     if " " in url or "." not in url or len(url) > 200:
         return v, "That website doesn't look right. Try something like yourbusiness.com."

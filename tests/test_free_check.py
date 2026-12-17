@@ -1300,3 +1300,20 @@ def test_no_place_words_with_punctuation_or_dashes_still_mean_no_city():
     for typed, want in (("Onley, VA", "Onley, VA"), ("Wilkes-Barre", "Wilkes-Barre"), ("U.S. Virgin Islands", "U.S. Virgin Islands")):
         v, err = free_check.clean_inputs({**FORM, "city": typed})
         assert err == "" and v["city"] == want, typed
+
+
+def test_mistyped_https_in_the_website_is_repaired(env):
+    # "https//joesac.com" (colon missed on a phone), "https:/", "https:", "https;//" and "http:///" each got
+    # a second https:// in front, so the host read "https" and the visitor was told "We couldn't open that website".
+    for typed, want in (("https//joesac.com", "https://joesac.com"), ("https:/joesac.com", "https://joesac.com"),
+                        ("https:joesac.com", "https://joesac.com"), ("Https;//joesac.com", "https://joesac.com"),
+                        ("http:///joesac.com", "http://joesac.com"), ("HTTP//www.joesac.com/about", "http://www.joesac.com/about"),
+                        ("https://joesac.com", "https://joesac.com"), ("Https://joesac.com", "https://joesac.com"),
+                        ("http://joesac.com", "http://joesac.com"),
+                        # A site whose name starts with "http" or "https" keeps its name.
+                        ("httpster.com", "https://httpster.com"), ("https.com", "https://https.com")):
+        v, err = free_check.clean_inputs({"url": typed, "business_name": "Joe's AC", "city": "",
+                                          "business_type": "AC repair"})
+        assert err == "" and v["url"] == want, typed
+    env["c"].post("/free-check", data={**FORM, "url": "https//joesac.com"})
+    assert env["audited"] and env["audited"][-1] == "https://joesac.com"
