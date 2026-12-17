@@ -129,3 +129,18 @@ def test_start_of_an_hours_range_is_read_as_a_time():
     assert unsupported_numbers("Open 9-5pm weekdays", facts) == ["9"]
     # A count before a time is not a range start.
     assert unsupported_numbers("Over 8 years, open until 5pm", facts) == ["8"]
+
+
+def test_scale_words_after_numbers_read_as_full_numbers():
+    """Before, "$2 million" was read as $2 (a harmless 2), so a made-up amount passed with no
+    warning, and a right "$1.5 million" was flagged as "$1.5" though the site said $1,500,000."""
+    facts = "We have served 300 homes. Over $1,500,000 in repairs. 3,000 jobs done."
+    assert unsupported_numbers("$2 million in repairs", facts) == ["$2 million"]
+    assert unsupported_numbers("Over 5 Million customers", facts) == ["5 Million"]
+    assert unsupported_numbers("Over 2 thousand homes", facts) == ["2 thousand"]
+    # The same amount written with a word, short, or in full is backed by the site, either way round.
+    assert unsupported_numbers("$1.5 million in repairs", facts) == []
+    assert unsupported_numbers("3 thousand jobs", facts) == []
+    assert unsupported_numbers("$1.5M in repairs", "Over $1.5 million in repairs") == []
+    # A plural like "2019 Millions of people" isn't a scale, so the 2019 is read on its own.
+    assert unsupported_numbers("Since 2019 millions of people", "Since 2019") == []

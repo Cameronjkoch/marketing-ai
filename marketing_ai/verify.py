@@ -20,12 +20,17 @@ from .brand import Brand
 # since 10m is more often minutes or meters.
 # A number with other letters glued on ("10x", "20yrs", "30min") is read as its number. Before, it
 # wasn't read at all, so a made-up "10x more calls" or "Over 20yrs experience" passed with no warning.
-NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?(?:(?:k|mm|m|bn|b)\b)?|\d+(?:\.\d+)?\s?%"
-                       r"|\b\d[\d,]*(?:\.\d+)?(?:(?:st|nd|rd|th|k)\b|(?=[a-z])|\b)",
+# A scale word after a number is read the same way: "$2 million" is 2000000 and "3 thousand" is 3000.
+# Before, "$2 million in repairs" was read as $2, a harmless 2, so a made-up amount passed with no
+# warning, and a right "$1.5 million" was flagged as "$1.5" even when the site said $1,500,000.
+NUMBER_RE = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:thousand|million|billion)\b|(?:k|mm|m|bn|b)\b)?"
+                       r"|\d+(?:\.\d+)?\s?%"
+                       r"|\b\d[\d,]*(?:\.\d+)?(?:\s?(?:thousand|million|billion)\b|(?:st|nd|rd|th|k)\b|(?=[a-z])|\b)",
                        re.IGNORECASE)
 ORDINAL_RE = re.compile(r"(?<=\d)(?:st|nd|rd|th)$", re.IGNORECASE)
-SCALE_RE = re.compile(r"(?<=\d)(k|mm|m|bn|b)$", re.IGNORECASE)
-SCALES = {"k": 10**3, "m": 10**6, "mm": 10**6, "b": 10**9, "bn": 10**9}
+SCALE_RE = re.compile(r"(?<=\d)(k|mm|m|bn|b|thousand|million|billion)$", re.IGNORECASE)
+SCALES = {"k": 10**3, "m": 10**6, "mm": 10**6, "b": 10**9, "bn": 10**9,
+          "thousand": 10**3, "million": 10**6, "billion": 10**9}
 # US phone numbers in any common spelling: 817-555-1234, (817) 555-1234, 817.555.1234, 817 555 1234.
 PHONE_RE = re.compile(r"(?<![\d.\-])(?:\+?\b1[\s.\-]?)?\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(?![.\-]\d)")
 # Clock times: 8am, 8 a.m., 8:00 AM, 8:30pm, and bare 8:00 or 18:00.
