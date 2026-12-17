@@ -131,6 +131,24 @@ def test_start_of_an_hours_range_is_read_as_a_time():
     assert unsupported_numbers("Over 8 years, open until 5pm", facts) == ["8"]
 
 
+def test_hours_range_with_no_am_or_pm_is_read_as_times():
+    # "Mon-Fri 8-5" is business hours. Before, it was read as the numbers 8 and 5, so the site's own
+    # hours didn't back a draft's "8am to 5pm" and the owner got a false "numbers not in the facts".
+    facts = "Hours: Mon-Fri 8-5, Sat 10 to 2, Sun 12-4"
+    assert unsupported_numbers("Open 8am to 5pm weekdays, Saturday 10am-2pm, Sunday noon", facts) == []
+    assert unsupported_numbers("Open Sunday 12pm to 4pm", facts) == []
+    assert unsupported_numbers("Open 7:30am-4:30pm", "Hours 7:30-4:30") == []
+    # A draft writing the short range is backed by the site's full hours too.
+    assert unsupported_numbers("Open 8-5 weekdays", "Hours: Mon-Fri 8am-5pm") == []
+    # Wrong hours, or the right numbers on the wrong side of noon, are still flagged.
+    assert unsupported_numbers("Open 9am to 5pm", facts) == ["9am"]
+    assert unsupported_numbers("Open 8pm to 5am", facts) == ["8pm", "5am"]
+    # A rising range is a count, not hours, so it backs no times.
+    assert unsupported_numbers("Groups of 2-10, open till 10pm", "Groups of 2-10") == ["10pm"]
+    # A date is not a range.
+    assert unsupported_numbers("Open until 5pm", "Since 12-5-2019") == ["5pm"]
+
+
 def test_scale_words_after_numbers_read_as_full_numbers():
     """Before, "$2 million" was read as $2 (a harmless 2), so a made-up amount passed with no
     warning, and a right "$1.5 million" was flagged as "$1.5" though the site said $1,500,000."""

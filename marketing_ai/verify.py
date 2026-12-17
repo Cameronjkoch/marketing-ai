@@ -44,6 +44,16 @@ RANGE_START_RE = re.compile(
     r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?(?:-|–|—|to)\s?\d{1,2}(?::[0-5]\d)?\s?[ap]\.?\s?m\b)",
     re.IGNORECASE,
 )
+# Business hours written with no am or pm at all: "Mon-Fri 8-5", "Sat 10 to 2", "7:30-4:30". The end
+# hour is smaller than the start, which a count range ("2-10 people") never is, so the start reads as
+# morning (noon for 12) and the end as afternoon. Before, "8-5" was read as the plain numbers 8 and 5, so
+# a site saying "Mon-Fri 8-5" didn't back a draft's "8am to 5pm" and the owner's own hours got a false
+# "numbers not in the facts" warning (and a draft's "8-5" wasn't backed by the site's "8am-5pm").
+HOURS_RANGE_RE = re.compile(
+    r"(?<![\d:.,$/\-])\b(\d{1,2})(?::([0-5]\d))?\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\b"
+    r"(?![:\d]|[.,]\d|\s?[ap]\.?\s?m\b|\s?%|\s?[-/–]\s?\d)",
+    re.IGNORECASE,
+)
 # Numbers that are almost never a factual claim on their own.
 HARMLESS = {"0", "1", "2", "3", "4", "5"}
 # Reports for the reviewer, not copy that gets published.
@@ -110,6 +120,14 @@ def _range_start_key(m: re.Match) -> str:
     return f"t{h - 12 if 13 <= h <= 23 else h}:{m.group(2) or '00'}{'p' if 13 <= h <= 23 else ''}"
 
 
+def _hours_range_keys(m: re.Match) -> list[str] | None:
+    """["t8:00a", "t5:00p"] for "8-5", or None when the end isn't earlier than the start (not clock hours)."""
+    start, end = int(m.group(1)), int(m.group(3))
+    if not 1 <= end < start <= 12:
+        return None
+    return [f"t{start}:{m.group(2) or '00'}{'p' if start == 12 else 'a'}", f"t{end}:{m.group(4) or '00'}p"]
+
+
 def _time_ok(key: str, known: set[str]) -> bool:
     """A time with am or pm is backed by the same time on the site, or by that clock time
     with no am or pm. A time with no am or pm is backed by that clock time either way."""
@@ -130,6 +148,14 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     # owner's own hours were flagged as numbers not in the facts.
     out += [(m.group(0).strip(), _range_start_key(m)) for m in RANGE_START_RE.finditer(rest)]
     rest = RANGE_START_RE.sub(" ", rest)
+
+    def hours(m: re.Match) -> str:
+        keys = _hours_range_keys(m)
+        if not keys:
+            return m.group(0)
+        out.extend((m.group(0).strip(), k) for k in keys)
+        return " "
+    rest = HOURS_RANGE_RE.sub(hours, rest)
     # A clock time counts as one time. Before, "8am" wasn't read at all (so wrong hours
     # passed) and "8:00" was read as 8 and 00 (so right hours were flagged).
     out += [(m.group(0).strip(), _time_key(m)) for m in TIME_RE.finditer(rest)]
