@@ -435,6 +435,34 @@ def _landed_url(url: str, landed: list) -> str:
     return final if final and urlparse(final).scheme in ("http", "https") and urlparse(final).hostname else url
 
 
+def _with_www(url: str) -> str:
+    p = urlparse(url)
+    return p._replace(netloc="www." + p.netloc).geturl()
+
+
+def _www_worth_trying(url: str, status: int) -> bool:
+    """True when the homepage failed to connect (status 0) or its bare name doesn't resolve at all,
+    and the address is a plain name without www. A name that resolves to a private address stays
+    blocked, and an HTTP error (404, 500) means the site is there, so neither is retried."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host or host.startswith("www.") or "." not in host or urlparse(url).port:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False  # an IP address has no www. form
+    except ValueError:
+        pass
+    if status == 0:
+        return True
+    if status != BLOCKED:
+        return False
+    try:
+        socket.getaddrinfo(host, None)
+        return False  # it resolves, so it was blocked for pointing somewhere private
+    except (socket.gaierror, UnicodeError, ValueError):
+        return True
+
+
 def _with_scheme(url: str) -> str:
     """Address with a lowercase http(s):// in front. Phones capitalize the first letter, so a
     visitor can type "Https://joesac.com". Fetching still works, but with no redirect the page
@@ -500,6 +528,15 @@ def audit(url: str) -> dict:
         http_status, http_html = _fetch(http_url, landed=landed)
         if http_html:
             url, status, html = http_url, http_status, http_html
+    if not html and _www_worth_trying(url, status):
+        # Some sites only answer on www (the bare name has no DNS record, or nothing listening).
+        # Visitors type the bare name ("joesac.com"), were told "We couldn't open that website",
+        # and a browser wouldn't have helped them either. Try www. once before giving up.
+        www_url = _with_www(url)
+        landed_www = []
+        www_status, www_html = _fetch(www_url, landed=landed_www)
+        if www_html:
+            url, status, html, landed = www_url, www_status, www_html, landed_www
     if not html:
         if status == BLOCKED:
             return {"url": url, "error": "That isn't a public website address, so it wasn't checked."}

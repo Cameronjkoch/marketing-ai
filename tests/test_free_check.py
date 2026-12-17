@@ -4,6 +4,7 @@
 """
 import csv
 import io
+import socket
 
 import pytest
 
@@ -482,6 +483,54 @@ def test_site_without_working_https_is_checked_over_http(monkeypatch):
     monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: calls.append(url) or (site_audit.BLOCKED, ""))
     assert "isn't a public website" in site_audit.audit("https://localhost")["error"]
     assert calls == ["https://localhost"]
+
+
+def test_site_that_only_answers_on_www_is_checked(monkeypatch):
+    """Some sites only work on www (the bare name has no DNS record or nothing answers there).
+    A visitor typing "joesac.com" was told "We couldn't open that website". Try www. once."""
+    calls = []
+    home = "<html><head><title>Joe's AC</title></head><body><h1>Joe's AC</h1></body></html>"
+
+    def fake_fetch(url, timeout=15, landed=None):
+        calls.append(url)
+        if "://www.joesac.com" not in url:
+            return site_audit.BLOCKED, ""  # the bare name doesn't resolve
+        if url == "https://www.joesac.com":
+            if landed is not None:
+                landed.append("https://www.joesac.com/")
+            return 200, home
+        return 404, ""
+
+    def no_dns(host, *a, **kw):
+        raise socket.gaierror("Name or service not known")
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    monkeypatch.setattr(site_audit.socket, "getaddrinfo", no_dns)
+    a = site_audit.audit("joesac.com")
+    assert "error" not in a
+    assert a["url"] == "https://www.joesac.com/" and a["title"] == "Joe's AC"
+    assert "https://www.joesac.com/robots.txt" in calls
+
+    # Bare name refuses the connection on https and http, www works
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, landed=None: fake_fetch(url, timeout, landed)
+                        if "www." in url else (0, ""))
+    assert site_audit.audit("joesac.com")["title"] == "Joe's AC"
+
+    # A bare name that resolves to a private address stays blocked, www isn't tried
+    calls.clear()
+    monkeypatch.setattr(site_audit.socket, "getaddrinfo", lambda *a, **kw: [(2, 1, 6, "", ("10.0.0.5", 0))])
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: calls.append(url) or (site_audit.BLOCKED, ""))
+    assert "error" in site_audit.audit("https://inside.example")
+    assert calls == ["https://inside.example"]
+
+    # An HTTP error, an address already on www, or an IP address isn't retried on www
+    for typed, status in (("https://down.com", 500), ("https://www.gone.com", 0), ("https://93.184.216.34", 0)):
+        calls.clear()
+        monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, s=status, **kw: calls.append(url) or (s, ""))
+        assert "error" in site_audit.audit(typed)
+        assert not any("://www." in c for c in calls if "www." not in typed)
+        assert len([c for c in calls if c.startswith("https://www.www.")]) == 0
 
 
 def test_stray_closing_tag_does_not_drop_page_text():
