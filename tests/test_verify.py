@@ -186,3 +186,18 @@ def test_spelled_out_hundreds_and_thousands_back_digits():
     # Wrong numbers are still caught.
     assert unsupported_numbers("300 reviews", "two hundred reviews") == ["300"]
     assert unsupported_numbers("2,000 customers", "three thousand customers") == ["2,000"]
+
+
+def test_short_am_pm_hours_range_is_read_as_times():
+    # Small business sites often shorten hours to "M-F 8a-5p" or "Sat 9:30a - 2p". Before, "8a" and
+    # "5p" were read as the plain numbers 8 and 5, so the owner's own hours in a draft ("8am-5pm")
+    # got a false "numbers not in the facts" warning.
+    assert unsupported_numbers("Open Mon-Fri 8am-5pm", "Hours: M-F 8a-5p") == []
+    assert unsupported_numbers("Saturday 9:30am to 2pm", "Sat 9:30a - 2p") == []
+    assert unsupported_numbers("Open 7am to 6pm", "Open 7A-6P daily") == []
+    assert unsupported_numbers("Open 8a-5p", "Open 8:00 AM to 5:00 PM") == []
+    # Wrong hours are still caught, written either way
+    assert unsupported_numbers("Open 7am-5pm", "Hours: M-F 8a-5p") == ["7am"]
+    assert unsupported_numbers("Open 8a-6p", "Open 8am to 5pm") == ["8a-6p"]
+    # A letter after a number outside an hours range is not a time ("Suite 8A" stays the number 8)
+    assert unsupported_numbers("Visit us at 8am", "Suite 8A") == ["8am"]

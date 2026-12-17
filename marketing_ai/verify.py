@@ -44,6 +44,14 @@ RANGE_START_RE = re.compile(
     r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?(?:-|–|—|to)\s?\d{1,2}(?::[0-5]\d)?\s?[ap]\.?\s?m\b)",
     re.IGNORECASE,
 )
+# Hours written the short way, with a or p on each end: "M-F 8a-5p", "Sat 9:30a - 2p", "7A-6P". Before, "8a"
+# and "5p" were read as the plain numbers 8 and 5, so a draft with the owner's own hours ("8am-5pm") got a
+# false "numbers not in the facts" warning. Only a range counts, so "Suite 8A" or "Route 9A" stays a number.
+SHORT_AMPM_RANGE_RE = re.compile(
+    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?\s?([ap])(\.?\s?m\b\.?|\b)"
+    r"\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\s?([ap])(\.?\s?m\b\.?|\b)",
+    re.IGNORECASE,
+)
 # Business hours written with no am or pm at all: "Mon-Fri 8-5", "Sat 10 to 2", "7:30-4:30". The end
 # hour is smaller than the start, which a count range ("2-10 people") never is, so the start reads as
 # morning (noon for 12) and the end as afternoon. Before, "8-5" was read as the plain numbers 8 and 5, so
@@ -143,6 +151,15 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     were checked one by one and the owner's own phone was flagged as numbers not in the facts."""
     out = [(m.group(0).strip(), re.sub(r"\D", "", m.group(0))[-10:]) for m in PHONE_RE.finditer(text)]
     rest = PHONE_RE.sub(" ", text)
+
+    def short_range(m: re.Match) -> str:
+        # "8am-5pm" with am or pm on both ends is left to TIME_RE, which reports each time on its own.
+        if m.group(4) and m.group(8) or not (1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(5)) <= 12):
+            return m.group(0)
+        out.extend((m.group(0).strip(), f"t{int(h)}:{mins or '00'}{half.lower()}")
+                   for h, mins, half in (m.group(1, 2, 3), m.group(5, 6, 7)))
+        return " "
+    rest = SHORT_AMPM_RANGE_RE.sub(short_range, rest)
     # The start of a range like "8-5pm" counts as a clock time with no am or pm, so the site's 8am backs
     # it (and the site's "8-5pm" backs a draft's 8am). Before, it was read as the plain number 8 and the
     # owner's own hours were flagged as numbers not in the facts.
