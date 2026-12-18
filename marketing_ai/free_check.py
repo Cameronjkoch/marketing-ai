@@ -216,6 +216,25 @@ def _type_words(business_type: str) -> str:
     return rest if rest.strip(" .!?,:;-") else t
 
 
+# "What you do" is often typed with the town in it ("Plumber in Denver", "HVAC company serving Fort Worth")
+# while the city box also says Denver, so the questions read "What's the best plumber in Denver in Denver?".
+# The place is dropped only when it is the same town as the city box, so "Pizza near the lake" stays.
+_TYPE_PLACE_RE = re.compile(r"\s*,?\s+(?:(?:based|located)\s+in|in|near|serving|around)\s+(.+)$", re.IGNORECASE)
+
+
+def _drop_own_city(type_words: str, city: str) -> str:
+    key = lambda s: " ".join(re.sub(r"[^\w]+", " ", s.lower()).split())  # noqa: E731
+    towns = {key(city), key(city.split(",")[0])} - {""}
+    m = _TYPE_PLACE_RE.search(type_words)
+    while m:
+        place = m.group(1)
+        if key(place) in towns or key(place.split(",")[0]) in towns:
+            rest = type_words[:m.start()].strip(" ,")
+            return rest if rest else type_words
+        m = _TYPE_PLACE_RE.search(type_words, m.start() + 1)
+    return type_words
+
+
 def questions(city: str, business_type: str) -> list[str]:
     """Three questions a customer might type into ChatGPT. Templates, so they cost nothing to make."""
     # Lowercase for a natural sentence, but keep acronyms (AI, AC, HVAC) and brand spellings with a
@@ -223,6 +242,8 @@ def questions(city: str, business_type: str) -> list[str]:
     t = " ".join(w if any(ch.isupper() for ch in w[1:]) or (len(w) > 1 and w.isupper()) else w.lower()
                  for w in _type_words(business_type).split())
     c = city.strip()
+    if c:
+        t = _drop_own_city(t, c)
     if not c:  # online or nationwide business: ask without a place
         return [f"What's the best {t}?",
                 f"Can you recommend a good {t}?",

@@ -94,6 +94,22 @@ def test_questions_drop_we_are_without_an_article():
     assert free_check.questions("Denver", "Weavers")[0] == "What's the best weavers in Denver?"  # not "we"
 
 
+def test_questions_drop_the_city_typed_into_what_you_do():
+    # Before, "Plumber in Denver" with city Denver asked "What's the best plumber in Denver in Denver?"
+    assert free_check.questions("Denver", "Plumber in Denver")[0] == "What's the best plumber in Denver?"
+    assert free_check.questions("Fort Worth, TX", "HVAC company serving Fort Worth")[1] == \
+        "Can you recommend a good HVAC company near Fort Worth, TX?"
+    assert free_check.questions("Fort Worth, TX", "HVAC company in Fort Worth, TX")[0] == \
+        "What's the best HVAC company in Fort Worth, TX?"
+    assert free_check.questions("Austin", "We are a bakery based in Austin.")[2] == "Which bakery in Austin has the best reviews?"
+    assert free_check.questions("Coeur d'Alene", "Dentist near coeur d'alene")[0] == "What's the best dentist in Coeur d'Alene?"
+    # Any other place or phrase stays as typed
+    assert free_check.questions("Denver", "Pizza near the lake")[0] == "What's the best pizza near the lake in Denver?"
+    assert free_check.questions("Austin", "Plumber in Dallas")[0] == "What's the best plumber in dallas in Austin?"
+    assert free_check.questions("Denver", "In Denver")[0] == "What's the best in denver in Denver?"  # nothing left, keep as typed
+    assert free_check.questions("Denver", "Bank of Denver")[0] == "What's the best bank of denver in Denver?"
+
+
 def test_questions_without_a_city_for_online_businesses():
     qs = free_check.questions("", "Olive Oil Shop")
     assert qs == ["What's the best olive oil shop?", "Can you recommend a good olive oil shop?",
