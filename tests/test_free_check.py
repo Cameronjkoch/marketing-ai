@@ -1576,3 +1576,21 @@ def test_mention_found_when_ai_drops_a_leading_the():
     assert not hit("The Kitchen", "Any kitchen remodeler can help.")
     assert not hit("The Denver Dentist", "Ask a Denver dentist about whitening.")
     assert not hit("Theory Coffee", "Coffee is good here.")
+
+
+def test_crawl_priority_pages_when_site_name_holds_a_priority_word(monkeypatch):
+    """The crawl reads About, FAQ, Contact and similar pages first. It looked for those words in the
+    whole address, so for abcservices.com every link held "service", nothing was put first, and a
+    homepage with many gallery or blog links filled the 8 pages before About, FAQ and Contact."""
+    links = [f"/gallery/{i}" for i in range(10)] + ["/about", "/faq", "/contact"]
+    home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
+    fetched = []
+
+    def fake_fetch(url, timeout=15, landed=None):
+        fetched.append(url)
+        return 200, "<html><body>Page</body></html>" if fetched[1:] else home
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    paths = [urlparse(p["url"]).path for p in site_audit.crawl("abcservices.com")]
+    assert len(paths) == 8
+    assert "/about" in paths and "/faq" in paths and "/contact" in paths

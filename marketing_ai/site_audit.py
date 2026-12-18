@@ -541,7 +541,14 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
             continue
         seen.add(page_key(full))
         candidates.append(full)
-    candidates.sort(key=lambda u: not any(w in u.lower() for w in PRIORITY_WORDS))
+    # Look for the words in the page's own path, not the whole address. A business name like
+    # abcservices.com or teamroofing.com holds "service" or "team", so every link matched, the sort
+    # did nothing, and About, FAQ and Contact could fall past the 8 pages read.
+    def is_priority(u):
+        p = urlparse(u)
+        return any(w in f"{p.path}?{p.query}".lower() for w in PRIORITY_WORDS)
+
+    candidates.sort(key=lambda u: not is_priority(u))
 
     for link in candidates[: max_pages - 1]:
         _, page_html = _fetch(link)
