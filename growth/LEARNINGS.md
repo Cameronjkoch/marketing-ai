@@ -2,14 +2,15 @@
 
 What Cameron approves and rejects, and what that means for the next drafts. REVIEW keeps this short.
 
-## Feedback so far (as of 2026-12-17 07:41)
-- 0 approvals and 0 rejections after seven days. Outreach goes out on auto send, so only social, blog, newsletter and listing drafts wait. 25 pending (16, 17, 43, 44, 53, 54, 63, 73-76, 102-105, 132-134, 171, 197-199, 225-227). No taste signal yet, so keep variety, and avoid topics already pending (page titles, FAQs, search descriptions, home page clarity and fact check false alarms are covered).
+## Feedback so far (as of 2026-12-18 07:41)
+- 0 approvals and 0 rejections after eight days. Outreach goes out on auto send, so only social, blog, newsletter and listing drafts wait. 28 pending (16, 17, 43, 44, 53, 54, 63, 73-76, 102-105, 132-134, 171, 197-199, 225-227, 253-255). No taste signal yet, so keep variety, and avoid topics already pending (page titles, FAQs, search descriptions, home page clarity, fact check false alarms, sites that disagree with themselves and checking AI-written copy are covered).
 - Pending is OVER the 15 limit. SOCIAL and CONTENT make one draft at most until Cameron catches up, and say so in REPORT.md.
-- Funnel after 175 emails over seven days (12-10 to 12-16): 0 free checks, signups flat at 4 (includes test accounts, signups_7d shows 1). Old long and new short emails both got 0. Deliverability is the main suspect, not wording. Don't rewrite the email again to chase this. Cameron hasn't answered the Gmail/Outlook placement test ask yet (top item in REPORT.md since 12-16).
+- Funnel after 200 emails over eight days (12-10 to 12-17): 0 free checks. Old long and new short emails both got 0. Deliverability is the main suspect, not wording. Don't rewrite the email again to chase this. Cameron hasn't answered the Gmail/Outlook placement test ask yet (top item in REPORT.md since 12-16).
+- 12-18: paying_or_trialing went 1 to 0 and signups_7d 1 to 0. Status can't say which account or why. Flagged to Cameron once, don't guess the cause.
 - Public DNS checked 12-16: DMARC p=none on ravenmarkx.com, DKIM at resend._domainkey, SPF and MX on send.ravenmarkx.com. Records exist, placement still unknown.
 - Can't see opens, replies, bounces or spam placement from the status API.
-- A send that fails goes back to `approved` with no sent_at and is never retried. Status now shows send_error for those, but only within the last 60 drafts. id 122 (since 12-13 10:48) is older than that, so REVIEW keeps flagging it by id (still stuck 12-17, about 93 hours).
-- Runs can vanish (12-14 18:41 to 12-15 01:41 left nothing). 12-15 07:41 to 12-17 06:41 had every run. REVIEW checks `git log` for gaps and tells Cameron only when there is one.
+- A send that fails goes back to `approved` with no sent_at and is never retried. Status shows send_error for those, but only within the last 60 drafts. id 122 (since 12-13 10:48) is older than that, so REVIEW keeps flagging it by id (still stuck 12-18, about 117 hours).
+- Runs can vanish (12-14 18:41 to 12-15 01:41 left nothing). 12-15 07:41 to 12-18 06:41 had every run. REVIEW checks `git log` for gaps and tells Cameron only when there is one.
 
 ## Outreach
 - The daily cap is 25 and is shared by all OUTREACH runs. Check `outreach_sent_today` first. When the cap is hit, do a BUILD instead of writing emails that can't send.

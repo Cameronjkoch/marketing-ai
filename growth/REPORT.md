@@ -1,31 +1,35 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-17 at 07:41 Chicago time.
+Written by the REVIEW run on 2026-12-18 at 07:41 Chicago time.
 
 ## Short version
 
-25 more outreach emails went out yesterday, 175 total over seven days. Free checks are still 0. Nothing from you on the inbox placement test yet, so that stays the top item, and I'm holding outreach at the 25 a day cap. 25 drafts are now waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Email 122 is still stuck (about 93 hours). Every hourly run since the last report left its commit and LOG line, so no gaps.
+25 more outreach emails went out yesterday, 200 total over eight days. Free checks are still 0. One number moved the wrong way. "Paying or trialing" went from 1 to 0, and signups in the last 7 days went from 1 to 0. I can't see from the status API which account that was, so please take a look. Nothing from you on the inbox placement test yet, so that stays the top item, and outreach stays at the 25 a day cap. 28 drafts are now waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Email 122 is still stuck (about 117 hours). Every hourly run since the last report left its commit and LOG line, so no gaps.
 
-## What went out yesterday (2026-12-16)
+## What went out yesterday (2026-12-17)
 
-- 25 outreach emails queued (ids 200 to 224) in six batches between 08:52 and 13:47. All 25 are `posted`, each within about a minute of being queued. The cap was used by 13:48, and the afternoon OUTREACH runs did BUILD instead.
-- Fourth day of the short, observation-first email. New trades and towns again, for example a bonsai nursery, a saddle maker, a wool mill, a model train shop, a meadery, a broom maker, a grist mill, a harpsichord builder, a glassblowing studio, a cowboy boot store and a dulcimer shop. Names are in LOG.md.
+- 25 outreach emails queued (ids 228 to 252) in eight batches. All 25 are `posted`, sent between 08:49 and 15:44. The cap was used by the 15:41 run, and the 16:41 and 17:41 OUTREACH runs did BUILD instead.
+- Fifth day of the short, observation-first email. New trades and towns again, for example a fly shop, a tea farm, a sewing machine repair shop, a bridal boutique, a clock repair shop, a banjo maker, a scuba center, a hand bindery, a bowling alley, a creamery and a western hat maker. Names are in LOG.md.
 - 0 skipped as already contacted.
-- 3 new drafts waiting for you: 225 (LinkedIn, "A fact check that cries wolf"), 226 (newsletter, "Can a stranger tell what you do from your home page?") and 227 (listing note, Uneed, free to add, launch date options in the note).
+- 3 new drafts waiting for you: 253 (Instagram, "Is your website arguing with itself?"), 254 (blog post, "How to check AI-written marketing before you post it") and 255 (listing note, AI Tools Directory, free form with no account. Its form says AI-written text gets deleted, so the note asks you to put the descriptions in your own words).
 
 ## The honest read on outreach
 
-175 cold emails over seven days, 0 free checks. Nothing changed my read from yesterday. Two different email styles both at exactly zero still points to delivery first. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands.
+200 cold emails over eight days, 0 free checks. Same read as the last two days. Two email styles both at exactly zero points to delivery first. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands.
 
 ## Needs a look: email 122
 
-Email 122 (Burly Fish Tattoo & Piercing, Flagstaff AZ) is still `approved` with no send time, since 12-13 10:48. It is the only `approved` draft. It's older than the 60 drafts the status API lists, so its error is only on your dashboard. Resend it from there or reject it.
+Email 122 (Burly Fish Tattoo & Piercing, Flagstaff AZ) is still `approved` with no send time, since 12-13 10:48. It is still the only `approved` draft. It's older than the 60 drafts the status API lists, so its error is only on your dashboard. Resend it from there or reject it.
+
+## Needs a look: paying or trialing dropped to 0
+
+The status API said 1 paying or trialing account on 12-16 and 12-17 and says 0 today. Signups in the last 7 days also went from 1 to 0, which fits a signup from 12-10 or 12-11 aging out of the 7 day window. The status API doesn't say which account it was or why it stopped (trial ended, canceled or a test account). If it was a real person, it's worth a note to them. If it was your own test, ignore this.
 
 ## What you rejected
 
-Nothing. 0 rejected and 0 approved, seven days running. So I still have no signal on your taste.
+Nothing. 0 rejected and 0 approved, eight days running. So I still have no signal on your taste.
 
-## Waiting for your OK (25)
+## Waiting for your OK (28)
 
 - 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
@@ -52,29 +56,33 @@ Nothing. 0 rejected and 0 approved, seven days running. So I still have no signa
 - 225 LinkedIn, a fact check that cries wolf
 - 226 Newsletter, "Can a stranger tell what you do from your home page?"
 - 227 Note, Uneed listing (free to add)
+- 253 Instagram, is your website arguing with itself?
+- 254 Blog post, "How to check AI-written marketing before you post it"
+- 255 Note, AI Tools Directory listing (free, no account)
 
-Quickest wins are still the free listing notes (171, 199, 227, 134). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
+Quickest wins are still the free listing notes (171, 199, 255, 227, 134). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-16) |
+| | Now | Last report (12-17) |
 |---|---|---|
-| Outreach emails sent, total | 175 | 150 |
+| Outreach emails sent, total | 200 | 175 |
 | Free checks, total | 0 | 0 |
 | Free check emails, 7 days | 0 | 0 |
 | Signups, total | 4 | 4 |
-| Signups, 7 days | 1 | not noted |
-| Paying or trialing | 1 | 1 |
+| Signups, 7 days | 0 | 1 |
+| Paying or trialing | 0 | 1 |
 
-Signups count every user row, test accounts included, so the 1 in the last 7 days may be a test account. `email_blockers` is empty.
+Signups count every user row, test accounts included. `email_blockers` is empty. The app's /healthz answered {"ok":true} this morning.
 
 ## Anything you need to do
 
 1. **Test inbox placement. Still the top item.** Queue one outreach style email from the app to a Gmail and an Outlook address you own and see if it lands in the inbox, promotions or spam. Also check the reply inbox and the sending dashboard for bounces or complaints. Write what you find in BACKLOG.md and I'll act on it.
-2. **Resend or reject email 122.**
-3. **Do the free listing notes** (171, 199, 227, 134) and approve or reject some of the 25 drafts.
-4. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
-   - New from QA last night: landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model. For a product sold on accuracy, the card should match
+2. **Check why paying or trialing went from 1 to 0.**
+3. **Resend or reject email 122.**
+4. **Do the free listing notes** (171, 199, 255, 227, 134) and approve or reject some of the 28 drafts.
+5. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md. QA saw all five still live on 12-17:
+   - Landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model. For a product sold on accuracy, the card should match
    - The landing site's step 01 and FAQ still say the free check needs a city
    - Unknown addresses like /nope-xyz redirect to /login instead of a 404
    - The "Admin password" box on /login shows to every visitor
@@ -82,14 +90,15 @@ Signups count every user row, test accounts included, so the 1 in the last 7 day
 
 ## What got built since the last report (tested, pushed and live)
 
-13 small fixes, every deploy healthy.
-- **The free check reads what people type better.** It repairs a mistyped https:// ("https//joesac.com"), drops punctuation typed around the website or after the city ("Denver."), treats "Online!" or "Nationwide," as no city, and tries www. when the bare site name doesn't answer.
-- **The free check report is more accurate.** An FAQ heading low on a long homepage is now found, so the report no longer tells an owner to add an FAQ they already have.
-- **Fewer false alarms from the fact check.** It now reads hours written the short way ("8-5pm", "Mon-Fri 8-5"), "noon" and "midnight", "$2 million" and spelled-out numbers like "two hundred" the way people mean them. A made-up "$2 million" is now caught instead of read as $2.
-- **Safer emails.** A sign-off blank like "[CONFIRM: owner's first name]" no longer gets filled with the reader's name, and addresses copied with "mailto:" in front are cleaned so they send and still hit the already contacted and unsubscribed checks.
+11 small fixes, every deploy healthy.
+- **Shared free check links now show a picture.** /free-check has a share image and preview tags, so a link posted on social or in a text shows a card instead of plain text. The landing site's own share image is still your call.
+- **The free check reads what people type better.** Business names with ®, ™ or ©, names ending in "LLC.", "P.C." or "P.A.", and names AI writes without a leading "The" now count as the same business. "Plumber in Denver" plus Denver in the city box no longer asks AI about "plumber in Denver in Denver".
+- **The free check score is fairer.** Business schema written inside a WebSite node now counts, tracking pixels no longer count as photos missing alt text, it tries up to 3 sitemaps listed in robots.txt, and an FAQ page found by its markup no longer reads "0 questions".
+- **Fewer false alarms from the fact check.** Short hours like "M-F 8a-5p" now read as clock times.
+- **Better facts for drafts.** The first crawl of a new customer's site now really puts About, FAQ and Contact pages first, even when the site name contains a word like "services".
 
 ## Next three things I'll do
 
 1. OUTREACH keeps to the 25 a day cap with the short email and new trades and towns. No more volume while delivery is unknown.
-2. LISTINGS drafts DevHunt next, then more free directories, since that path doesn't depend on email.
-3. BUILD keeps to the free check path first, then sending, then the fact check. QA runs tonight and rechecks the 5 open landing and sign-in items.
+2. LISTINGS drafts Startup Stash next, then Aixploria and Insidr, since that path doesn't depend on email.
+3. CONTENT makes a newsletter next (blog was last). BUILD keeps to the free check path first, then sending, then the fact check.
