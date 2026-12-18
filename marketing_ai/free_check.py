@@ -117,8 +117,10 @@ NO_PLACE = {"online", "online only", "online store", "online shop", "internet", 
 # "N.A.I.L. — Neeley AI Leadership Club", and phones turn "--" into "—"). Mention matching ignores them.
 # People also paste a name the way their page title shows it ("Joe's AC | Heating & Cooling", and
 # Brand.names() splits on " | ") and write the trade with % or ; ("100% organic bakery").
+# Names copied from a site's own title often carry a trademark sign ("Kwik Kar®", "Dream Dinners™",
+# "© Joe's AC"). Mention matching drops those too, so "Kwik Kar®" still counts when AI writes "Kwik Kar".
 # Still no < > " = @ or other characters that could start markup or a spreadsheet formula.
-_TEXT_RE = re.compile(r"^[\w .,&'/()+!#:?|;%*\u2013\u2014-]+$", re.UNICODE)
+_TEXT_RE = re.compile(r"^[\w .,&'/()+!#:?|;%*\u2013\u2014\u00ae\u2122\u00a9\u2120-]+$", re.UNICODE)
 
 
 def _int_env(name: str, default: int) -> int:

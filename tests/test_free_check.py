@@ -455,6 +455,22 @@ def test_curly_apostrophes_from_phones_are_accepted():
     assert "business name" in err
 
 
+def test_business_names_with_trademark_signs_are_accepted():
+    # People paste their name the way their own site title shows it. "Kwik Kar®" used to get
+    # "Please keep the business name to plain words".
+    for name in ["Kwik Kar\u00ae", "Dream Dinners\u2122", "\u00a9 Joe's AC", "Smile Pros\u2120"]:
+        v, err = free_check.clean_inputs({"url": "a.com", "business_name": name,
+                                          "city": "Denver", "business_type": "auto repair"})
+        assert err == "", name
+        assert v["business_name"] == name
+    # AI answers don't write the sign, and the business still counts as named.
+    assert geo._mentioned(Brand("x", {"name": "Kwik Kar\u00ae", "website": ""}), "Try Kwik Kar on Main.", [])
+    # Markup and formula characters are still refused.
+    _, err = free_check.clean_inputs({"url": "a.com", "business_name": "Kwik Kar\u00ae=1",
+                                      "city": "Denver", "business_type": "auto repair"})
+    assert "business name" in err
+
+
 def test_business_names_with_common_punctuation_are_accepted():
     # Real names like these used to get "Please keep the business name to plain words".
     for name in ["Yo! Sushi", "Joe's Pizza #2", "Smith Dental: Kids", "Why Not? Boutique",
