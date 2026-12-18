@@ -192,8 +192,13 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     if "faqpage" in schema or any(_is_faq_heading(h) for h in a.get("h2", [])) \
             or a.get("homepage_questions", 0) >= 3:
         faq, faq_found = True, "on the homepage"
-    elif fp.get("found") and (fp.get("questions", 0) >= 3 or fp.get("faq_schema")):
+    elif fp.get("found") and fp.get("questions", 0) >= 3:
         faq, faq_found = True, f"{fp['questions']} questions on {fp_path}"
+    elif fp.get("found") and fp.get("faq_schema"):
+        # Counted for its FAQ markup. Its questions can sit in places we don't read as questions
+        # (plain divs), so "0 questions on /faq" next to a check mark read as a contradiction.
+        n = fp.get("questions", 0)
+        faq, faq_found = True, f"FAQ markup on {fp_path}" + (f", {n} question{'s' if n != 1 else ''} read" if n else "")
     elif fp:
         faq, faq_found = False, f"{fp_path} linked but {'no questions found on it' if fp.get('found') else 'it did not load'}"
     else:

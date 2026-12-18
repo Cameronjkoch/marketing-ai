@@ -1432,3 +1432,24 @@ def test_faq_heading_after_the_first_15_h2s_still_counts(monkeypatch):
     assert "Frequently Asked Questions" in a["h2"] and "Contact us" not in a["h2"]
     s = geo.score(free_check._brand(FORM), a, [])
     assert next(x["points"] for x in s["groups"]["Content readiness"]["signals"] if x["label"] == "FAQ content") == 7
+
+
+def test_faq_page_counted_for_its_markup_does_not_say_zero_questions():
+    """An FAQ page with FAQPage markup counts even when its questions sit in plain divs we don't read.
+    The customer home screen showed a check mark next to "0 questions on /faq" (and "1 questions"),
+    which reads as a contradiction. Now it says what was found: the markup."""
+    brand = free_check._brand({"business_name": "Smile Dental", "url": "smiledental.com", "city": "Denver",
+                               "business_type": "dentist"})
+
+    def faq_signal(faq_page):
+        s = geo.score(brand, {**AUDIT, "h2": [], "homepage_questions": 0, "schema_types": [], "faq_page": faq_page}, [])
+        return next(x for x in s["groups"]["Content readiness"]["signals"] if x["label"] == "FAQ content")
+
+    zero = faq_signal({"url": "https://smiledental.com/faq", "found": True, "questions": 0, "faq_schema": True})
+    assert zero["points"] == 7 and zero["measured"] == "FAQ markup on /faq"
+    one = faq_signal({"url": "https://smiledental.com/faq", "found": True, "questions": 1, "faq_schema": True})
+    assert one["points"] == 7 and one["measured"] == "FAQ markup on /faq, 1 question read"
+    many = faq_signal({"url": "https://smiledental.com/faq", "found": True, "questions": 4, "faq_schema": True})
+    assert many["points"] == 7 and many["measured"] == "4 questions on /faq"
+    none = faq_signal({"url": "https://smiledental.com/faq", "found": True, "questions": 1, "faq_schema": False})
+    assert none["points"] == 0 and none["measured"] == "/faq linked but no questions found on it"
