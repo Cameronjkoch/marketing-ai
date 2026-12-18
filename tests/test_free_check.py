@@ -987,6 +987,34 @@ def test_mention_found_without_legal_ending_or_with_and_for_ampersand():
     assert not hit("Smith Plumbing LLC", "Jones Plumbing is good.")
 
 
+def test_mention_found_without_dotted_or_professional_legal_ending():
+    """"Smith Plumbing LLC." (a dot typed after LLC) and the professional endings clinics and law firms
+    use ("Lone Star Law, P.C.", "Bright Smiles Dental PA") kept their ending, so an AI answer naming
+    "Smith Plumbing" or "Lone Star Law" read as "not named" and the owner was listed as missing."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer):
+        return geo._mentioned(Brand("x", {"name": name, "website": "https://example.org", "city": "Denver"}), answer, [])
+
+    assert hit("Smith Plumbing LLC.", "Try Smith Plumbing, they answer fast.")
+    assert hit("Lone Star Law PLLC.", "Lone Star Law handles wills.")
+    assert hit("Hill & Ross LLP.", "Hill and Ross is a good firm.")
+    assert hit("Lone Star Law, P.C.", "Lone Star Law handles wills.")
+    assert hit("Lone Star Law, PC", "Lone Star Law handles wills.")
+    assert hit("Bright Smiles Dental, P.A.", "Bright Smiles Dental is open Saturdays.")
+    assert hit("Bright Smiles Dental P.A.", "Bright Smiles Dental is open Saturdays.")
+    assert hit("Bright Smiles Dental, PA", "Bright Smiles Dental is open Saturdays.")
+    assert hit("Acme Tools Incorporated", "Acme Tools ships fast.")
+    # Still at least two words, so a leftover never matches someone else
+    assert not hit("Smith P.C.", "Smith Plumbing is good.")
+    assert not hit("Denver PA", "The best dentist in Denver is Ace.")
+    # A word that only ends in those letters is not a legal ending
+    assert not hit("Acme Spa", "Acme is a gym.")
+    # A plain "PC" or "PA" with no comma can be part of the name
+    assert not hit("Fix My PC", "Who can fix my roof? Try Ace Roofing.")
+
+
 def test_mention_found_with_or_without_accents():
     """A visitor typing "Café Brazil" was told AI did not name them when the answer said "Cafe Brazil"
     (or the other way round), and their own business was listed as a competitor AI named instead."""

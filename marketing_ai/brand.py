@@ -23,7 +23,11 @@ DEFAULT_BANNED_WORDS = [
 ]
 # Banned verbs are caught in every form ("leveraging", "streamlined", "unlocks"). Before, only the
 # bare word matched, so the forms an AI writer reaches for most passed the style check with no warning.
-LEGAL_END_RE = re.compile(r"(?i)[\s,]+(?:llc|l\.l\.c\.?|inc\.?|corp\.?|ltd\.?|pllc|llp|l\.l\.p\.?)$")
+# A dot typed after the ending ("LLC.") and the professional endings clinics and law firms use
+# ("P.C.", "P.A.") count too, or "Lone Star Law, P.C." never matched an answer naming "Lone Star Law".
+# Plain "PC" and "PA" only count after a comma, so "Fix My PC" never becomes "Fix My".
+LEGAL_END_RE = re.compile(r"(?i)(?:[\s,]+(?:llc|l\.l\.c|inc|incorporated|corp|ltd|pllc|llp|l\.l\.p|p\.c|p\.a)"
+                          r"|\s*,\s*(?:pc|pa))\.?$")
 BANNED_VERBS = {"leverage", "streamline", "delve", "unlock", "empower", "elevate", "revolutionize"}
 # Curly and modifier apostrophes read as a straight one. AI writers and phones type ’, so before,
 # "In today’s world" passed the style check that caught "In today's world".
