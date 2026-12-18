@@ -1555,3 +1555,24 @@ def test_business_schema_inside_website_or_page_node_counts():
     s = geo.score(brand, {**AUDIT, "schema_types": site_audit._schema_types([nested])}, [])
     sig = next(x for x in s["groups"]["Technical setup"]["signals"] if x["label"].startswith("Business schema"))
     assert sig["points"] == sig["max"]
+
+
+def test_mention_found_when_ai_drops_a_leading_the():
+    """Owners type "The Swiss Clock LLC" or "The Pickle Jar", and AI answers often write "Swiss Clock"
+    or "Pickle Jar". The report said "not named" and listed their own business under "Instead it named".
+    A one-word leftover ("The Kitchen") and a leftover that names the town ("The Denver Dentist") don't
+    count, so they can't match ordinary words in an answer."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer):
+        return geo._mentioned(Brand("x", {"name": name, "website": "https://example.org", "city": "Denver, CO"}),
+                              answer, [])
+
+    assert hit("The Swiss Clock LLC", "Try Swiss Clock on O Street.")
+    assert hit("The Pickle Jar", "Pickle Jar has great sandwiches.")
+    assert hit("the smith & sons co", "Smith and Sons Co is well rated.")
+    assert hit("The Pickle Jar", "The Pickle Jar has great sandwiches.")
+    assert not hit("The Kitchen", "Any kitchen remodeler can help.")
+    assert not hit("The Denver Dentist", "Ask a Denver dentist about whitening.")
+    assert not hit("Theory Coffee", "Coffee is good here.")

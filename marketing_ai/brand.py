@@ -87,6 +87,14 @@ class Brand:
                 v = LEGAL_END_RE.sub("", v).strip()
                 if v not in out and len(key(v).split()) >= 2 and key(v) not in places:
                     out.append(v)
+        # AI answers often drop a leading "The" ("The Swiss Clock" is written "Swiss Clock"). Only when
+        # two words are left, so "The Kitchen" never matches every answer saying "kitchen", and never when
+        # what is left names the town, so "The Denver Dentist" can't match "a Denver dentist" in an answer.
+        for n in list(out):
+            v = re.sub(r"(?i)^the\s+", "", n).strip()
+            if v != n and v not in out and len(key(v).split()) >= 2 and \
+                    not any(f" {p} " in f" {key(v)} " for p in places):
+                out.append(v)
         # Read the host only, so an address typed with a tracking tag, a #section or a port
         # ("joesac.com?fbclid=..", "joesac.com:443") still matches AI citing joesac.com.
         site = (self.get("website") or "").strip()
