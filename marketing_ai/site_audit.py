@@ -284,7 +284,32 @@ def _schema_types(blocks: list[str]) -> list[str]:
                 if isinstance(node, dict) and "@type" in node:
                     t = node["@type"]
                     types.extend(_schema_name(x) for x in (t if isinstance(t, list) else [t]))
+                    types.extend(_site_owner_types(node))
     return types
+
+
+# Properties of a WebSite or web page that name the business the site belongs to (schema.org:
+# publisher is an Organization or Person, about and mainEntity are any Thing).
+_OWNER_PROPS = ("publisher", "about", "mainEntity")
+
+
+def _site_owner_types(node: dict) -> list[str]:
+    """Types written inside a WebSite or web page node instead of beside it, like
+    {"@type": "WebSite", "publisher": {"@type": "Dentist", ...}}. That is valid schema.org, and the
+    owner was told to add business details they already have. Only these site-level nodes are read,
+    so an article's publisher or a product's brand (another company) never counts as the business."""
+    t = node.get("@type")
+    names = [_schema_name(x) for x in (t if isinstance(t, list) else [t]) if isinstance(x, str)]
+    if not any(n == "WebSite" or n.endswith("Page") for n in names):
+        return []
+    found = []
+    for prop in _OWNER_PROPS:
+        value = node.get(prop)
+        for inner in value if isinstance(value, list) else [value]:
+            if isinstance(inner, dict) and "@type" in inner:
+                it = inner["@type"]
+                found.extend(_schema_name(x) for x in (it if isinstance(it, list) else [it]))
+    return found
 
 
 def _page_schema_types(p: "_PageParser") -> list[str]:

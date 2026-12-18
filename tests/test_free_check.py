@@ -1453,3 +1453,28 @@ def test_faq_page_counted_for_its_markup_does_not_say_zero_questions():
     assert many["points"] == 7 and many["measured"] == "4 questions on /faq"
     none = faq_signal({"url": "https://smiledental.com/faq", "found": True, "questions": 1, "faq_schema": False})
     assert none["points"] == 0 and none["measured"] == "/faq linked but no questions found on it"
+
+
+def test_business_schema_inside_website_or_page_node_counts():
+    """A business written inside a WebSite's publisher or a page's about or mainEntity is valid
+    schema.org. Before, only the outer type was read, so the owner lost the Business schema points and
+    was told to add business details they already have."""
+    nested = ('{"@context": "https://schema.org", "@type": "WebSite", "name": "Smile Dental",'
+              ' "publisher": {"@type": "Dentist", "name": "Smile Dental"}}')
+    assert site_audit._schema_types([nested]) == ["WebSite", "Dentist"]
+    page = '{"@graph": [{"@type": "WebPage", "about": [{"@type": ["Plumber"]}], "mainEntity": {"@type": "https://schema.org/Bakery"}}]}'
+    assert site_audit._schema_types([page]) == ["WebPage", "Plumber", "Bakery"]
+    assert site_audit._schema_types(['{"@type": "AboutPage", "mainEntity": {"@type": "Organization"}}']) == \
+        ["AboutPage", "Organization"]
+    # Another company inside an article or product is not the site's business.
+    assert site_audit._schema_types(['{"@type": "Article", "publisher": {"@type": "NewsMediaOrganization"}}']) == ["Article"]
+    assert site_audit._schema_types(['{"@type": "Product", "brand": {"@type": "Organization"}}']) == ["Product"]
+    # Odd values never crash.
+    assert site_audit._schema_types(['{"@type": "WebSite", "publisher": "Smile Dental", "about": [null, 3]}']) == ["WebSite"]
+    assert site_audit._schema_types(['{"@type": 5, "publisher": {"@type": "Dentist"}}']) == [5]
+
+    brand = free_check._brand({"business_name": "Smile Dental", "url": "smiledental.com", "city": "Denver",
+                               "business_type": "dentist"})
+    s = geo.score(brand, {**AUDIT, "schema_types": site_audit._schema_types([nested])}, [])
+    sig = next(x for x in s["groups"]["Technical setup"]["signals"] if x["label"].startswith("Business schema"))
+    assert sig["points"] == sig["max"]
