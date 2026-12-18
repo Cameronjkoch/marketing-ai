@@ -1221,7 +1221,10 @@ def _free_page(**kw):
     kw.setdefault("error", "")
     kw.setdefault("values", {})
     # Stable public address for the share preview (og:url) and canonical link
-    kw.setdefault("page_url", (config.PUBLIC_URL or request.host_url.rstrip("/")) + "/free-check")
+    base = config.PUBLIC_URL or request.host_url.rstrip("/")
+    kw.setdefault("page_url", base + "/free-check")
+    # Picture for link previews (LinkedIn, iMessage, Slack). Served from /static, which is public.
+    kw.setdefault("share_image", base + url_for("static", filename="share.png"))
     return render_template("free_check.html", bare=True, **kw)
 
 

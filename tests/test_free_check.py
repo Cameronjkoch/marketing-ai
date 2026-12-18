@@ -411,6 +411,27 @@ def test_free_check_page_has_share_preview_and_canonical_tags(env, monkeypatch):
     assert 'name="robots" content="noindex"' in report and "og:url" not in report and "canonical" not in report
 
 
+def test_free_check_share_preview_has_a_public_image(env, monkeypatch):
+    # Shared links to the free check showed text only. Now they carry a 1200x630 picture.
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
+    html = env["c"].get("/free-check").get_data(as_text=True)
+    img = "https://app.ravenmarkx.com/static/share.png"
+    assert f'<meta property="og:image" content="{img}">' in html
+    assert '<meta property="og:image:width" content="1200">' in html
+    assert '<meta property="og:image:height" content="630">' in html
+    assert f'<meta name="twitter:image" content="{img}">' in html
+    assert '<meta name="twitter:card" content="summary_large_image">' in html
+    # A stranger with no sign-in gets the picture itself, not a redirect to the login page
+    r = env["c"].get("/static/share.png")
+    assert r.status_code == 200 and r.mimetype == "image/png"
+    assert r.data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert int.from_bytes(r.data[16:20], "big") == 1200 and int.from_bytes(r.data[20:24], "big") == 630
+    r.close()
+    # Private report pages still get no share tags
+    report = env["c"].get(start(env["c"])).get_data(as_text=True)
+    assert "og:image" not in report and "twitter:image" not in report
+
+
 def test_free_check_search_and_share_text_fits_online_sellers(env):
     # The city box is optional ("skip if you sell online"), so the search snippet and link
     # preview must not say the check is only about "customers in your city".
