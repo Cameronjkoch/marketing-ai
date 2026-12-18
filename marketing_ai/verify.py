@@ -47,9 +47,10 @@ RANGE_START_RE = re.compile(
 # Hours written the short way, with a or p on each end: "M-F 8a-5p", "Sat 9:30a - 2p", "7A-6P". Before, "8a"
 # and "5p" were read as the plain numbers 8 and 5, so a draft with the owner's own hours ("8am-5pm") got a
 # false "numbers not in the facts" warning. Only a range counts, so "Suite 8A" or "Route 9A" stays a number.
+# A dot after the a or p ("8a.-5p.", "9:30a. - 2p.") is allowed too. Before, the dot stopped the match.
 SHORT_AMPM_RANGE_RE = re.compile(
-    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?\s?([ap])(\.?\s?m\b\.?|\b)"
-    r"\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\s?([ap])(\.?\s?m\b\.?|\b)",
+    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?\s?([ap])(?:(\.?\s?m\b\.?)|\b\.?)"
+    r"\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\s?([ap])(?:(\.?\s?m\b\.?)|\b\.?)",
     re.IGNORECASE,
 )
 # Business hours written with no am or pm at all: "Mon-Fri 8-5", "Sat 10 to 2", "7:30-4:30". The end
