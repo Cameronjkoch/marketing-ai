@@ -235,6 +235,25 @@ def _drop_own_city(type_words: str, city: str) -> str:
     return type_words
 
 
+# "What you do" is often typed as a plural ("Plumbers", "We are dentists", "Roofing contractors"), and the
+# singular templates read "Can you recommend a good plumbers near Denver?" in the report and to AI. Words
+# that end in s but aren't plurals (glass, business, bus, tennis, logistics, news) keep the singular wording.
+_NOT_PLURAL = {"gas", "canvas", "news", "series", "species", "christmas", "atlas", "lens", "chaos", "sales",
+               "yes", "this", "his", "plus"}
+
+
+def _is_plural(type_words: str) -> bool:
+    # Only the trade counts, not a place or phrase after it ("Plumber in Dallas", "Bank of Texas")
+    m = _TYPE_PLACE_RE.search(type_words)
+    trade = re.split(r"\s+of\s+", type_words[:m.start()] if m and m.start() else type_words, maxsplit=1)[0]
+    words = re.findall(r"[a-z']+", trade.lower())
+    if not words:
+        return False
+    last = words[-1]
+    return len(last) > 3 and last.endswith("s") and not last.endswith(("ss", "us", "is", "ics", "'s")) \
+        and last not in _NOT_PLURAL
+
+
 def questions(city: str, business_type: str) -> list[str]:
     """Three questions a customer might type into ChatGPT. Templates, so they cost nothing to make."""
     # Lowercase for a natural sentence, but keep acronyms (AI, AC, HVAC) and brand spellings with a
@@ -244,6 +263,14 @@ def questions(city: str, business_type: str) -> list[str]:
     c = city.strip()
     if c:
         t = _drop_own_city(t, c)
+    if _is_plural(t):
+        if not c:
+            return [f"What are the best {t}?",
+                    f"Can you recommend good {t}?",
+                    f"Which {t} have the best reviews?"]
+        return [f"What are the best {t} in {c}?",
+                f"Can you recommend good {t} near {c}?",
+                f"Which {t} in {c} have the best reviews?"]
     if not c:  # online or nationwide business: ask without a place
         return [f"What's the best {t}?",
                 f"Can you recommend a good {t}?",

@@ -86,12 +86,33 @@ def test_questions_drop_sentence_words_before_the_business_type():
 
 def test_questions_drop_we_are_without_an_article():
     # Before, "We are plumbers" kept the sentence words: "What's the best we are plumbers in Denver?"
-    assert free_check.questions("Denver", "We are plumbers")[0] == "What's the best plumbers in Denver?"
+    assert free_check.questions("Denver", "We are plumbers")[0] == "What are the best plumbers in Denver?"
     assert free_check.questions("Denver", "I'm photographer")[0] == "What's the best photographer in Denver?"
     assert free_check.questions("", "We run catering.")[0] == "What's the best catering?"
     assert free_check.questions("Austin", "we own the bakery")[0] == "What's the best bakery in Austin?"
     assert free_check.questions("Denver", "We are")[0] == "What's the best we are in Denver?"  # nothing left, keep as typed
-    assert free_check.questions("Denver", "Weavers")[0] == "What's the best weavers in Denver?"  # not "we"
+    assert free_check.questions("Denver", "Weavers")[0] == "What are the best weavers in Denver?"  # not "we"
+
+
+def test_questions_read_right_for_a_plural_business_type():
+    # Before, "Plumbers" asked "Can you recommend a good plumbers near Denver?" and "Which plumbers ... has"
+    assert free_check.questions("Denver", "Plumbers") == [
+        "What are the best plumbers in Denver?", "Can you recommend good plumbers near Denver?",
+        "Which plumbers in Denver have the best reviews?"]
+    assert free_check.questions("", "Coffee roasters.") == [
+        "What are the best coffee roasters?", "Can you recommend good coffee roasters?",
+        "Which coffee roasters have the best reviews?"]
+    assert free_check.questions("Austin", "We are dentists")[1] == "Can you recommend good dentists near Austin?"
+    assert free_check.questions("Denver", "HVAC services")[2] == "Which HVAC services in Denver have the best reviews?"
+    assert free_check.questions("Denver", "Roofers in Denver")[0] == "What are the best roofers in Denver?"
+    # Words ending in s that aren't plurals keep the singular wording
+    for typed in ("Glass shop", "Stained glass", "Fitness", "Tennis", "Logistics", "Party bus", "Local news",
+                  "Gas", "Joe's", "Moving and storage"):
+        assert free_check.questions("Denver", typed)[0].startswith("What's the best "), typed
+    assert free_check.questions("Denver", "Dentist")[1] == "Can you recommend a good dentist near Denver?"
+    assert free_check.questions("Austin", "Plumber in Dallas")[0].startswith("What's the best plumber")  # a town, not the trade
+    assert free_check.questions("Denver", "Bank of Texas")[0].startswith("What's the best bank")
+    assert free_check.questions("Austin", "Movers near the lakes")[0].startswith("What are the best movers")
 
 
 def test_questions_drop_the_city_typed_into_what_you_do():
