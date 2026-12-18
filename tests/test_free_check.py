@@ -690,6 +690,23 @@ def test_images_inside_noscript_do_not_count_toward_alt_text():
     assert (p.images, p.images_missing_alt) == (1, 1)
 
 
+def test_tracking_pixels_and_decorative_images_do_not_count_toward_alt_text():
+    # 5 described photos plus a 1x1 ad pixel outside <noscript> and an icon marked aria-hidden.
+    # Counting them made it 2 of 7 missing (over 10%), so the owner lost the "Image alt text"
+    # points and was told to describe photos that already are.
+    html = ("<html><body>" + "".join(f'<img src="/{i}.jpg" alt="Our crew on job {i}">' for i in range(5))
+            + '<img height="1" width="1" style="border-style:none;" src="https://ads.example.com/px?id=1">'
+            + '<img src="/arrow.svg" aria-hidden="true"><img src="/line.png" role="presentation">'
+            + '<img src="/dot.gif" width="0" height="0px"></body></html>')
+    p = site_audit._PageParser()
+    p.feed(html)
+    assert (p.images, p.images_missing_alt) == (5, 0)
+    # Real photos with no alt still count, including small ones and ones sized only one way
+    p = site_audit._PageParser()
+    p.feed('<img src="/a.jpg" width="1"><img src="/b.jpg" width="40" height="40"><img src="/c.jpg" aria-hidden="false">')
+    assert (p.images, p.images_missing_alt) == (3, 3)
+
+
 def test_template_and_dropdown_text_does_not_count_as_page_words():
     # A contact form's state list (50 options) and a hidden cart drawer in <template> were read as
     # homepage words, so a page with a few real words looked far fuller ("Enough text" points)

@@ -123,6 +123,15 @@ _INLINE_TAGS = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "
                 "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var"}
 
 
+def _is_pixel(attrs: dict) -> bool:
+    """True for an <img> sized 1x1 or smaller by its width and height attributes (a tracking pixel)."""
+    def size(v):
+        m = re.match(r"\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$", v or "")
+        return float(m.group(1)) if m else None
+    w, h = size(attrs.get("width")), size(attrs.get("height"))
+    return w is not None and h is not None and w <= 1 and h <= 1
+
+
 class _PageParser(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -191,6 +200,13 @@ class _PageParser(HTMLParser):
             # visitors see, so it mustn't count toward "Image alt text".
             # An <img> inside <template> is never shown until a script copies it out.
             if any(t in ("noscript", "template") for t, _ in self._stack[:-1]):
+                return
+            # A 1x1 tracking pixel (some ad and analytics snippets put one outside <noscript>) isn't
+            # a photo, and an image marked aria-hidden, role="presentation" or role="none" is declared
+            # decorative, which accessibility checkers accept without alt text. Neither is a photo
+            # the owner should be told to describe.
+            if _is_pixel(a) or (a.get("aria-hidden") or "").strip().lower() == "true" \
+                    or (a.get("role") or "").strip().lower() in ("presentation", "none"):
                 return
             self.images += 1
             if not (a.get("alt") or "").strip():
