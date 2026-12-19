@@ -698,6 +698,13 @@ def run_due_autopilot(now: datetime | None = None) -> int:
     return done
 
 
+def _next_autopilot(now: datetime | None = None) -> datetime:
+    """When the weekly autopilot next writes a batch, the next Monday 7am. Before, the owner's home screen said
+    "Every Monday morning we write your new posts" but showed a week after their last batch as the next one,
+    so a first batch made on a Thursday read "Your next batch: Thursday" while it was really written Monday."""
+    return tracking.last_slot(AUTOPILOT_WEEKDAY, AUTOPILOT_HOUR, now or datetime.now()) + timedelta(days=7)
+
+
 def _default_when() -> str:
     t = (datetime.now() + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     return t.isoformat(timespec="minutes")
@@ -1144,6 +1151,7 @@ def client(slug: str):
         voice=b.voice(),
         runs=store.list_runs(slug),
         next_run=_next_allowed(store.list_runs(slug, limit=1)[0]["created_at"] if store.list_runs(slug, limit=1) else None, RUN_EVERY),
+        next_batch=_next_autopilot(),
         pending=len(store.list_drafts(client=slug, status="pending")) if g.admin else week_todo_count(slug),
         sender=mailer.sender(b), smtp=mailer.smtp_settings(),
         track=tracking.settings(b), track_cost=tracking.estimate(b), days=tracking.DAYS,

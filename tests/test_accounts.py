@@ -573,6 +573,30 @@ def test_home_score_change_date_in_plain_words(env):
     assert "Up <b>12</b>" in page
 
 
+def test_home_next_batch_is_the_monday_autopilot(env):
+    """Home said "Every Monday morning we write your new posts" but showed the next batch as a week after
+    the last one, so a batch made on a Thursday read "Your next batch: Thursday" while autopilot wrote it Monday."""
+    from datetime import datetime, timedelta
+    f = dashboard_mod._next_autopilot
+    assert f(datetime(2030, 1, 3, 15, 0)) == datetime(2030, 1, 7, 7, 0)    # Thursday -> next Monday 7am
+    assert f(datetime(2030, 1, 7, 6, 59)) == datetime(2030, 1, 7, 7, 0)    # Monday before 7am -> that morning
+    assert f(datetime(2030, 1, 7, 9, 0)) == datetime(2030, 1, 14, 7, 0)    # Monday after 7am -> next week
+    a = env["as"](env["alice"])
+    for d in store.list_drafts(client="alpha"):
+        store.update(d["id"], status="posted")
+    store.add_run("r-recent", ["alpha"], ["content"], 0, [], {"cost_usd": 0})
+    last = datetime.now() - timedelta(days=1)
+    with store.connect() as conn:
+        conn.execute("UPDATE runs SET created_at = ? WHERE run_id = 'r-recent'", (last.isoformat(timespec="seconds"),))
+    page = a.get("/client/alpha").get_data(as_text=True)
+    nxt = f()
+    assert "all caught up" in page
+    assert f"Your next batch: <b>Monday, {nxt:%B} {nxt.day}</b>" in page
+    old = last + timedelta(days=7)
+    if old.date() != nxt.date():
+        assert f"{old:%A, %B} {old.day}" not in page
+
+
 def test_scheduled_page_day_headings_in_plain_words(env):
     """The scheduled page grouped sends under a raw "2030-01-02" heading."""
     c = env["as"](env["alice"])
