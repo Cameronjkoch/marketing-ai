@@ -53,7 +53,7 @@
 {% if days %}
   {% for day, items in days.items() %}
   <div class="day">
-    <div class="day-head"><h2>{{ day }}</h2>{% if day == today %}<span class="today">Today</span>{% elif day < today %}<span class="today">Overdue</span>{% endif %}
+    <div class="day-head"><h2>{{ day|plain_when(False) if day else 'No send time' }}</h2>{% if day == today %}<span class="today">Today</span>{% elif day < today %}<span class="today">Overdue</span>{% endif %}
       <span class="mono xs muted">{{ items|length }}</span></div>
     <section class="card list">
       {% for d in items %}

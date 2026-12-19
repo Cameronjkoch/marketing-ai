@@ -571,3 +571,13 @@ def test_home_score_change_date_in_plain_words(env):
     page = a.get("/client/alpha").get_data(as_text=True)
     assert "since Wed, Jan 2, 2030." in page and "since 2030-01-02" not in page
     assert "Up <b>12</b>" in page
+
+
+def test_scheduled_page_day_headings_in_plain_words(env):
+    """The scheduled page grouped sends under a raw "2030-01-02" heading."""
+    c = env["as"](env["alice"])
+    store.update(env["ids"]["alpha"], status="approved")
+    store.schedule(env["ids"]["alpha"], "2030-01-02T09:00")
+    page = c.get("/scheduled").get_data(as_text=True)
+    assert "<h2>Wed, Jan 2, 2030</h2>" in page and "<h2>2030-01-02</h2>" not in page
+    assert "Overdue" not in page
