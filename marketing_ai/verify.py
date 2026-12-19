@@ -216,6 +216,46 @@ def _run_values(run: str) -> set[int]:
     return out | {total + current}
 
 
+def _run_total(run: str) -> int:
+    """The whole value of a run of number words: 250 for "two hundred and fifty", 1500 for "fifteen hundred"."""
+    total = current = 0
+    for w in re.findall(r"[a-z]+", run.lower()):
+        if w == "and":
+            continue
+        if w == "hundred":
+            current = (current or 1) * 100
+        elif w in ("thousand", "million"):
+            total += (current or 1) * (1000 if w == "thousand" else 10**6)
+            current = 0
+        else:
+            current += WORD_NUMBERS[w]
+    return total + current
+
+
+def _draft_word_numbers(text: str) -> list[tuple[str, str]]:
+    """(as written, value) for each number a draft spells out: "thirty years" gives ("thirty", "30"),
+    "two hundred reviews" gives ("two hundred", "200"). Before, a draft's numbers were only read in
+    digits, so a made-up "Over thirty years" or "fifteen percent off" passed the number check with no
+    warning while the same claim written "30 years" or "15%" was flagged."""
+    # A scale word after digits ("2 thousand", "$1.5 million") belongs to that number, read with the digits.
+    text = re.sub(r"(?<=\d)(\s?)(hundred|thousand|million|billion)\b",
+                  lambda m: m.group(1) + " " * len(m.group(2)), text, flags=re.IGNORECASE)
+    out, taken = [], []
+    for m in NUMBER_RUN_RE.finditer(text):
+        if set(re.findall(r"[a-z]+", m.group(0).lower())) & _SCALE_WORDS:
+            out.append((m.group(0), str(_run_total(m.group(0)))))
+            taken.append(m.span())
+    for m in WORD_NUMBER_RE.finditer(text):
+        if any(a <= m.start() < b for a, b in taken):
+            continue
+        if m.group(1):
+            value = WORD_NUMBERS[m.group(1).lower()] + (WORD_NUMBERS[m.group(2).lower()] if m.group(2) else 0)
+        else:
+            value = WORD_NUMBERS[m.group(3).lower()]
+        out.append((m.group(0), str(value)))
+    return out
+
+
 def _word_numbers(text: str) -> set[str]:
     """Numbers the facts spell out ("seven days a week", "twenty-five years", "a hundred jobs"), as
     digits. Before, only digits were read, so a site saying "Open seven days a week" didn't back a
@@ -244,11 +284,18 @@ CLOCK_WORD_RE = re.compile(r"\b(%s)\b" % "|".join(CLOCK_WORDS), re.IGNORECASE)
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
     known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text) \
         | {CLOCK_WORDS[w.lower()] for w in CLOCK_WORD_RE.findall(facts_text)}
-    found = []
+    found, flagged = [], set()
     for m, n in _numbers(text):
         ok = _time_ok(n, known) if n.startswith("t") else (n in known or n in HARMLESS)
         if n and not ok and m.strip() not in found:
             found.append(m.strip())
+            flagged.add(n)
+    # Numbers the draft spells out are checked too. One already flagged in digits ("7 days, seven
+    # days a week") is listed once.
+    for m, n in _draft_word_numbers(text):
+        if n not in known and n not in HARMLESS and n not in flagged:
+            found.append(m)
+            flagged.add(n)
     return found
 
 

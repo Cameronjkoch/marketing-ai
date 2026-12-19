@@ -214,3 +214,21 @@ def test_short_am_pm_hours_range_with_dots_is_read_as_times():
     assert unsupported_numbers("Open 7am-5pm", "Hours: M-F 8a.-5p.") == ["7am"]
     # A dotted letter outside an hours range is still a number ("Suite 8A." stays 8)
     assert unsupported_numbers("Visit us at 8am", "Suite 8A.") == ["8am"]
+
+
+def test_numbers_a_draft_spells_out_are_checked():
+    """Before, only digits in a draft were read, so a made-up "Over thirty years" or "fifteen percent
+    off" passed the number check while "30 years" or "15%" was flagged."""
+    facts = "Family owned for over 20 years. 10% off for seniors. Open seven days a week. Over two hundred reviews."
+    assert unsupported_numbers("Over thirty years of experience", facts) == ["thirty"]
+    assert unsupported_numbers("Get Fifteen percent off today", facts) == ["Fifteen"]
+    assert unsupported_numbers("Twenty-five years in business", facts) == ["Twenty-five"]
+    assert unsupported_numbers("Three hundred happy reviews", facts) == ["Three hundred"]
+    # Spelled-out numbers the site backs, in words or digits, still pass, and small ones stay harmless.
+    assert unsupported_numbers("Over twenty years, ten percent off for seniors", facts) == []
+    assert unsupported_numbers("Open 7 days, seven days a week", facts) == []
+    assert unsupported_numbers("Two hundred reviews and counting", facts) == []
+    assert unsupported_numbers("One or two visits is all it takes", facts) == []
+    # The same number in digits and words is listed once, and a scale word after digits stays with them.
+    assert unsupported_numbers("Open 7 days, seven days a week", "Open 6 days") == ["7"]
+    assert unsupported_numbers("Over 2 thousand homes", "300 homes") == ["2 thousand"]
