@@ -24,12 +24,14 @@
   <div class="lead">
     <div class="label">Publishing</div>
     <h1 style="margin-top:6px">{{ 'Calendar' if solo else 'Scheduled' }}</h1>
-    <p>Approved drafts with a send time. Emails go out on their own while the dashboard is running. Social posts show as due, and you post them yourself until auto-posting is connected.</p>
+    {% if solo %}<p>Everything you said OK to, by the day it goes out. Emails send on their own. Posts show up here when it's time, and you post them yourself.</p>
+    {% else %}<p>Approved drafts with a send time. Emails go out on their own while the dashboard is running. Social posts show as due, and you post them yourself until auto-posting is connected.</p>{% endif %}
   </div>
   <a class="btn" href="{{ url_for('index', status='approved') }}">{{ icon('inbox', 15) }} Approved, not scheduled</a>
 </header>
 
-{% if smtp.dry_run %}
+{% if solo %}{# owners never see mail server settings #}
+{% elif smtp.dry_run %}
 <div class="mode-banner">{{ icon('alert') }}<div><b>Dry run is on.</b> Emails are saved as files in <code>data/outbox</code> instead of sent, so you can open and check them.
   To send for real, add your SMTP details to <code>.env</code> and set <code>EMAIL_DRY_RUN=0</code>, then restart.</div></div>
 {% else %}
@@ -39,7 +41,7 @@
 {% if failed %}
 <section class="card list" style="border-color:var(--bad-line)">
   <div class="card-head" style="padding:16px 16px 0"><span class="tile bad" style="background:var(--bad-soft);color:var(--bad)">{{ icon('alert') }}</span>
-    <div><h2>Didn't go out</h2><div class="xs muted">Fix the reason, then schedule again from the review queue</div></div></div>
+    <div><h2>Didn't go out</h2><div class="xs muted">Fix the reason, then schedule again from {{ 'This week' if solo else 'the review queue' }}</div></div></div>
   {% for d in failed %}
   <div class="row">
     <span class="time soft">—</span><span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
@@ -80,7 +82,7 @@
 <div class="card empty">
   <div class="tile plain">{{ icon('clock', 20) }}</div>
   <h2>Nothing scheduled</h2>
-  <p class="small" style="margin:0">Approve a draft in the review queue, then pick a time in its Schedule box.</p>
+  <p class="small" style="margin:0">{% if solo %}Things you OK on <a href="{{ url_for('week') }}">This week</a> show up here once they have a send time.{% else %}Approve a draft in the review queue, then pick a time in its Schedule box.{% endif %}</p>
 </div>
 {% endif %}
 

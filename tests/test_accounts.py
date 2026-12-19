@@ -581,3 +581,14 @@ def test_scheduled_page_day_headings_in_plain_words(env):
     page = c.get("/scheduled").get_data(as_text=True)
     assert "<h2>Wed, Jan 2, 2030</h2>" in page and "<h2>2030-01-02</h2>" not in page
     assert "Overdue" not in page
+
+
+def test_scheduled_page_hides_mail_server_setup_from_owners(env):
+    """Owners on the Calendar page saw "add your SMTP details to .env and set EMAIL_DRY_RUN=0"
+    or the mail server's host name. That is setup text for the operator, not for customers."""
+    owner = _visible_text(env["as"](env["alice"]).get("/scheduled").get_data(as_text=True))
+    for word in ("SMTP", ".env", "EMAIL_DRY_RUN", "Dry run is on", "Live sending is on", "review queue", "drafts"):
+        assert word not in owner, word
+    assert "Things you OK on" in owner
+    admin = env["as"](env["boss"]).get("/scheduled").get_data(as_text=True)
+    assert "Dry run is on" in admin or "Live sending is on" in admin
