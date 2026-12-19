@@ -92,7 +92,7 @@
   <section class="card list">
     {% for d in sent %}
     <div class="row">
-      <span class="time soft">{{ (d.sent_at or '')[5:10] }}</span>
+      <span class="time soft"{% if d.sent_at %} title="{{ d.sent_at|plain_when(False) }}"{% endif %}>{{ d.sent_at|short_day if d.sent_at else '' }}</span>
       <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
       <div class="t"><b>{{ d.title }}</b>
         <span>{% if not solo %}{{ d.client }} ·{% endif %}

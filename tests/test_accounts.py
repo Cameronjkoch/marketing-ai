@@ -592,3 +592,15 @@ def test_scheduled_page_hides_mail_server_setup_from_owners(env):
     assert "Things you OK on" in owner
     admin = env["as"](env["boss"]).get("/scheduled").get_data(as_text=True)
     assert "Dry run is on" in admin or "Live sending is on" in admin
+
+
+def test_scheduled_page_sent_list_date_in_plain_words(env):
+    """The Calendar page's "Recently sent or posted" list showed owners a bare "01-03"."""
+    a = env["as"](env["alice"])
+    store.update(env["ids"]["alpha"], status="posted")
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET sent_at = ? WHERE id = ?", ("2030-01-03T10:15:00", env["ids"]["alpha"]))
+    page = a.get("/scheduled").get_data(as_text=True)
+    assert "Recently sent or posted" in page
+    assert ">Jan 3</span>" in page and ">01-03<" not in page
+    assert 'title="Thu, Jan 3, 2030"' in page

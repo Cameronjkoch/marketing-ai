@@ -842,6 +842,17 @@ def _plain_when(iso, with_time: bool = True) -> str:
     return f"{day} at {t.hour % 12 or 12}:{t:%M} {'AM' if t.hour < 12 else 'PM'}"
 
 
+@app.template_filter("short_day")
+def _short_day(iso) -> str:
+    """A saved time like "2026-12-18T10:15" as a short "Dec 18", for the narrow date column on the
+    Calendar page's sent list. Before, owners saw "12-18". Anything unreadable is shown as saved."""
+    try:
+        t = datetime.fromisoformat(str(iso or "").strip()[:19])
+    except ValueError:
+        return str(iso or "")
+    return f"{t:%b} {t.day}"
+
+
 @app.template_filter("blanks_marked")
 def _blanks_marked(text: str):
     """Escape the text and highlight every [CONFIRM: ...] blank, so owners see what's missing."""
