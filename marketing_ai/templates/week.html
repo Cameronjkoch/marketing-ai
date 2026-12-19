@@ -206,7 +206,7 @@
 {% for d in sending %}
 <div class="row" id="d{{ d.id }}">
   <span class="tile ads">{{ icon('send', 16) }}</span>
-  <div class="grow"><b>{{ d.title }}</b><small>{{ 'Sending now' if d.status == 'sending' else 'Goes out ' ~ d.scheduled_for.replace('T', ' at ') }}</small></div>
+  <div class="grow"><b>{{ d.title }}</b><small>{{ 'Sending now' if d.status == 'sending' else 'Goes out ' ~ d.scheduled_for|plain_when }}</small></div>
   {% if d.status == 'scheduled' %}<form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="btn ghost" name="action" value="undo">Don't send</button></form>{% endif %}
 </div>
 {% endfor %}
@@ -217,7 +217,7 @@
 {% for d in done %}
 <div class="row">
   <span class="tile green">{{ icon('check', 16) }}</span>
-  <div class="grow"><b>{{ d.title }}</b><small>{{ 'Emailed' if d.group == 'email' else ('Posted' if d.group == 'social' else 'Fixed') }}{% if d.sent_at %} {{ d.sent_at[:10] }}{% endif %}</small></div>
+  <div class="grow"><b>{{ d.title }}</b><small>{{ 'Emailed' if d.group == 'email' else ('Posted' if d.group == 'social' else 'Fixed') }}{% if d.sent_at %} {{ d.sent_at|plain_when(False) }}{% endif %}</small></div>
   {% if d.group != 'email' %}<form method="post" action="{{ url_for('week_action', draft_id=d.id) }}"><button class="mini" name="action" value="undo" style="background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline">Undo</button></form>{% endif %}
 </div>
 {% endfor %}

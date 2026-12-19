@@ -534,3 +534,27 @@ def test_leftover_test_plan_is_cleared(env, monkeypatch):
     env["as"](env["alice"]).post("/billing/portal")
     u = accounts.get_user(env["alice"]["id"])
     assert not u["stripe_customer_id"] and not u["subscription_id"] and u["subscription_status"] == ""
+
+
+def test_week_screen_shows_send_times_in_plain_words(env):
+    """The owner's week screen read "Goes out 2030-01-02 at 09:00" and "Emailed 2030-01-03"."""
+    f = dashboard_mod._plain_when
+    assert f("2030-01-02T09:00") == "Wed, Jan 2, 2030 at 9:00 AM"
+    assert f("2030-01-02T00:05") == "Wed, Jan 2, 2030 at 12:05 AM"
+    assert f("2030-01-02T13:30:00") == "Wed, Jan 2, 2030 at 1:30 PM"
+    assert f("2030-01-03T12:00:00.123456", False) == "Thu, Jan 3, 2030"
+    this_year = dashboard_mod.datetime.now().year
+    assert f(f"{this_year}-06-05T12:00") == f"{dashboard_mod.datetime(this_year, 6, 5):%a}, Jun 5 at 12:00 PM"
+    assert f("soon") == "soon" and f(None) == ""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r9", [{"kind": "newsletter", "title": "Winter news", "body": "Hi {first_name}"},
+                                                {"kind": "newsletter", "title": "Fall recap", "body": "Hi {first_name}"}])
+    ids = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    store.update(ids["Winter news"], status="approved")
+    store.schedule(ids["Winter news"], "2030-01-02T09:00")
+    store.update(ids["Fall recap"], status="posted")
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET sent_at = ? WHERE id = ?", ("2030-01-03T10:15:00", ids["Fall recap"]))
+    page = a.get("/week").get_data(as_text=True)
+    assert "Goes out Wed, Jan 2, 2030 at 9:00 AM" in page and "2030-01-02 at 09:00" not in page
+    assert "Emailed Thu, Jan 3, 2030" in page and "2030-01-03" not in page

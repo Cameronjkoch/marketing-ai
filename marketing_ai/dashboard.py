@@ -827,6 +827,21 @@ def week_todo_count(slug: str) -> int:
     return sum(1 for d in week_items(slug) if d["status"] in ("pending", "approved"))
 
 
+@app.template_filter("plain_when")
+def _plain_when(iso, with_time: bool = True) -> str:
+    """A saved time like "2026-12-20T09:00" in plain words, "Sun, Dec 20 at 9:00 AM". Before, the
+    owner's week screen showed "Goes out 2026-12-20 at 09:00" and "Emailed 2026-12-18". The year is
+    added only when it isn't this year. Anything unreadable is shown as it was saved."""
+    try:
+        t = datetime.fromisoformat(str(iso or "").strip()[:19])
+    except ValueError:
+        return str(iso or "")
+    day = f"{t:%a}, {t:%b} {t.day}" + (f", {t.year}" if t.year != datetime.now().year else "")
+    if not with_time:
+        return day
+    return f"{day} at {t.hour % 12 or 12}:{t:%M} {'AM' if t.hour < 12 else 'PM'}"
+
+
 @app.template_filter("blanks_marked")
 def _blanks_marked(text: str):
     """Escape the text and highlight every [CONFIRM: ...] blank, so owners see what's missing."""
