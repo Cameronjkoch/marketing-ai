@@ -178,6 +178,16 @@ def test_email_gate_before_ai_and_full_report(env):
     assert lead["email"] == "owner@joesac.com" and lead["business_name"] == "Joe's AC" and lead["status"] == "done"
 
 
+def test_email_step_matches_the_privacy_policy(env):
+    """The privacy page says "We may use your email to follow up about Ravenmark", so the line under
+    the email box must not promise the email is used only for the results."""
+    c = env["c"]
+    gate = c.get(start(c)).get_data(as_text=True)
+    assert "only use your email" not in gate
+    assert "follow up about your results and Ravenmark" in gate
+    assert 'href="https://ravenmarkx.com/privacy"' in gate
+
+
 def test_bad_email_is_rejected_and_nothing_spent(env):
     c = env["c"]
     page_url = start(c)
