@@ -118,7 +118,7 @@
       </div>
       <div class="bar"><i class="{{ 'low' if geo.score < 40 else ('mid' if geo.score < 70 else '') }}" style="width: {{ [geo.score, 3]|max }}%"></i></div>
       {% if changed and changed.delta %}
-        <p class="change">{{ 'Up' if changed.delta > 0 else 'Down' }} <b>{{ changed.delta|abs }}</b> since {{ changed.since[:10] }}.</p>
+        <p class="change">{{ 'Up' if changed.delta > 0 else 'Down' }} <b>{{ changed.delta|abs }}</b> since {{ changed.since|plain_when(False) }}.</p>
       {% endif %}
       <ul class="qs">
         {% for a in geo.answers %}

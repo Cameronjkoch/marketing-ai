@@ -558,3 +558,16 @@ def test_week_screen_shows_send_times_in_plain_words(env):
     page = a.get("/week").get_data(as_text=True)
     assert "Goes out Wed, Jan 2, 2030 at 9:00 AM" in page and "2030-01-02 at 09:00" not in page
     assert "Emailed Thu, Jan 3, 2030" in page and "2030-01-03" not in page
+
+
+def test_home_score_change_date_in_plain_words(env):
+    """The owner's home screen read "Up 12 since 2030-01-02." under the AI score."""
+    a = env["as"](env["alice"])
+    store.add_geo_snapshot("alpha", {"score": 30, "answers": [], "groups": {}})
+    store.add_geo_snapshot("alpha", {"score": 42, "answers": [], "groups": {}})
+    with store.connect() as conn:
+        conn.execute("UPDATE geo_snapshots SET created_at = ? WHERE client = ? AND score = 30",
+                     ("2030-01-02T08:15:00", "alpha"))
+    page = a.get("/client/alpha").get_data(as_text=True)
+    assert "since Wed, Jan 2, 2030." in page and "since 2030-01-02" not in page
+    assert "Up <b>12</b>" in page
