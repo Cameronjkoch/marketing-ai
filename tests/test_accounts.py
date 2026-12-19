@@ -604,3 +604,27 @@ def test_scheduled_page_sent_list_date_in_plain_words(env):
     assert "Recently sent or posted" in page
     assert ">Jan 3</span>" in page and ">01-03<" not in page
     assert 'title="Thu, Jan 3, 2030"' in page
+
+
+def test_scheduled_page_sent_list_plain_words_for_owners(env):
+    """Owners on the Calendar page's sent list saw mail-server wording like "dry run, saved to 1 of 1"
+    next to a "Done" pill, which read as if the email went out. Now plain words, admin view unchanged."""
+    a = env["as"](env["alice"])
+    did = env["ids"]["alpha"]
+    store.update(did, status="posted")
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET sent_at = ?, send_log = ? WHERE id = ?",
+                     ("2030-01-03T10:15:00", '{"mode": "dry run", "sent": 1, "recipients": 1, "failed": []}', did))
+    page = _visible_text(a.get("/scheduled").get_data(as_text=True))
+    assert "dry run" not in page and "Done" not in page
+    assert "Not emailed. Sending isn't switched on yet" in page and "Not sent" in page
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET send_log = ? WHERE id = ?",
+                     ('{"mode": "resend api", "sent": 3, "recipients": 3, "failed": []}', did))
+    page = _visible_text(a.get("/scheduled").get_data(as_text=True))
+    assert "Emailed to 3 of 3 people" in page and "resend" not in page.lower() and "Done" in page
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET send_log = '{}' WHERE id = ?", (did,))
+    assert "You marked this as posted" in _visible_text(a.get("/scheduled").get_data(as_text=True))
+    admin = env["as"](env["boss"]).get("/scheduled").get_data(as_text=True)
+    assert "marked posted by hand" in admin

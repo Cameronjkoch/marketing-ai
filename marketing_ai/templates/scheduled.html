@@ -96,9 +96,13 @@
       <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
       <div class="t"><b>{{ d.title }}</b>
         <span>{% if not solo %}{{ d.client }} ·{% endif %}
-          {% if d.send_log.mode %}{{ 'dry run, saved' if d.send_log.mode == 'dry run' else 'sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }}{% if d.send_log.failed %}, {{ d.send_log.failed|length }} failed{% endif %}
+          {% if solo %}{# owners get plain words, not mail-server modes #}
+            {% if d.send_log.mode == 'dry run' %}Not emailed. Sending isn't switched on yet, so this was saved instead.
+            {% elif d.send_log.mode %}Emailed to {{ d.send_log.sent }} of {{ d.send_log.recipients }} {{ 'person' if d.send_log.recipients == 1 else 'people' }}{% if d.send_log.failed %}. {{ d.send_log.failed|length }} didn't go through{% endif %}
+            {% else %}You marked this as posted{% endif %}
+          {% elif d.send_log.mode %}{{ 'dry run, saved' if d.send_log.mode == 'dry run' else 'sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }}{% if d.send_log.failed %}, {{ d.send_log.failed|length }} failed{% endif %}
           {% else %}marked posted by hand{% endif %}</span></div>
-      <span class="pill posted">Done</span>
+      <span class="pill posted">{{ 'Not sent' if solo and d.send_log.mode == 'dry run' else 'Done' }}</span>
     </div>
     {% endfor %}
   </section>
