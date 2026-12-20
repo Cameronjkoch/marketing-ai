@@ -976,10 +976,20 @@ def week_action(draft_id: int):
     elif action == "test":
         try:
             log = mailer.send_test(d, b, request.form.get("test_to", ""))
-            flash("Sending isn't switched on yet, so the test was saved, not sent." if log["mode"] == "dry run"
-                  else f"Test sent to {request.form.get('test_to')}. Check your inbox.")
+            if log["failed"]:
+                # Resend failures come back in the log instead of raising. Before, the owner was told
+                # "Test sent ... Check your inbox." for a test that never left.
+                app.logger.warning("week test email failed for draft %s: %s", draft_id, log["failed"][0])
+                flash("The test didn't send. Check the address and try again in a few minutes.", "bad")
+            else:
+                flash("Sending isn't switched on yet, so the test was saved, not sent." if log["mode"] == "dry run"
+                      else f"Test sent to {request.form.get('test_to')}. Check your inbox.")
+        except ValueError as e:
+            flash(f"The test didn't send. {e}", "bad")  # our own plain words, like "Enter a valid email address"
         except Exception as e:
-            flash(f"The test didn't send. {e}", "bad")
+            # Mail server errors like "(535, b'5.7.8 Username and Password not accepted')" mean nothing to owners.
+            app.logger.warning("week test email failed for draft %s: %s", draft_id, e)
+            flash("The test didn't send. Check the address and try again in a few minutes.", "bad")
     elif action == "fill":
         qs = blanks.find(d["title"] + "\n" + d["body"])
         pairs = {q: request.form.get(f"blank{i}", "") for i, q in enumerate(qs)}

@@ -780,3 +780,31 @@ def test_home_score_breakdown_findings_in_plain_words_for_owners(env):
     assert f("1 of 1 missing") == "1 of 1 picture not described"
     assert f("0 of 0 missing") == "No pictures on your homepage"
     assert f("600 words") == "600 words" and f(None) == ""
+
+
+def test_week_test_email_tells_the_truth_when_it_fails(env, monkeypatch):
+    """A Resend failure comes back in the log, not as an error, so the week screen told the owner
+    "Test sent ... Check your inbox." for a test that never left. Mail server errors were shown raw."""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r9", [{"kind": "newsletter", "title": "Winter news", "body": "Hi {first_name}"}])
+    did = store.list_drafts(client="alpha")[0]["id"]
+
+    def send(log=None, exc=None):
+        def fake(*args, **kwargs):
+            if exc:
+                raise exc
+            return log
+        monkeypatch.setattr(dashboard_mod.mailer, "send_test", fake)
+        return a.post(f"/week/{did}", data={"action": "test", "test_to": "me@example.com"},
+                      follow_redirects=True).get_data(as_text=True)
+
+    page = send({"mode": "resend api", "sent": 0, "failed": ["me@example.com: Resend said 403: domain not verified"]})
+    assert "The test didn&#39;t send. Check the address" in page and "Test sent" not in page and "Resend said" not in page
+    page = send(exc=dashboard_mod.mailer.smtplib.SMTPAuthenticationError(535, b"5.7.8 Username and Password not accepted"))
+    assert "The test didn&#39;t send. Check the address" in page and "535" not in page and "Password not accepted" not in page
+    page = send(exc=ValueError("Enter a valid email address for the test."))
+    assert "Enter a valid email address for the test." in page
+    page = send({"mode": "resend api", "sent": 1, "failed": []})
+    assert "Test sent to me@example.com. Check your inbox." in page
+    page = send({"mode": "dry run", "sent": 1, "failed": [], "where": "/tmp/outbox"})
+    assert "Sending isn&#39;t switched on yet" in page and "/tmp/outbox" not in page
