@@ -503,17 +503,20 @@ AGENT_LABELS = {"visibility": "Visibility", "content": "Content", "ads": "Ads"}
 # Background jobs (onboarding, agent runs). They run one at a time so cost tracking stays per job.
 # A job that arrives while another is running waits in line ("queued") instead of being refused.
 _jobs: dict[str, dict] = {}
+# What an owner sees while their business is set up. Matches onboard.onboard, which writes no posts and asks no AI apps.
+ONBOARD_STEPS = ["Reading your website", "Keeping only the facts we can quote from your site",
+                 "Looking up businesses you compete with", "Writing your plan and the questions customers ask AI apps"]
 _job_lock = threading.Lock()
 ACTIVE = ("queued", "running")
 
 
-def _start_job(title: str, fn, done_url: str) -> str:
+def _start_job(title: str, fn, done_url: str, steps: list[str] | None = None, note: str = "") -> str:
     owner = None if g.admin else g.user["id"]
     if owner is not None and any(j["status"] in ACTIVE and j.get("owner") == owner for j in _jobs.values()):
         abort(409, "You already have a job in progress. It will be ready soon.")
     job_id = uuid.uuid4().hex[:8]
     job = {"id": job_id, "title": title, "status": "queued", "log": [], "done_url": done_url, "error": "",
-           "owner": owner}
+           "owner": owner, "steps": steps or [], "note": note}
     _jobs[job_id] = job
 
     def target():
@@ -1261,7 +1264,8 @@ def onboard_page():
         return made
 
     # The job thread has no request context, so build the result link without url_for.
-    job_id = _start_job(f"Onboard {url}", work, lambda made: f"/client/{made}")
+    job_id = _start_job(f"Onboard {url}" if g.admin else "Setting up your business", work, lambda made: f"/client/{made}",
+                        steps=ONBOARD_STEPS, note="You can leave this page and come back. Your home screen will be ready when it's done.")
     return redirect(url_for("job", job_id=job_id))
 
 

@@ -29,7 +29,7 @@
       <div><b>Waiting in line</b><div class="small muted">Another job is finishing first. Yours starts right after. This page refreshes itself.</div></div>
     {% elif j.status == 'running' %}
       <span class="tile run"><span class="spin" style="display:grid">{{ icon('undo', 18) }}</span></span>
-      <div><b>Working</b><div class="small muted">{% if is_admin %}This page refreshes itself every 2 seconds.{% else %}This usually takes 5 to 10 minutes. You can leave this page and come back. Everything will be on This week when it's done.{% endif %}</div></div>
+      <div><b>Working</b><div class="small muted">{% if is_admin %}This page refreshes itself every 2 seconds.{% elif j.note %}{{ j.note }}{% else %}This usually takes 5 to 10 minutes. You can leave this page and come back. Everything will be on This week when it's done.{% endif %}</div></div>
     {% elif j.status == 'done' %}
       <span class="tile ok">{{ icon('check', 18) }}</span>
       <div style="flex:1"><b>Finished</b><div class="small muted">Your results are ready.</div></div>
@@ -42,7 +42,7 @@
   {% if j.status in ('queued', 'running') %}<div class="track"><i></i></div>{% endif %}
   {% if is_admin %}<div class="console"><div class="dots"><i></i><i></i><i></i></div>{{ j.log|join('\n') or ('Waiting for the job ahead to finish…' if j.status == 'queued' else 'Starting…') }}</div>{% else %}
   <div class="card" style="padding:20px"><ol style="margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px">
-    <li>Reading what we know about your business</li><li>Writing your social posts and email</li>
-    <li>Checking every fact against your website</li><li>Asking AI apps whether they recommend you</li></ol></div>{% endif %}
+    {% for step in j.get('steps') or ['Reading what we know about your business', 'Writing your social posts and email',
+                                       'Checking every fact against your website', 'Asking AI apps whether they recommend you'] %}<li>{{ step }}</li>{% endfor %}</ol></div>{% endif %}
 </div>
 {% endblock %}

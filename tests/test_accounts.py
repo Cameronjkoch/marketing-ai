@@ -708,3 +708,31 @@ def test_billing_dates_in_plain_words(env):
     assert "Trial ends</dt><dd>Wed, Jan 2, 2030. Your card is charged then" in page
     assert "Renews</dt><dd>Wed, Jan 2, 2030</dd>" in page
     assert "2030-01-02" not in page
+
+
+def test_owner_setup_screen_shows_what_setup_really_does(env, monkeypatch):
+    # Setting up a business reads the site and writes a plan. It writes no posts and asks no AI apps yet,
+    # so the owner's waiting screen must not say it does, and must not show the admin "Onboard <url>" title.
+    import threading
+    import time
+    dash = env["app"]
+    gate = threading.Event()
+    monkeypatch.setattr(dash.onboarding, "onboard", lambda *a, **k: gate.wait(5) and "dave-shop")
+    u = accounts.get_or_create("dave@d.com")
+    accounts.update_user(u["id"], subscription_status="active", subscription_id="sub_dav")
+    c = env["as"](accounts.get_user(u["id"]))
+    r = c.post("/onboard", data={"url": "https://daves-shop.example"})
+    assert r.status_code == 302 and "/job/" in r.headers["Location"]
+    job_id = r.headers["Location"].rsplit("/", 1)[-1]
+    for _ in range(50):
+        if dash._jobs[job_id]["status"] == "running":
+            break
+        time.sleep(0.02)
+    page = c.get(f"/job/{job_id}").get_data(as_text=True)
+    gate.set()
+    assert "Setting up your business" in page
+    assert "Onboard" not in page and "daves-shop.example" not in page
+    assert "Reading your website" in page and "Looking up businesses you compete with" in page
+    assert "Writing your social posts" not in page and "whether they recommend you" not in page
+    assert "Everything will be on This week" not in page
+    assert "Your home screen will be ready" in page
