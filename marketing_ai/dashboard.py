@@ -466,7 +466,11 @@ def healthz():
     return {"ok": True}
 
 
-ROBOTS_TXT = "User-agent: *\nAllow: /free-check\nAllow: /signup\nDisallow: /\n"
+# /static/share.png is the free check's link preview image. Link preview bots (X, Facebook,
+# LinkedIn) obey robots.txt, so it must be allowed or shared links show no picture.
+ROBOTS_TXT = (
+    "User-agent: *\nAllow: /free-check\nAllow: /signup\nAllow: /static/share.png\nDisallow: /\n"
+)
 
 
 @app.get("/robots.txt")

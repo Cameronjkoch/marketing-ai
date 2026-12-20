@@ -286,6 +286,19 @@ def test_robots_txt_is_public_and_allows_free_check_and_signup(env):
     assert "Allow: /free-check" in body and "Allow: /signup" in body and "Disallow: /" in body
 
 
+def test_robots_txt_lets_link_preview_bots_fetch_the_share_image(env):
+    """og:image on /free-check is /static/share.png. If robots.txt blocks it, shared links preview with no picture."""
+    from urllib.robotparser import RobotFileParser
+    rp = RobotFileParser()
+    rp.parse(env["c"].get("/robots.txt").get_data(as_text=True).splitlines())
+    for bot in ("Twitterbot", "facebookexternalhit", "LinkedInBot", "*"):
+        assert rp.can_fetch(bot, "https://app.example.com/static/share.png")
+        assert rp.can_fetch(bot, "https://app.example.com/free-check")
+        assert not rp.can_fetch(bot, "https://app.example.com/login")
+        assert not rp.can_fetch(bot, "https://app.example.com/static/app.css")
+        assert not rp.can_fetch(bot, "https://app.example.com/dashboard")
+
+
 def test_report_says_what_ravenmark_would_do_first(env):
     c = env["c"]
     page_url = start(c)
