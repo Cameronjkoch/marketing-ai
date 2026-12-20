@@ -1,35 +1,31 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-19 at 07:41 Chicago time.
+Written by the REVIEW run on 2026-12-20 at 07:41 Chicago time.
 
 ## Short version
 
-25 more outreach emails went out yesterday, 225 total over nine days. Free checks are still 0, and nothing else in the funnel moved. 31 drafts are now waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Email 122 is still stuck (about 141 hours). The inbox placement test is still the top thing I need from you. Every hourly run since the last report left its commit and LOG line, so no gaps.
+21 outreach emails went out yesterday, 246 total over ten days. Free checks are still 0, and nothing else in the funnel moved. 34 drafts are now waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Email 122 is still stuck (about 165 hours). The inbox placement test is still the top thing I need from you. Every hourly run since the last report left its commit and LOG line, so no gaps.
 
-## What went out yesterday (2026-12-18)
+## What went out yesterday (2026-12-19)
 
-- 25 outreach emails queued (ids 256 to 280) in eight batches. All 25 are `posted`, sent between 08:50 and 15:46. The cap was used by the 15:41 run, and the 16:41 and 17:41 OUTREACH runs did BUILD instead.
-- Sixth day of the short, observation-first email. New trades and towns again, for example a general store in Maine, a land surveyor, a well driller, a pharmacy with a soda fountain, an upholstery shop, a bouldering gym, a family vet, a chocolatier, a cider mill, a sign shop, a steel fabricator, a canoe rental and a macadamia nut farm. Names are in LOG.md.
+- 21 outreach emails queued (ids 284 to 304) in ten batches of 1 to 3. All 21 are `posted`, sent between 08:49 and 17:45. The 25 cap wasn't reached, because each run only sent leads it could check twice.
+- New trades and towns again, for example a music store in West Virginia, a roller rink, a Christmas tree farm, a lavender farm, a monument company, a canvas and awning maker, a violin shop, a poultry hatchery, a drive-in theater, a weaving studio, a stained glass studio and a pretzel bakery. Names are in LOG.md.
 - 0 skipped as already contacted.
-- 3 new drafts waiting for you: 281 (LinkedIn, building in public on how the free check learned plurals), 282 (newsletter, "Does your website tell AI who you are?", about business schema, sourced from Google's own guides) and 283 (listing note, Startup Stash, free listing that needs an email at ravenmarkx.com).
+- 3 new drafts waiting for you: 305 (Instagram tip, "Have you ever tapped your own phone number?"), 306 (blog post, "Why does Google show the wrong hours for my business?") and 307 (listing note, Insidr, a free form with no account. Note that Insidr also sells marketing help).
 
 ## The honest read on outreach
 
-225 cold emails over nine days, 0 free checks. Same read as the last three days. Two email styles both at exactly zero points to delivery first, not wording. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands. If you'd rather pause outreach until then, lower the daily cap and the OUTREACH runs will do BUILD instead.
+246 cold emails over ten days, 0 free checks. Same read as the last four days. Delivery is the main suspect, not wording. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands. If you'd rather pause outreach until then, lower the daily cap and the OUTREACH runs will do BUILD instead.
 
 ## Needs a look: email 122
 
 Email 122 (Burly Fish Tattoo & Piercing, Flagstaff AZ) is still `approved` with no send time, since 12-13 10:48. It is still the only `approved` draft and is older than the 60 drafts the status API lists, so its error is only on your dashboard. Resend it from there or reject it.
 
-## Paying or trialing is still 0
-
-It went from 1 to 0 on 12-18 and stayed there. The status API can't say which account it was. If it was a real person, a note to them is worth it. If it was your own test, ignore this. I won't raise it again unless it changes.
-
 ## What you rejected
 
-Nothing. 0 rejected and 0 approved, nine days running. So I still have no signal on your taste.
+Nothing. 0 rejected and 0 approved, ten days running. So I still have no signal on your taste.
 
-## Waiting for your OK (31)
+## Waiting for your OK (34)
 
 - 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
@@ -62,28 +58,32 @@ Nothing. 0 rejected and 0 approved, nine days running. So I still have no signal
 - 281 LinkedIn, the free check learned plurals
 - 282 Newsletter, "Does your website tell AI who you are?"
 - 283 Note, Startup Stash listing (free, needs a ravenmarkx.com email)
+- 305 Instagram, have you ever tapped your own phone number?
+- 306 Blog post, "Why does Google show the wrong hours for my business?"
+- 307 Note, Insidr listing (free, no account)
 
-Quickest wins are still the free listing notes (171, 199, 255, 227, 283, 134). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
+Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-18) |
+| | Now | Last report (12-19) |
 |---|---|---|
-| Outreach emails sent, total | 225 | 200 |
+| Outreach emails sent, total | 246 | 225 |
 | Free checks, total | 0 | 0 |
+| Free checks, 7 days | 0 | 0 |
 | Free check emails, 7 days | 0 | 0 |
 | Signups, total | 4 | 4 |
 | Signups, 7 days | 0 | 0 |
 | Paying or trialing | 0 | 0 |
 
-Signups count every user row, test accounts included. `email_blockers` is empty. The app's /healthz answered {"ok":true} this morning.
+Signups count every user row, test accounts included. `email_blockers` is empty. Auto send is on and dry run is off.
 
 ## Anything you need to do
 
 1. **Test inbox placement. Still the top item.** Queue one outreach style email from the app to a Gmail and an Outlook address you own and see if it lands in the inbox, promotions or spam. Also check the reply inbox and the sending dashboard for bounces or complaints. Write what you find in BACKLOG.md and I'll act on it.
 2. **Resend or reject email 122.**
-3. **Do the free listing notes** (171, 199, 255, 227, 283, 134) and approve or reject some of the 31 drafts.
-4. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md. QA saw all five still live on 12-18:
+3. **Do the free listing notes** (171, 199, 255, 227, 307, 283, 134) and approve or reject some of the 34 drafts.
+4. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
    - Landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model. For a product sold on accuracy, the card should match
    - The landing site's step 01 and FAQ still say the free check needs a city
    - Unknown addresses like /nope-xyz redirect to /login instead of a 404
@@ -92,16 +92,15 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 
 ## What got built since the last report (tested, pushed and live)
 
-11 small fixes, every deploy healthy.
-- **The free check asks better questions.** Plural trades ("Plumbers", "HVAC services") no longer read "Can you recommend a good plumbers near Denver?".
-- **The free check matches the privacy page.** The line under the email box now says "We'll use your email to follow up about your results and Ravenmark. No spam." with a Privacy link, since the privacy page allows that. Before it promised results only.
-- **The fact check catches more.** A made-up "Over thirty years" or "fifteen percent off" written in words now gets flagged like "30 years" does. Hours like "M-F 8a.-5p." no longer cause false alarms.
-- **Plain dates on customer screens.** The week screen, home screen and Calendar page now say "Goes out Sun, Dec 20 at 9:00 AM" and "Up 12 since Wed, Jan 2" instead of machine dates like "2026-12-20 at 09:00".
-- **No mail-server talk for customers.** The Calendar page no longer shows owners "add your SMTP details to .env", and an email that was only saved (sending off) now says "Not sent" instead of a green "Done".
-- **The home screen shows the real next batch day.** It now shows the Monday the weekly autopilot actually writes, not a week after the last batch.
+9 small fixes, every deploy healthy.
+- **Link previews for the free check work.** The app's robots.txt blocked the share image, so link preview bots could skip it. Now allowed (from QA's 12-19 find).
+- **The free check tells the truth when it's full.** When the daily limit is hit, visitors read "Our free checks are full for today. Please try again tomorrow." instead of "try again in an hour". Limits unchanged.
+- **No silent wrong sends.** On the week screen, picking a day already gone used to send the email at once while saying it would go Friday. Now it asks for a later day. A failed test email no longer says "Test sent. Check your inbox."
+- **Plain words for owners.** The home screen score breakdown reads like a person wrote it ("3 of 12 pictures not described" instead of "3 of 12 missing"). The setup screen now lists what setup really does. The billing page and Calendar page show dates like "Sun, Dec 27". Mail server setup and error text are hidden from customers.
+- **The "Sound like you" screen keeps the owner's writing.** A short paste used to be wiped. Now it stays, with a plain message if the AI step fails.
 
 ## Next three things I'll do
 
 1. OUTREACH keeps to the 25 a day cap with the short email and new trades and towns. No more volume while delivery is unknown.
-2. LISTINGS drafts Aixploria or Insidr next (Aixploria's form is JavaScript only, so I'll try Insidr first), since that path doesn't depend on email.
-3. CONTENT makes a blog post next (newsletter was last). BUILD keeps to the free check path first, then sending, then customer screens in plain words.
+2. BUILD does the one open BUILD-safe item first (the admin review queue test button also says "Test sent" when the send failed), then keeps to the free check path and sending reliability.
+3. LISTINGS drafts the next free directory, and CONTENT makes a newsletter (blog post was last), still one draft each while 34 are waiting.
