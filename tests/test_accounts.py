@@ -652,3 +652,29 @@ def test_scheduled_page_sent_list_plain_words_for_owners(env):
     assert "You marked this as posted" in _visible_text(a.get("/scheduled").get_data(as_text=True))
     admin = env["as"](env["boss"]).get("/scheduled").get_data(as_text=True)
     assert "marked posted by hand" in admin
+
+
+def test_home_score_breakdown_in_plain_words_for_owners(env):
+    """The owner's "See how the score is worked out" list read like a web developer's checklist
+    ("Business schema on homepage", "Clear H1 heading", "Title and meta description"). Owners now get
+    plain labels, with the technical name kept in brackets where they may need to tell a web person."""
+    from marketing_ai import geo
+    audit = {"url": "https://alpha.example/", "https": True, "title_length": 30, "meta_description_length": 80,
+             "h1": ["Alpha"], "h2": [], "word_count": 600, "internal_links": 12, "images": 0, "images_missing_alt": 0,
+             "schema_types": [], "sitemap_found": True, "llms_txt_found": False, "robots_txt_found": True,
+             "ai_crawlers_blocked": []}
+    b = brands.load("alpha")
+    store.add_geo_snapshot("alpha", geo.score(b, audit, []))
+    owner = _visible_text(env["as"](env["alice"]).get("/client/alpha").get_data(as_text=True))
+    assert "See how the score is worked out" in owner
+    for old in ("Business schema on homepage", "Clear H1 heading", "Title and meta description", "Internal links (10+)"):
+        assert old not in owner, old
+    for new in ("Your business details marked up for Google and AI apps (schema)", "A clear main heading on your homepage",
+                "A page title and search summary", "Links between your own pages (10 or more)",
+                "A short guide to your site for AI apps (llms.txt)", "AI apps are allowed to read your site"):
+        assert new in owner, new
+    admin = env["as"](env["boss"]).get("/client/alpha").get_data(as_text=True)
+    assert "Business schema on homepage" in admin  # admin view unchanged
+    f = dashboard_mod._owner_label
+    assert f("Recommended in 1 of 3 tracked AI questions") == "Recommended in 1 of 3 tracked AI questions"
+    assert f(None) == ""

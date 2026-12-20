@@ -864,6 +864,31 @@ def _short_day(iso) -> str:
     return f"{t:%b} {t.day}"
 
 
+# Plain names for the score breakdown on the owner's home screen. The labels are saved with each
+# snapshot (geo.score), so they are translated here and the admin view keeps the technical names.
+OWNER_LABELS = {
+    "Business schema on homepage": "Your business details marked up for Google and AI apps (schema)",
+    "AI crawlers allowed": "AI apps are allowed to read your site",
+    "Sitemap": "A list of your pages for search engines (sitemap)",
+    "llms.txt": "A short guide to your site for AI apps (llms.txt)",
+    "HTTPS": "A secure site address (https)",
+    "robots.txt": "A file that tells search engines what to read (robots.txt)",
+    "Title and meta description": "A page title and search summary",
+    "Clear H1 heading": "A clear main heading on your homepage",
+    "Enough text for AI to quote (500+ words)": "Enough words on your homepage for AI to quote (500 or more)",
+    "FAQ content": "Common questions answered on your site",
+    "Image alt text": "Pictures described in words (alt text)",
+    "Internal links (10+)": "Links between your own pages (10 or more)",
+}
+
+
+@app.template_filter("owner_label")
+def _owner_label(label) -> str:
+    """A score breakdown label in plain words for owners. Before, they read "Business schema on
+    homepage" and "Clear H1 heading". Labels without a plain version are shown as saved."""
+    return OWNER_LABELS.get(str(label or ""), str(label or ""))
+
+
 @app.template_filter("blanks_marked")
 def _blanks_marked(text: str):
     """Escape the text and highlight every [CONFIRM: ...] blank, so owners see what's missing."""

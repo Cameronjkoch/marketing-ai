@@ -131,7 +131,7 @@
         <summary>See how the score is worked out</summary>
         {% for name, g in geo.groups.items() %}
           <div style="margin-top:10px"><b>{{ name }}</b> <span class="mono soft">{{ g.points }} / {{ g.max }}</span></div>
-          {% for s in g.signals %}<div class="sig"><span>{{ '✓' if s.points >= s.max else ('◐' if s.points > 0 else '✗') }}</span><span>{{ s.label }}</span><span class="src">{{ s.measured }}</span></div>{% endfor %}
+          {% for s in g.signals %}<div class="sig"><span>{{ '✓' if s.points >= s.max else ('◐' if s.points > 0 else '✗') }}</span><span>{{ s.label|owner_label }}</span><span class="src">{{ s.measured }}</span></div>{% endfor %}
         {% endfor %}
       </details>
     {% else %}
