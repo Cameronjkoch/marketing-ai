@@ -33,8 +33,8 @@
     <h2 style="margin:0">{{ plans[u.plan].label if u.plan in plans else 'Your' }} plan
       <span class="pill {{ 'scheduled' if u.subscription_status == 'trialing' else ('rejected' if u.subscription_status == 'past_due' else 'approved') }}" style="margin-left:6px">{{ {'trialing': 'Free trial', 'active': 'Active', 'past_due': 'Payment failed'}.get(u.subscription_status, u.subscription_status) }}</span></h2>
     <dl>
-      {% if u.subscription_status == 'trialing' and u.trial_end %}<dt>Trial ends</dt><dd>{{ u.trial_end[:10] }}. Your card is charged then unless you cancel.</dd>{% endif %}
-      {% if u.current_period_end %}<dt>{{ 'Ends' if u.cancel_at_period_end else 'Renews' }}</dt><dd>{{ u.current_period_end[:10] }}{% if u.cancel_at_period_end %}. You cancelled, so it won't renew.{% endif %}</dd>{% endif %}
+      {% if u.subscription_status == 'trialing' and u.trial_end %}<dt>Trial ends</dt><dd>{{ u.trial_end|plain_when(False) }}. Your card is charged then unless you cancel.</dd>{% endif %}
+      {% if u.current_period_end %}<dt>{{ 'Ends' if u.cancel_at_period_end else 'Renews' }}</dt><dd>{{ u.current_period_end|plain_when(False) }}{% if u.cancel_at_period_end %}. You cancelled, so it won't renew.{% endif %}</dd>{% endif %}
       {% if u.subscription_status == 'past_due' %}<dt>Action</dt><dd>Your last payment didn't go through. Update your card to keep access.</dd>{% endif %}
     </dl>
     <form method="post" action="{{ url_for('billing_portal') }}" style="margin-top:16px">

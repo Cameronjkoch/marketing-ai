@@ -697,3 +697,14 @@ def test_week_send_later_refuses_a_time_already_gone(env):
     assert store.get(did)["scheduled_for"] == "2030-01-02T09:00"
     a.post(f"/week/{did}", data={"action": "send"})
     assert dashboard_mod._is_due(store.get(did))
+
+
+def test_billing_dates_in_plain_words(env):
+    # The plan card showed machine dates, "Trial ends 2030-01-02." Owners now read the day in words.
+    accounts.update_user(env["carol"]["id"], stripe_customer_id="cus_carol", subscription_id="sub_1",
+                         subscription_status="trialing", plan="monthly",
+                         trial_end="2030-01-02T08:00:00+00:00", current_period_end="2030-01-02T08:00:00+00:00")
+    page = env["as"](accounts.get_user(env["carol"]["id"])).get("/billing").get_data(as_text=True)
+    assert "Trial ends</dt><dd>Wed, Jan 2, 2030. Your card is charged then" in page
+    assert "Renews</dt><dd>Wed, Jan 2, 2030</dd>" in page
+    assert "2030-01-02" not in page
