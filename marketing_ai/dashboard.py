@@ -979,6 +979,11 @@ def week_action(draft_id: int):
             when_dt = datetime.fromisoformat(when)
         except ValueError:
             problems.append("Pick a day and time.")
+        else:
+            # A day already gone was saved as is, so the email went out at once while the owner was told
+            # "Done. It goes to your list Friday, December 18 ...". Ask for a later time instead.
+            if request.form.get("later") and when_dt < datetime.now().replace(second=0, microsecond=0):
+                problems.append("That time has already passed. Pick a later day, or click Send it now.")
         if problems:
             flash("Not sent yet. " + " ".join(problems), "bad")
         else:

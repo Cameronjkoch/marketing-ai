@@ -678,3 +678,22 @@ def test_home_score_breakdown_in_plain_words_for_owners(env):
     f = dashboard_mod._owner_label
     assert f("Recommended in 1 of 3 tracked AI questions") == "Recommended in 1 of 3 tracked AI questions"
     assert f(None) == ""
+
+
+def test_week_send_later_refuses_a_time_already_gone(env):
+    """Picking a past day under "or pick a day" saved it as is, so the email went out at once while the
+    owner read "Done. It goes to your list Friday, December 18 ..."."""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r-past", [{"kind": "newsletter", "title": "Past news", "body": "Hi {first_name}"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Past news"][0]["id"]
+    a.post("/client/alpha/email", data={"contacts": "pat@x.com, Pat", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
+    r = a.post(f"/week/{did}", data={"action": "send", "later": "1", "when": "2020-01-02T09:00"}, follow_redirects=True)
+    page = r.get_data(as_text=True)
+    assert "That time has already passed" in page and "It goes to your list" not in page
+    d = store.get(did)
+    assert d["status"] == "pending" and not d.get("scheduled_for")
+    # a future day still works, and Send it now is unchanged
+    a.post(f"/week/{did}", data={"action": "send", "later": "1", "when": "2030-01-02T09:00"})
+    assert store.get(did)["scheduled_for"] == "2030-01-02T09:00"
+    a.post(f"/week/{did}", data={"action": "send"})
+    assert dashboard_mod._is_due(store.get(did))
