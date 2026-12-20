@@ -1308,9 +1308,14 @@ def free_check_page():
     if error:
         return _free_page(step="start", values=values, error=error), 400
     ip = request.remote_addr or "?"
-    if not _rate_ok(_free_ips, ip, 6, 3600) or free_check.audits_today() >= free_check.caps()["audits"]:
+    if not _rate_ok(_free_ips, ip, 6, 3600):
         return _free_page(step="start", values=values,
                           error="You've run a lot of checks in a short time. Please try again in an hour."), 429
+    # The shared daily limit for everyone. Before, a first-time visitor who hit it was told they had
+    # "run a lot of checks in a short time" and to come back in an hour, which was wrong on both counts.
+    if free_check.audits_today() >= free_check.caps()["audits"]:
+        return _free_page(step="start", values=values,
+                          error="Our free checks are full for today. Please try again tomorrow."), 429
     _free_ips.setdefault(ip, []).append(time.time())
     audit = site_audit.audit(values["url"])
     if "error" in audit:

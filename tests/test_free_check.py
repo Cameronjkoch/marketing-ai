@@ -243,6 +243,17 @@ def test_hourly_ip_limit_on_website_checks(env):
     assert r.status_code == 429 and len(env["audited"]) == 6
 
 
+def test_daily_website_check_limit_tells_a_new_visitor_the_truth(env, monkeypatch):
+    monkeypatch.setenv("FREE_CHECK_AUDIT_CAP", "1")
+    c = env["c"]
+    start(c, ip="4.4.4.1")
+    r = c.post("/free-check", data=FORM, environ_base={"REMOTE_ADDR": "4.4.4.2"})  # first visit from this person
+    page = r.get_data(as_text=True)
+    assert r.status_code == 429 and len(env["audited"]) == 1
+    assert "full for today" in page and "try again tomorrow" in page
+    assert "a lot of checks" not in page
+
+
 def test_honeypot_and_bad_input(env):
     c = env["c"]
     assert c.post("/free-check", data={**FORM, "company_site": "spam"}).status_code == 400
