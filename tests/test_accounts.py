@@ -736,3 +736,24 @@ def test_owner_setup_screen_shows_what_setup_really_does(env, monkeypatch):
     assert "Writing your social posts" not in page and "whether they recommend you" not in page
     assert "Everything will be on This week" not in page
     assert "Your home screen will be ready" in page
+
+
+def test_voice_page_keeps_a_short_paste(env):
+    # Before, a paste under the word minimum was wiped and the box showed the old saved samples.
+    page = env["as"](env["alice"]).post("/client/alpha/voice", data={"samples": "My own short note about our shop."})
+    text = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "My own short note about our shop." in text and "Paste at least" in text
+
+
+def test_voice_page_hides_server_settings_from_owners(env, monkeypatch):
+    from marketing_ai import llm, voice
+
+    def boom(b, samples):
+        raise llm.AgentError("Azure turned down the AI key. Check AZURE_OPENAI_API_KEY in the server settings.")
+    monkeypatch.setattr(voice, "learn", boom)
+    owner = env["as"](env["alice"]).post("/client/alpha/voice", data={"samples": "Words I wrote myself."}).get_data(as_text=True)
+    assert "AZURE" not in owner and "Azure" not in owner
+    assert "couldn&#39;t read your writing just now" in owner and "Words I wrote myself." in owner
+    boss = env["as"](env["boss"]).post("/client/alpha/voice", data={"samples": "Words."}).get_data(as_text=True)
+    assert "AZURE_OPENAI_API_KEY" in boss

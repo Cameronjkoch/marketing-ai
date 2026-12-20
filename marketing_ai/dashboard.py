@@ -1228,18 +1228,27 @@ def run_client(slug: str):
 @app.route("/client/<slug>/voice", methods=["GET", "POST"])
 def voice_page(slug: str):
     b = brands.load(slug)
-    error = ""
+    error, pasted = "", None
     if request.method == "POST":
-        samples = request.form.get("samples", "")
+        pasted = request.form.get("samples", "")
         try:
             llm.reset_usage()
-            voice.learn(b, samples)
+            voice.learn(b, pasted)
             return redirect(url_for("client", slug=slug) + "#voice")
-        except (ValueError, llm.AgentError) as e:
+        except ValueError as e:
             error = str(e)
+        except llm.AgentError as e:
+            # Owners used to see server settings like "Check AZURE_OPENAI_API_KEY". Admin keeps the detail.
+            app.logger.warning("voice learn failed for %s: %s", slug, e)
+            error = str(e) if g.admin else VOICE_TRY_LATER
+    # On an error, keep what they just pasted. Before, a too-short paste was wiped and the box
+    # went back to the old saved samples, so the owner lost their writing.
     existing = (b.folder / "voice_samples.txt")
-    return render_template("voice.html", b=b, error=error,
-                           samples=existing.read_text(encoding="utf-8") if existing.exists() else "")
+    samples = pasted if pasted is not None else (existing.read_text(encoding="utf-8") if existing.exists() else "")
+    return render_template("voice.html", b=b, error=error, samples=samples)
+
+
+VOICE_TRY_LATER = "We couldn't read your writing just now. Your text is still below. Please try again in a few minutes."
 
 
 @app.route("/onboard", methods=["GET", "POST"])
