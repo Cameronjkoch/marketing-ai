@@ -8,6 +8,7 @@ import json
 from html import escape
 import io
 import os
+import re
 import threading
 import time
 import traceback
@@ -890,6 +891,29 @@ def _owner_label(label) -> str:
     """A score breakdown label in plain words for owners. Before, they read "Business schema on
     homepage" and "Clear H1 heading". Labels without a plain version are shown as saved."""
     return OWNER_LABELS.get(str(label or ""), str(label or ""))
+
+
+_TITLE_META = re.compile(r"^title (\d+) chars, meta (\d+) chars$")
+_ALT_MISSING = re.compile(r"^(\d+) of (\d+) missing$")
+
+
+@app.template_filter("owner_measured")
+def _owner_measured(measured) -> str:
+    """What we found for a score line, in plain words for owners. Before, the breakdown on the owner's
+    home screen read "title 45 chars, meta 0 chars" and "3 of 12 missing". Anything else is shown as saved."""
+    text = str(measured or "")
+    if m := _TITLE_META.match(text):
+        t, d = int(m.group(1)), int(m.group(2))
+        return ", ".join([f"title is {t} characters" if t else "no page title",
+                          f"search summary is {d} characters" if d else "no search summary"]).capitalize()
+    if m := _ALT_MISSING.match(text):
+        n, total = int(m.group(1)), int(m.group(2))
+        if not total:
+            return "No pictures on your homepage"
+        return f"{n} of {total} picture{'s' if total != 1 else ''} not described" if n else f"All {total} described"
+    if text.startswith("blocked: "):
+        return "Blocked for " + text[len("blocked: "):]
+    return text
 
 
 @app.template_filter("blanks_marked")

@@ -757,3 +757,26 @@ def test_voice_page_hides_server_settings_from_owners(env, monkeypatch):
     assert "couldn&#39;t read your writing just now" in owner and "Words I wrote myself." in owner
     boss = env["as"](env["boss"]).post("/client/alpha/voice", data={"samples": "Words."}).get_data(as_text=True)
     assert "AZURE_OPENAI_API_KEY" in boss
+
+
+def test_home_score_breakdown_findings_in_plain_words_for_owners(env):
+    """Next to each score line, the owner's home screen showed shorthand like "title 45 chars, meta 0 chars"
+    and "3 of 12 missing". Owners now read what was found in plain words. The admin view is unchanged."""
+    from marketing_ai import geo
+    audit = {"url": "https://alpha.example/", "https": True, "title_length": 45, "meta_description_length": 0,
+             "h1": ["Alpha"], "h2": [], "word_count": 600, "internal_links": 12, "images": 12, "images_missing_alt": 3,
+             "schema_types": [], "sitemap_found": True, "llms_txt_found": False, "robots_txt_found": True,
+             "ai_crawlers_blocked": ["GPTBot"]}
+    store.add_geo_snapshot("alpha", geo.score(brands.load("alpha"), audit, []))
+    owner = _visible_text(env["as"](env["alice"]).get("/client/alpha").get_data(as_text=True))
+    assert "chars" not in owner and "3 of 12 missing" not in owner
+    for new in ("Title is 45 characters, no search summary", "3 of 12 pictures not described", "Blocked for GPTBot"):
+        assert new in owner, new
+    admin = env["as"](env["boss"]).get("/client/alpha").get_data(as_text=True)
+    assert "title 45 chars, meta 0 chars" in admin  # admin view unchanged
+    f = dashboard_mod._owner_measured
+    assert f("title 0 chars, meta 120 chars") == "No page title, search summary is 120 characters"
+    assert f("0 of 4 missing") == "All 4 described"
+    assert f("1 of 1 missing") == "1 of 1 picture not described"
+    assert f("0 of 0 missing") == "No pictures on your homepage"
+    assert f("600 words") == "600 words" and f(None) == ""
