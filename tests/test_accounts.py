@@ -808,3 +808,34 @@ def test_week_test_email_tells_the_truth_when_it_fails(env, monkeypatch):
     assert "Test sent to me@example.com. Check your inbox." in page
     page = send({"mode": "dry run", "sent": 1, "failed": [], "where": "/tmp/outbox"})
     assert "Sending isn&#39;t switched on yet" in page and "/tmp/outbox" not in page
+
+
+def test_scheduled_page_hides_mail_server_errors_from_owners(env, monkeypatch):
+    """A scheduled email that failed at the mail server showed owners the raw error on the Calendar
+    page, like "Resend said 403: {...}". Owners now read plain words. Admins still see the detail,
+    and our own rule messages (ValueError) still show as written."""
+    from marketing_ai import mailer
+    dash, i = env["app"], env["ids"]["alpha"]
+    monkeypatch.setattr(mailer, "is_email", lambda d: True)
+
+    def boom(d, b):
+        raise RuntimeError('Resend said 403: {"name":"validation_error"}')
+    monkeypatch.setattr(mailer, "send_draft", boom)
+    store.update(i, status="approved")
+    store.schedule(i, "2020-01-01T09:00")
+    dash.send_due_now()
+    owner = env["as"](env["alice"]).get("/scheduled").get_data(as_text=True)
+    assert "Didn't go out" in owner and "Resend said" not in owner and "403" not in owner
+    assert dash.OWNER_SEND_ERROR in owner
+    admin = env["as"](env["boss"]).get("/scheduled").get_data(as_text=True)
+    assert "Resend said 403" in admin
+
+    def rule(d, b):
+        raise ValueError("Add a mailing address in email settings before sending.")
+    monkeypatch.setattr(mailer, "send_draft", rule)
+    store.update(i, status="approved")
+    store.schedule(i, "2020-01-01T09:00")
+    dash.send_due_now()
+    owner = env["as"](env["alice"]).get("/scheduled").get_data(as_text=True)
+    assert "Add a mailing address in email settings before sending." in owner
+    assert dash.OWNER_SEND_ERROR not in owner

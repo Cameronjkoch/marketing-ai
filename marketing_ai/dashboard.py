@@ -560,6 +560,9 @@ def _is_due(d: dict, now: datetime | None = None) -> bool:
     return bool(d.get("scheduled_for")) and d["scheduled_for"] <= (now or datetime.now()).isoformat(timespec="minutes")
 
 
+OWNER_SEND_ERROR = "Our email service had a problem with this one. Try scheduling it again in a few minutes."
+
+
 def send_due_now() -> int:
     """Send every email whose time has come. Social posts aren't sent, they just show as due."""
     sent = 0
@@ -573,7 +576,12 @@ def send_due_now() -> int:
             store.finish_send(d["id"], log)
             sent += 1
         except Exception as e:  # back to approved with the reason, never retried on its own
-            store.unschedule(d["id"], "approved", {"error": str(e), "at": datetime.now().isoformat(timespec="seconds")})
+            log = {"error": str(e), "at": datetime.now().isoformat(timespec="seconds")}
+            if not isinstance(e, ValueError):
+                # ValueErrors are our own plain rules ("Add a mailing address ..."). Anything else is a mail
+                # server error like "Resend said 403: {...}" that owners saw raw on the Calendar page.
+                log["owner_error"] = OWNER_SEND_ERROR
+            store.unschedule(d["id"], "approved", log)
     return sent
 
 
