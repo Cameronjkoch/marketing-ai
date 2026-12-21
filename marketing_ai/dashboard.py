@@ -1405,8 +1405,10 @@ def free_check_view(check_id: str):
     if r["status"] == "running":
         return _free_page(step="running", **common)
     fixes = free_check.fixes(r)
+    # The email step said "We found 6 things", then the report listed only "3 quick fixes" with no word
+    # on the rest. The total goes to the report so it can say these are the biggest of all it found.
     return _free_page(step="report", fixes=fixes, first_step=free_check.first_step(fixes),
-                      s=free_check.summary(r), **common)
+                      fix_total=free_check.fix_count(r), s=free_check.summary(r), **common)
 
 
 @app.post("/free-check/<check_id>")

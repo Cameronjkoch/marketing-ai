@@ -1667,3 +1667,28 @@ def test_signup_page_has_search_and_share_tags(env, monkeypatch):
         assert "og:image" not in other and 'rel="canonical"' not in other
     # The free check still uses the same public address
     assert '<link rel="canonical" href="https://app.ravenmarkx.com/free-check">' in env["c"].get("/free-check").get_data(as_text=True)
+
+
+def test_report_says_its_fixes_are_the_biggest_when_more_were_found(env, monkeypatch):
+    """The email step says "We found 6 things", then the report listed only "3 quick fixes" with no word on
+    the other 3. The report now says these are the biggest and how many were found in all."""
+    c = env["c"]
+    page_url = start(c)
+    r = free_check.get(page_url.rsplit("/", 1)[1])
+    total = free_check.fix_count(r)
+    assert total > 3  # the test site is missing a sitemap, llms.txt, schema, a search summary and more
+    gate = c.get(page_url).get_data(as_text=True)
+    assert f"We found <b>{total} things</b>" in gate
+    c.post(page_url, data={"email": "x@y.com"})
+    page = c.get(page_url).get_data(as_text=True)
+    assert "The 3 biggest fixes for your website" in page and "3 quick fixes" not in page
+    assert f"We found {total} things in all. Start with these 3." in page
+
+    # Three or fewer found: every one is shown, so the heading stays as it was and no extra line
+    few = [{"key": "Sitemap", "title": "Add a list of your pages", "how": "x", "lost": 5},
+           {"key": "llms.txt", "title": "Add a short summary written for AI", "how": "y", "lost": 3}]
+    monkeypatch.setattr(free_check, "fixes", lambda r, limit=3: few[:limit])
+    other = start(c, ip="2.2.2.2")
+    c.post(other, data={"email": "a@b.com"})
+    page = c.get(other).get_data(as_text=True)
+    assert "2 quick fixes for your website" in page and "biggest fixes" not in page and "in all" not in page

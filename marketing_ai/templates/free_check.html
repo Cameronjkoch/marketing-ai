@@ -121,8 +121,9 @@
   </div>
 
   <div class="card">
-    <div class="card-head"><h2>{% if fixes %}{{ fixes|length }} quick fix{{ 'es' if fixes|length != 1 }} for your website{% else %}Your website{% endif %}</h2></div>
+    <div class="card-head"><h2>{% if fixes and fix_total > fixes|length %}The {{ fixes|length }} biggest fixes for your website{% elif fixes %}{{ fixes|length }} quick fix{{ 'es' if fixes|length != 1 }} for your website{% else %}Your website{% endif %}</h2></div>
     {% if fixes %}
+    {% if fix_total > fixes|length %}<p class="small muted" style="margin:0 0 8px">We found {{ fix_total }} things in all. Start with these {{ fixes|length }}.</p>{% endif %}
     <ol class="fixlist">{% for f in fixes %}<li><div><b>{{ f.title }}</b><p>{{ f.how }}</p></div></li>{% endfor %}</ol>
     {% if first_step %}<p class="small" style="margin:12px 0 0">{{ first_step }}</p>{% endif %}
     {% else %}
