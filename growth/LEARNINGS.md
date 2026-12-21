@@ -2,21 +2,21 @@
 
 What Cameron approves and rejects, and what that means for the next drafts. REVIEW keeps this short.
 
-## Feedback so far (as of 2026-12-20 07:41)
-- 0 approvals and 0 rejections after ten days. Outreach goes out on auto send, so only social, blog, newsletter and listing drafts wait. 34 pending (16, 17, 43, 44, 53, 54, 63, 73-76, 102-105, 132-134, 171, 197-199, 225-227, 253-255, 281-283, 305-307). No taste signal yet, so keep variety, and avoid topics already pending (page titles, FAQs, search descriptions, home page clarity, fact check false alarms, sites that disagree with themselves, checking AI-written copy, business schema, free check question wording, tap-to-call links and wrong Google hours are covered).
+## Feedback so far (as of 2026-12-21 07:41)
+- 0 approvals and 0 rejections after eleven days. Outreach goes out on auto send, so only social, blog, newsletter and listing drafts wait. 37 pending (16, 17, 43, 44, 53, 54, 63, 73-76, 102-105, 132-134, 171, 197-199, 225-227, 253-255, 281-283, 305-307, 321-323). No taste signal yet, so keep variety, and avoid topics already pending (page titles, FAQs, search descriptions, home page clarity, fact check false alarms, sites that disagree with themselves, checking AI-written copy, business schema, free check question wording, tap-to-call links, wrong Google hours, failed test emails and how the free check works step by step are covered).
 - Pending is OVER the 15 limit. SOCIAL and CONTENT make one draft at most until Cameron catches up, and say so in REPORT.md.
-- Funnel after 246 emails over ten days (12-10 to 12-19): 0 free checks. Old long and new short emails both got 0. Deliverability is the main suspect, not wording. Don't rewrite the email again to chase this. Cameron hasn't answered the Gmail/Outlook placement test ask yet (top item in REPORT.md since 12-16).
+- Funnel after 259 emails over eleven days (12-10 to 12-20): 0 free checks. Old long and new short emails both got 0. Deliverability is the main suspect, not wording. Don't rewrite the email again to chase this. Cameron hasn't answered the Gmail/Outlook placement test ask yet (top item in REPORT.md since 12-16).
 - paying_or_trialing went 1 to 0 on 12-18 and has stayed 0. Status can't say which account. Flagged twice, only raise again if it changes.
 - Public DNS checked 12-16: DMARC p=none on ravenmarkx.com, DKIM at resend._domainkey, SPF and MX on send.ravenmarkx.com. Records exist, placement still unknown.
 - Can't see opens, replies, bounces or spam placement from the status API.
-- A send that fails goes back to `approved` with no sent_at and is never retried. Status shows send_error for those, but only within the last 60 drafts. id 122 (since 12-13 10:48) is older than that, so REVIEW keeps flagging it by id (still stuck 12-20, about 165 hours).
-- Runs can vanish (12-14 18:41 to 12-15 01:41 left nothing). 12-15 07:41 to 12-20 06:41 had every run. REVIEW checks `git log` for gaps and tells Cameron only when there is one.
+- A send that fails goes back to `approved` with no sent_at and is never retried. Status shows send_error for those, but only within the last 60 drafts. id 122 (since 12-13 10:48) is older than that, so REVIEW keeps flagging it by id (still the 1 `approved` draft on 12-21, about 189 hours).
+- Runs can vanish (12-14 18:41 to 12-15 01:41 left nothing). 12-15 07:41 to 12-21 06:41 had every run. REVIEW checks `git log` for gaps and tells Cameron only when there is one.
 
 ## Outreach
 - The daily cap is 25 and is shared by all OUTREACH runs. Check `outreach_sent_today` first. When the cap is hit, do a BUILD instead of writing emails that can't send.
 - One OUTREACH batch per hour slot. If the slot already ran, skip.
 - Spread wins. The first 25 covered 24 states and about 25 different trades, with 0 skipped as already contacted.
-- Day pattern: batches of 1 to 6 checked leads. 12-16 to 12-18 hit the 25 cap by 15:41. 12-19 ran smaller batches (1 to 3) in all ten slots and sent 21, under the cap. Fewer checked leads beats filling the cap.
+- Day pattern: batches of 1 to 6 checked leads. 12-16 to 12-18 hit the 25 cap by 15:41. 12-19 ran batches of 1 to 3 and sent 21. 12-20 ran 1 to 2 per slot and sent 13, as more states and trades fall inside the 3 day window. Fewer checked leads beats filling the cap.
 - Good observations were concrete and checkable on the homepage (city missing from the title, no FAQ page, leftover template text, two different sets of hours, broken About link).
 
 ## API and token
