@@ -84,7 +84,7 @@
   <div class="card">
     {% if error %}<div class="note bad" style="margin-bottom:14px">{{ icon('alert') }}<div>{{ error }}</div></div>{% endif %}
     <form method="post" action="{{ url_for('free_check_email', check_id=r.id) }}">
-      <label class="field">Your email<input type="email" name="email" required placeholder="you@business.com" autocomplete="email" autofocus></label>
+      <label class="field">Your email<input type="email" name="email" required placeholder="you@business.com" value="{{ email or '' }}" autocomplete="email" autofocus></label>
       <button class="btn primary lg">Show my report {{ icon('arrow', 15) }}</button>
       <p class="fine">We'll use your email to follow up about your results and Ravenmark. No spam. <a href="https://ravenmarkx.com/privacy" target="_blank" rel="noopener">Privacy</a></p>
     </form>

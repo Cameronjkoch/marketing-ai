@@ -1416,10 +1416,12 @@ def free_check_email(check_id: str):
     r = free_check.get(check_id) or abort(404)
     email = accounts.normalize_email(request.form.get("email", ""))
     if not mailer.EMAIL_RE.match(email):
+        # Browsers accept "joe@gmail" in an email box, but we refuse it. The box came back empty, so the
+        # visitor had to type it again with no hint. Keep what they typed and show the shape we need.
         return _free_page(step="email", r=r, fix_count=free_check.fix_count(r),
-                          domain=_site_name(r["url"]),
+                          domain=_site_name(r["url"]), email=request.form.get("email", "").strip()[:200],
                           questions=free_check.questions(r["city"], r["business_type"]),
-                          error="Enter a valid email address."), 400
+                          error="That email doesn't look complete. Check it and try again, like you@business.com."), 400
     if free_check.claim_ai(check_id, email) == "start":
         free_check.spawn(check_id)
     session["free_check"] = check_id  # so sign-up and setup can fill in what they already typed

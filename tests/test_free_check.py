@@ -195,6 +195,19 @@ def test_bad_email_is_rejected_and_nothing_spent(env):
     assert env["asked"] == [] and free_check.leads() == []
 
 
+def test_bad_email_keeps_what_they_typed(env):
+    """Browsers accept "joe@gmail" in an email box, but we refuse it. The box came back empty, so the
+    visitor had to type it all again with no idea what was wrong. Now it keeps their text and says why."""
+    c = env["c"]
+    page_url = start(c)
+    r = c.post(page_url, data={"email": "joe@gmail"})
+    page = r.get_data(as_text=True)
+    assert r.status_code == 400
+    assert 'value="joe@gmail"' in page
+    assert "like you@business.com" in page
+    assert env["asked"] == []
+
+
 def test_second_email_post_does_not_rerun_ai(env):
     c = env["c"]
     page_url = start(c)
