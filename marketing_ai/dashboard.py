@@ -1096,8 +1096,12 @@ def update_draft(draft_id: int):
     elif action == "test":
         try:
             log = mailer.send_test(d, b, request.form.get("test_to", ""))
-            flash(f"Test saved to {log['where']} (dry run, nothing sent)." if log["mode"] == "dry run"
-                  else f"Test sent to {request.form.get('test_to')}.")
+            if log.get("failed"):
+                # Resend failures come back in the log instead of raising, so this used to say "Test sent".
+                flash(f"Test failed: {log['failed'][0]}", "bad")
+            else:
+                flash(f"Test saved to {log['where']} (dry run, nothing sent)." if log["mode"] == "dry run"
+                      else f"Test sent to {request.form.get('test_to')}.")
         except Exception as e:
             flash(f"Test failed: {e}", "bad")
     elif action == "posted":

@@ -276,3 +276,24 @@ def test_outreach_address_copied_from_a_mailto_link(env):
     assert out["added"] == 1
     assert [s["reason"] for s in out["skipped"]][0] == "already contacted"
     assert sorted(d["meta"]["to"] for d in store.list_drafts(client="ravenmark")) == ["hi@other.com", "owner@joesac.com"]
+
+
+def test_admin_test_email_says_failed_when_resend_fails(env, monkeypatch):
+    """Resend failures come back in the send log instead of raising, so the admin queue said
+    "Test sent to ..." for a test that never left."""
+    from marketing_ai import dashboard
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]}).get_json()["ids"]
+    with env.session_transaction() as s:
+        s["ok"] = True  # admin
+    d = store.get(did)
+
+    def send(log):
+        monkeypatch.setattr(dashboard.mailer, "send_test", lambda *a, **k: log)
+        return env.post(f"/draft/{did}", data={"action": "test", "test_to": "me@example.com",
+                                                "title": d["title"], "body": d["body"]},
+                        follow_redirects=True).get_data(as_text=True)
+
+    page = send({"mode": "resend api", "sent": 0, "failed": ["me@example.com: Resend said 403: domain not verified"]})
+    assert "Test failed: me@example.com: Resend said 403" in page and "Test sent to" not in page
+    page = send({"mode": "resend api", "sent": 1, "failed": []})
+    assert "Test sent to me@example.com." in page and "Test failed" not in page
