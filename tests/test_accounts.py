@@ -839,3 +839,19 @@ def test_scheduled_page_hides_mail_server_errors_from_owners(env, monkeypatch):
     owner = env["as"](env["alice"]).get("/scheduled").get_data(as_text=True)
     assert "Add a mailing address in email settings before sending." in owner
     assert dash.OWNER_SEND_ERROR not in owner
+
+
+def test_owner_doc_page_says_what_it_is_in_plain_words(env, tmp_path):
+    """Owners open these pages from "What we know about you" on their home screen, but the page
+    was labelled "Context doc", AI builder wording. Owners now see the same plain heading they
+    clicked. Admins keep the old label."""
+    docs = tmp_path / "clients" / "alpha" / "docs"
+    docs.mkdir()
+    (docs / "1_product_info.md").write_text("# Product info\n\nWe fix AC units.", encoding="utf-8")
+    owner = env["as"](env["alice"]).get("/client/alpha/doc/1_product_info")
+    assert owner.status_code == 200
+    page = owner.get_data(as_text=True)
+    assert "What we know about you" in page and "Context doc" not in page and "Product Info" in page
+    assert env["as"](env["bob"]).get("/client/alpha/doc/1_product_info").status_code == 404
+    admin = env["as"](env["boss"]).get("/client/alpha/doc/1_product_info").get_data(as_text=True)
+    assert "Context doc" in admin
