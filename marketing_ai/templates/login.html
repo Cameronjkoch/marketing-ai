@@ -1,6 +1,20 @@
 {% extends "base.html" %}
 {% set titles = {'login': 'Sign in', 'signup': 'Create your account', 'forgot': 'Reset your password', 'sent': 'Check your email'} %}
 {% block title %}{{ titles[mode] }} · Ravenmark{% endblock %}
+{% block head %}{% if mode == 'signup' %}{% set base = public_base() %}{% set desc = "Create your Ravenmark account and start a 7-day free trial. Marketing built on facts from your own website, and nothing goes out until you approve it." %}
+<meta name="description" content="{{ desc }}">
+<link rel="canonical" href="{{ base }}/signup">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ravenmark">
+<meta property="og:title" content="Create your Ravenmark account">
+<meta property="og:description" content="{{ desc }}">
+<meta property="og:url" content="{{ base }}/signup">
+<meta property="og:image" content="{{ base }}{{ url_for('static', filename='share.png') }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{{ base }}{{ url_for('static', filename='share.png') }}">
+{% endif %}{% endblock %}
 {% block body %}{% from "_icons.html" import icon %}
 <style>
   .login { max-width: 400px; margin: 10vh auto 0; }

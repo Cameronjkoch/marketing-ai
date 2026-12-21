@@ -1332,11 +1332,17 @@ def check_report(check_id: str):
 
 # ---------- Free public check: "Does AI recommend you?" (the lead magnet) ----------
 
+@app.template_global()
+def public_base() -> str:
+    """The app's public address (no trailing slash) for canonical links and share previews."""
+    return config.PUBLIC_URL or request.host_url.rstrip("/")
+
+
 def _free_page(**kw):
     kw.setdefault("error", "")
     kw.setdefault("values", {})
     # Stable public address for the share preview (og:url) and canonical link
-    base = config.PUBLIC_URL or request.host_url.rstrip("/")
+    base = public_base()
     kw.setdefault("page_url", base + "/free-check")
     # Picture for link previews (LinkedIn, iMessage, Slack). Served from /static, which is public.
     kw.setdefault("share_image", base + url_for("static", filename="share.png"))

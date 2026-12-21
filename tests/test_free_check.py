@@ -1649,3 +1649,21 @@ def test_crawl_priority_pages_when_site_name_holds_a_priority_word(monkeypatch):
     paths = [urlparse(p["url"]).path for p in site_audit.crawl("abcservices.com")]
     assert len(paths) == 8
     assert "/about" in paths and "/faq" in paths and "/contact" in paths
+
+
+def test_signup_page_has_search_and_share_tags(env, monkeypatch):
+    # /signup is crawlable (robots.txt allows it) but had no description, canonical or share picture.
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
+    html = env["c"].get("/signup?email=a@b.com").get_data(as_text=True)
+    assert '<meta name="description" content="Create your Ravenmark account and start a 7-day free trial.' in html
+    assert '<link rel="canonical" href="https://app.ravenmarkx.com/signup">' in html
+    assert '<meta property="og:url" content="https://app.ravenmarkx.com/signup">' in html
+    assert '<meta property="og:title" content="Create your Ravenmark account">' in html
+    assert '<meta property="og:image" content="https://app.ravenmarkx.com/static/share.png">' in html
+    assert '<meta name="twitter:card" content="summary_large_image">' in html
+    # Sign-in and password reset pages stay without share tags
+    for path in ("/login", "/forgot"):
+        other = env["c"].get(path).get_data(as_text=True)
+        assert "og:image" not in other and 'rel="canonical"' not in other
+    # The free check still uses the same public address
+    assert '<link rel="canonical" href="https://app.ravenmarkx.com/free-check">' in env["c"].get("/free-check").get_data(as_text=True)
