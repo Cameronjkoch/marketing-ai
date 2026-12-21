@@ -114,7 +114,7 @@
         {% endfor %}
       </div>
     {% elif r.status == 'capped' %}
-      <div class="note warn">{{ icon('alert') }}<div>{% if r.error == 'daily' %}Our free AI checks are full for today, so we couldn't ask AI about you this time. Your website results are below. Try again tomorrow, or start a free trial and Ravenmark will check for you every week.{% else %}You've used your free AI checks for today. Your website results are below.{% endif %}</div></div>
+      <div class="note warn">{{ icon('alert') }}<div>{% if r.error == 'daily' %}Our free AI checks are full for today, so we couldn't ask AI about you this time. Your website results are below. Try again tomorrow, or start a free trial and Ravenmark will check for you every week.{% else %}You've run the most free AI checks we allow in 24 hours, so we couldn't ask AI about you this time. Your website results are below. Try again in a day, or start a free trial and Ravenmark will check for you every week.{% endif %}</div></div>
     {% else %}
       <div class="note warn">{{ icon('alert') }}<div>Something went wrong while we asked AI, so we couldn't finish that part. Your website results are below. Try again later.</div></div>
     {% endif %}

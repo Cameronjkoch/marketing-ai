@@ -222,7 +222,11 @@ def test_per_email_cap(env, monkeypatch):
     page_url = start(c, ip="1.0.0.2")
     c.post(page_url, data={"email": "same@x.com"})
     assert len(env["asked"]) == 1
-    assert "used your free AI checks for today" in c.get(page_url).get_data(as_text=True)
+    page = c.get(page_url).get_data(as_text=True)
+    # The limit per visitor counts the last 24 hours, not the calendar day. "For today" told someone
+    # capped at 11pm they could try again in the morning, when they would still be capped.
+    assert "free AI checks we allow in 24 hours" in page and "Try again in a day" in page
+    assert "for today" not in page
 
 
 def test_daily_cap_across_everyone(env, monkeypatch):
