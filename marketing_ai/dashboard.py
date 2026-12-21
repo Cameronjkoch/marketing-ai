@@ -1496,6 +1496,8 @@ def unsubscribe(slug: str, token: str, sig: str):
         if request.form.get("List-Unsubscribe") == "One-Click":
             return "", 200
         return render_template("unsubscribe.html", done=True, name=b.name, email=email, bare=True)
+    if email.lower() in mailer.unsubscribed(b):  # clicked the link again, so don't ask a second time
+        return render_template("unsubscribe.html", done=True, already=True, name=b.name, email=email, bare=True)
     return render_template("unsubscribe.html", name=b.name, email=email, bare=True)
 
 
