@@ -1260,7 +1260,8 @@ def run_client(slug: str):
     runs = store.list_runs(slug, limit=1)
     wait = _next_allowed(runs[0]["created_at"] if runs else None, RUN_EVERY)
     if wait:
-        flash(f"You can make a new batch once a week. The next one opens {wait:%A, %B %d}.", "bad")
+        # Plain date, like "Mon, Dec 7". Before, owners read "Monday, December 07".
+        flash(f"You can make a new batch once a week. The next one opens {_plain_when(wait.isoformat(), with_time=False)}.", "bad")
         return redirect(url_for("client", slug=slug))
     chosen = [a for a in request.form.getlist("agents") if a in AGENTS] or list(AGENTS)
     if not g.admin:  # customers don't see ads yet, so don't pay to write them
@@ -1521,7 +1522,8 @@ def check_now(slug: str):
     hist = store.geo_history(slug)
     wait = _next_allowed(hist[-1]["created_at"] if hist else None, CHECK_EVERY)
     if wait:
-        flash(f"Your plan allows one manual check a day. Next one opens {wait:%a %b %d} at {wait:%I:%M %p}.", "bad")
+        # Plain time, like "Mon, Dec 7 at 9:05 AM". Before, owners read "Mon Dec 07 at 09:05 AM".
+        flash(f"Your plan allows one manual check a day. Next one opens {_plain_when(wait.isoformat())}.", "bad")
         return redirect(url_for("client", slug=slug) + "#geo")
     if not b.get("geo_queries"):
         flash("This client has no buyer questions to ask yet.", "bad")

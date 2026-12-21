@@ -868,3 +868,17 @@ def test_owner_doc_page_says_what_it_is_in_plain_words(env, tmp_path):
     assert env["as"](env["bob"]).get("/client/alpha/doc/1_product_info").status_code == 404
     admin = env["as"](env["boss"]).get("/client/alpha/doc/1_product_info").get_data(as_text=True)
     assert "Context doc" in admin
+
+
+def test_wait_messages_use_plain_dates(env, monkeypatch):
+    """The once-a-week batch and once-a-day check messages showed "December 07" and "09:05 AM"."""
+    monkeypatch.setattr(dashboard_mod, "_next_allowed", lambda *a: datetime(2030, 12, 7, 9, 5))
+    c = env["as"](env["alice"])
+    msgs = []
+    for path in ("/client/alpha/run", "/client/alpha/check-now"):
+        c.post(path, data={"agents": "content"})
+        with c.session_transaction() as s:
+            msgs += [m for _, m in s.pop("_flashes", [])]
+    assert "The next one opens Sat, Dec 7, 2030." in msgs[0]
+    assert "Next one opens Sat, Dec 7, 2030 at 9:05 AM." in msgs[1]
+    assert not any(" 07" in m or "09:05" in m for m in msgs)
