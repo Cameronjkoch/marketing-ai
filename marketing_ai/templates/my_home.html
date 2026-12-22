@@ -97,7 +97,7 @@
   <a class="c-orange rv" href="{{ url_for('week') }}" style="animation-delay:30ms"><span class="tile content">{{ icon('inbox', 18) }}</span>
     <span><b>{{ pending or 0 }}</b><span class="t">to do this week</span></span></a>
   <a class="c-violet rv" href="{{ url_for('week') }}#sending" style="animation-delay:60ms"><span class="tile ads">{{ icon('clock', 18) }}</span>
-    <span><b>{{ scheduled_total or 0 }}</b><span class="t">emails sending soon</span></span></a>
+    <span><b>{{ scheduled_total or 0 }}</b><span class="t">{{ 'email' if scheduled_total == 1 else 'emails' }} sending soon</span></span></a>
   <a class="c-aqua rv" href="#geo" style="animation-delay:90ms"><span class="tile visibility">{{ icon('globe', 18) }}</span>
     <span><b>{{ geo.score if geo else '?' }}{% if geo %}<small style="font-size:13px;font-weight:500;color:var(--soft)"> / 100</small>{% endif %}</b><span class="t">AI score</span></span></a>
   <a class="c-green rv" href="#email" style="animation-delay:120ms"><span class="tile green">{{ icon('send', 18) }}</span>

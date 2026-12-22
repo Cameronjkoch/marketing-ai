@@ -586,6 +586,17 @@ def test_home_score_change_date_in_plain_words(env):
     assert "Up <b>12</b>" in page
 
 
+def test_home_sending_soon_count_is_singular_for_one(env):
+    """The owner's home screen tile read "1 emails sending soon" when one email was scheduled."""
+    a = env["as"](env["alice"])
+    text = lambda: " ".join(_visible_text(a.get("/client/alpha").get_data(as_text=True)).split())
+    assert "0 emails sending soon" in text()
+    store.update(env["ids"]["alpha"], status="approved")
+    store.schedule(env["ids"]["alpha"], "2030-01-02T09:00")
+    page = text()
+    assert "1 email sending soon" in page and "1 emails" not in page
+
+
 def test_home_next_batch_is_the_monday_autopilot(env):
     """Home said "Every Monday morning we write your new posts" but showed the next batch as a week after
     the last one, so a batch made on a Thursday read "Your next batch: Thursday" while autopilot wrote it Monday."""
