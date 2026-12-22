@@ -940,6 +940,8 @@ def _owner_measured(measured) -> str:
         return f"{n} of {total} picture{'s' if total != 1 else ''} not described" if n else f"All {total} described"
     if text.startswith("blocked: "):
         return "Blocked for " + text[len("blocked: "):]
+    if text in ("1 words", "1 links"):  # saved before geo.score said "1 word" / "1 link"
+        return text[:-1]
     return text
 
 

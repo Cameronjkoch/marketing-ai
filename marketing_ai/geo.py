@@ -165,6 +165,11 @@ BUSINESS_SCHEMA_TYPES = {t.lower() for t in """
 """.split()}
 
 
+def _count(n: int, noun: str) -> str:
+    """ "1 link", "12 links". Before, a homepage with one link or one word read "1 links" / "1 words"."""
+    return f"{n} {noun}{'' if n == 1 else 's'}"
+
+
 def _signal(label, points, max_points, measured):
     return {"label": label, "points": round(points, 1), "max": max_points, "measured": measured}
 
@@ -229,11 +234,11 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
                 f"title {a.get('title_length', 0)} chars, meta {a.get('meta_description_length', 0)} chars"),
         _signal("Clear H1 heading", 4 if a.get("h1") else 0, 4, (a.get("h1") or ["none"])[0][:60]),
         _signal("Enough text for AI to quote (500+ words)", min(6, 6 * a.get("word_count", 0) / 500), 6,
-                f"{a.get('word_count', 0)} words"),
+                _count(a.get("word_count", 0), "word")),
         _signal("FAQ content", 7 if faq else 0, 7, faq_found),
         _signal("Image alt text", 4 if has_site and img_ok else 0, 4,
                 f"{a.get('images_missing_alt', 0)} of {a.get('images', 0)} missing"),
-        _signal("Internal links (10+)", min(3, 3 * a.get("internal_links", 0) / 10), 3, f"{a.get('internal_links', 0)} links"),
+        _signal("Internal links (10+)", min(3, 3 * a.get("internal_links", 0) / 10), 3, _count(a.get("internal_links", 0), "link")),
     ]
 
     if not has_site:

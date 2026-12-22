@@ -825,6 +825,21 @@ def test_home_score_breakdown_findings_in_plain_words_for_owners(env):
     assert f("1 of 1 missing") == "1 of 1 picture not described"
     assert f("0 of 0 missing") == "No pictures on your homepage"
     assert f("600 words") == "600 words" and f(None) == ""
+    assert f("1 words") == "1 word" and f("1 links") == "1 link" and f("11 links") == "11 links"
+
+
+def test_score_says_one_link_and_one_word_not_one_links(env):
+    """A homepage with one internal link read "1 links" on the score breakdown, and one word "1 words"."""
+    from marketing_ai import geo
+    audit = {"url": "https://x.example", "title_length": 30, "meta_description_length": 80, "h1": ["X"], "h2": [],
+             "word_count": 1, "internal_links": 1, "images": 0, "images_missing_alt": 0}
+    found = {s["label"]: s["measured"] for g in geo.score(brands.load("alpha"), audit, [])["groups"].values()
+             for s in g["signals"]}
+    assert found["Internal links (10+)"] == "1 link" and found["Enough text for AI to quote (500+ words)"] == "1 word"
+    audit.update(word_count=600, internal_links=0)
+    found = {s["label"]: s["measured"] for g in geo.score(brands.load("alpha"), audit, [])["groups"].values()
+             for s in g["signals"]}
+    assert found["Internal links (10+)"] == "0 links" and found["Enough text for AI to quote (500+ words)"] == "600 words"
 
 
 def test_week_test_email_tells_the_truth_when_it_fails(env, monkeypatch):
