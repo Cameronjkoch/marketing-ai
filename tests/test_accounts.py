@@ -163,7 +163,9 @@ def test_sign_up_needs_a_confirmed_email(env):
     r = c.post("/login", data={"email": "new@person.com", "password": "a good password"})
     assert "Confirm your email first" in r.get_data(as_text=True)  # can't sign in before confirming
     assert "new@person.com" in c.get(f"/login/verify?token={token}").get_data(as_text=True)
-    r = c.post("/login/verify", data={"token": "x" + token[1:]})
+    bad = ("y" if token[0] == "x" else "x") + token[1:]  # always differs from the real token
+    assert bad != token
+    r = c.post("/login/verify", data={"token": bad})
     r = env["as"](None).post("/login", data={"email": "new@person.com", "password": "a good password"})
     assert "Confirm your email first" in r.get_data(as_text=True)
 
