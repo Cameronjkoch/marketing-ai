@@ -181,7 +181,8 @@
       <noscript><button class="btn">Save</button></noscript>
     </form>
     <p class="xs muted" style="margin:8px 0 0">
-      {% if solo %}{{ b.get('geo_queries', [])|length }} questions, included in your plan.{% else %}About <b class="mono">${{ '%.2f'|format(track_cost) }}</b> per check ({{ b.get('geo_queries', [])|length }} questions).{% endif %}
+      {% set nq = b.get('geo_queries', [])|length %}{% set qs = nq ~ (' question' if nq == 1 else ' questions') %}
+      {% if solo %}{{ qs }}, included in your plan.{% else %}About <b class="mono">${{ '%.2f'|format(track_cost) }}</b> per check ({{ qs }}).{% endif %}
       {% if track.enabled %}Next: <b>{{ 'any minute now' if track_due else track_next.strftime('%a %b %d, %I %p').replace(' 0', ' ') }}</b>.{% elif not solo %}Nothing runs or costs money while it's off.{% endif %}
     </p>
     {% if track.last_error %}<div class="note bad" style="margin-top:10px">{{ icon('alert') }}<div><b>Last weekly check failed.</b> {{ track.last_error }} It will try again next week, or check now.</div></div>{% endif %}

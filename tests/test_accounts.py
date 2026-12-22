@@ -926,3 +926,34 @@ def test_other_cards_wording():
     assert _other_cards(["email", "email"]) == "2 other emails"
     assert _other_cards(["website"]) == "1 other website fix"
     assert _other_cards(["social", "email", "website"]) == "3 other things on this page"
+
+
+def test_site_check_report_says_1_question_not_1_questions(env, monkeypatch):
+    """The site report read "(1 questions)" for an FAQ page with one question."""
+    from marketing_ai import check as site_check, geo, site_audit
+    monkeypatch.setattr(site_check, "CHECKS_DIR", config.DATA_DIR / "checks")
+    base = {"url": "https://joesac.com/", "https": True, "title_length": 30, "meta_description_length": 0,
+            "h1": ["Joe's AC"], "h2": [], "word_count": 120, "internal_links": 2, "images": 0, "images_missing_alt": 0,
+            "schema_types": [], "sitemap_found": False, "llms_txt_found": False, "robots_txt_found": True,
+            "ai_crawlers_blocked": []}
+    monkeypatch.setattr(geo, "ask_assistants", lambda brand: [])
+    pages = []
+    for extra in ({"faq_page": {"url": "https://joesac.com/faq", "found": True, "questions": 1, "faq_schema": False}},
+                  {"faq_page": None, "homepage_questions": 1},
+                  {"faq_page": {"url": "https://joesac.com/faq", "found": True, "questions": 4, "faq_schema": False}}):
+        monkeypatch.setattr(site_audit, "audit", lambda url, extra=extra: {**base, **extra})
+        check_id = site_check.run("https://joesac.com", "Joe's AC", [], log=lambda m: None)
+        pages.append(env["as"](env["boss"]).get(f"/check/{check_id}").get_data(as_text=True))
+    assert "(1 question" in pages[0] and "1 questions" not in pages[0]
+    assert "</span> question on the homepage" in pages[1] and "questions on the homepage" not in pages[1]
+    assert "(4 questions" in pages[2]
+
+
+def test_weekly_tracking_card_says_1_question_not_1_questions(env):
+    import yaml
+    path = config.CLIENTS_DIR / "alpha" / "profile.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["geo_queries"] = ["best HVAC company in Fort Worth"]
+    path.write_text(yaml.safe_dump(data))
+    page = env["as"](env["boss"]).get("/client/alpha").get_data(as_text=True)
+    assert "per check (1 question)" in page and "1 questions" not in page

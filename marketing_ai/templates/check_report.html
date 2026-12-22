@@ -165,8 +165,8 @@
     <dt>H1</dt><dd>{{ a.h1|join(' / ') or '—' }}</dd>
     <dt>H2s</dt><dd>{{ a.h2[:8]|join(' · ') or '—' }}{% if a.h2|length > 8 %} <span class="soft">+{{ a.h2|length - 8 }} more</span>{% endif %}</dd>
     <dt>FAQ</dt><dd>{% if a.faq_page %}<a href="{{ a.faq_page.url }}" target="_blank" rel="noopener">{{ a.faq_page.url }}</a>
-      <span class="mono xs soft">({{ a.faq_page.questions }} questions{{ ', FAQPage schema' if a.faq_page.faq_schema }})</span>
-      {% elif a.homepage_questions %}<span class="mono">{{ a.homepage_questions }}</span> questions on the homepage{% else %}—{% endif %}</dd>
+      <span class="mono xs soft">({{ a.faq_page.questions }} question{{ 's' if a.faq_page.questions != 1 }}{{ ', FAQPage schema' if a.faq_page.faq_schema }})</span>
+      {% elif a.homepage_questions %}<span class="mono">{{ a.homepage_questions }}</span> question{{ 's' if a.homepage_questions != 1 }} on the homepage{% else %}—{% endif %}</dd>
     <dt>Words on page</dt><dd class="mono">{{ a.word_count }}</dd>
     <dt>Schema</dt><dd>{{ a.schema_types|join(', ') or '—' }}</dd>
     <dt>Images</dt><dd class="mono">{{ a.images }} total, {{ a.images_missing_alt }} missing alt text</dd>
