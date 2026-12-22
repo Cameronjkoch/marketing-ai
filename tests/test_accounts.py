@@ -457,7 +457,16 @@ def test_weekly_autopilot_writes_then_emails_once(env, monkeypatch):
     store.add_drafts("alpha", "content", "x", [{"kind": "linkedin_post", "title": f"T{i}", "body": "b"} for i in range(8)])
     ran.clear()
     assert dashboard_mod.run_due_autopilot(datetime(2030, 1, 14, 8, 0)) == 1
-    assert not ran and "posts ready" in sent[-1][1]
+    assert not ran and sent[-1][1].endswith("posts ready for your OK")
+
+
+def test_weekly_reminder_subject_names_what_is_waiting():
+    # A mix of emails and website fixes used to be called "posts" in the subject.
+    assert dashboard_mod._ready_subject(["social"] * 6) == "You have 6 posts ready for your OK"
+    assert dashboard_mod._ready_subject(["email"] * 7) == "You have 7 emails ready for your OK"
+    assert dashboard_mod._ready_subject(["website"] * 6) == "You have 6 website fixes ready for your OK"
+    assert dashboard_mod._ready_subject(["social", "email", "website"] * 2) == "You have 6 things ready for your OK"
+    assert dashboard_mod._ready_subject(["email"]) == "You have 1 email ready for your OK"
 
 
 def test_free_check_details_carry_into_signup_and_setup(env, monkeypatch):

@@ -672,6 +672,15 @@ def _weekly_note(email: str, subject: str, line: str, button: str) -> None:
     mailer.send_system(email, subject, body, html=html)
 
 
+def _ready_subject(groups: list[str]) -> str:
+    """Subject of the Monday "you're behind" note. It said "You have 6 posts ready" even when the 6 were emails and
+    website fixes, so now it names them, or says "things" for a mix."""
+    n = len(groups)
+    names = {"email": ("email", "emails"), "social": ("post", "posts"), "website": ("website fix", "website fixes")}
+    one, many = names[groups[0]] if groups and len(set(groups)) == 1 else ("thing", "things")
+    return f"You have {n} {one if n == 1 else many} ready for your OK"
+
+
 def run_due_autopilot(now: datetime | None = None) -> int:
     """Monday morning: write this week's posts for every paying customer who has made a batch before, then email them.
     If they still have a pile waiting, skip the writing (it costs money) and just remind them."""
@@ -692,10 +701,11 @@ def run_due_autopilot(now: datetime | None = None) -> int:
             _autopilot_save(b, last_attempt=now.isoformat(timespec="seconds"))
             continue  # never made a first batch, or already made one this week
         _autopilot_save(b, last_attempt=now.isoformat(timespec="seconds"))
-        waiting = week_todo_count(slug)
+        todo = [d["group"] for d in week_items(slug) if d["status"] in ("pending", "approved")]
+        waiting = len(todo)
         try:
             if waiting >= BEHIND:
-                _weekly_note(owner["email"], f"You have {waiting} posts ready",
+                _weekly_note(owner["email"], _ready_subject(todo),
                              f"Your posts and emails for {b.name} are still waiting for you. It only takes a few minutes. "
                              "Open This week and click the button on each one.", "Open this week")
                 _autopilot_save(b, last_result="reminded")
