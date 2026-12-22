@@ -297,3 +297,17 @@ def test_admin_test_email_says_failed_when_resend_fails(env, monkeypatch):
     assert "Test failed: me@example.com: Resend said 403" in page and "Test sent to" not in page
     page = send({"mode": "resend api", "sent": 1, "failed": []})
     assert "Test sent to me@example.com." in page and "Test failed" not in page
+
+
+def test_sent_outreach_card_says_one_contact_not_contacts(env, monkeypatch):
+    """Every one-to-one outreach email goes to one person, so the admin queue said "Sent to 1 of 1 contacts"."""
+    from marketing_ai import dashboard
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]}).get_json()["ids"]
+    with env.session_transaction() as s:
+        s["ok"] = True  # admin
+    d = store.get(did)
+    env.post(f"/draft/{did}", data={"action": "approved", "title": d["title"], "body": d["body"]})
+    monkeypatch.setattr(dashboard, "_is_due", lambda d, now=None: True)
+    assert dashboard.send_due_now() == 1
+    page = env.get("/drafts?client=ravenmark&status=posted").get_data(as_text=True)
+    assert "to 1 of 1 contact</b>" in page and "1 of 1 contacts" not in page

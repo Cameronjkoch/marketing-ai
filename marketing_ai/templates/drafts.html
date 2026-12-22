@@ -201,7 +201,7 @@
 
   {% if d.status == 'posted' and d.send_log.mode %}
     <div class="note good" style="margin-top:12px">{{ icon('send') }}<div>
-      <b>{{ 'Saved (dry run)' if d.send_log.mode == 'dry run' else 'Sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }} contacts</b>
+      <b>{{ 'Saved (dry run)' if d.send_log.mode == 'dry run' else 'Sent' }} to {{ d.send_log.sent }} of {{ d.send_log.recipients }} {{ 'contact' if d.send_log.recipients == 1 else 'contacts' }}</b>
       <span class="mono xs soft">{{ (d.sent_at or '').replace('T', ' ')[:16] }}</span>
       {% if d.send_log.failed %}<ul>{% for f in d.send_log.failed[:5] %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
       {% if d.send_log.where %}<div class="xs muted">Files are in {{ d.send_log.where }}</div>{% endif %}</div></div>
