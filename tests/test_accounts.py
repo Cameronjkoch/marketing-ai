@@ -882,3 +882,27 @@ def test_wait_messages_use_plain_dates(env, monkeypatch):
     assert "The next one opens Sat, Dec 7, 2030." in msgs[0]
     assert "Next one opens Sat, Dec 7, 2030 at 9:05 AM." in msgs[1]
     assert not any(" 07" in m or "09:05" in m for m in msgs)
+
+
+def test_filling_a_blank_names_the_other_cards_it_filled(env):
+    """The fill message called every other card a "post", even emails and website fixes."""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "f1", [{"kind": "instagram_post", "title": "IG", "body": "Call [CONFIRM: phone]"},
+                                                {"kind": "newsletter", "title": "News", "body": "Hi {first_name}, call [CONFIRM: phone]"}])
+    ids = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    msg = a.post(f"/week/{ids['IG']}", data={"action": "fill", "blank0": "817-555-0100"}, follow_redirects=True).get_data(as_text=True)
+    assert "1 other email" in msg and "other post" not in msg
+    assert store.get(ids["News"])["body"].endswith("call 817-555-0100")
+    # only this card had the blank: no "also filled" line
+    store.add_drafts("alpha", "content", "f2", [{"kind": "linkedin_post", "title": "LI", "body": "Open [CONFIRM: what days you are open]"}])
+    li = [d for d in store.list_drafts(client="alpha") if d["title"] == "LI"][0]["id"]
+    msg = a.post(f"/week/{li}", data={"action": "fill", "blank0": "Mon to Fri"}, follow_redirects=True).get_data(as_text=True)
+    assert "Filled in." in msg and "We also filled" not in msg
+
+
+def test_other_cards_wording():
+    from marketing_ai.dashboard import _other_cards
+    assert _other_cards(["social"]) == "1 other post"
+    assert _other_cards(["email", "email"]) == "2 other emails"
+    assert _other_cards(["website"]) == "1 other website fix"
+    assert _other_cards(["social", "email", "website"]) == "3 other things on this page"

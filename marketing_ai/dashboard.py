@@ -828,6 +828,15 @@ def _week_group(d: dict) -> str | None:
     return None  # reports (SEO audit, AI report) live on Home
 
 
+def _other_cards(groups: list[str]) -> str:
+    """"1 other email", "2 other posts", "3 other things on this page" for a mix. Filling a blank fills it in emails and
+    website fixes too, and the message used to call every one of them a post."""
+    n = len(groups)
+    names = {"email": ("email", "emails"), "social": ("post", "posts"), "website": ("website fix", "website fixes")}
+    one, many = names[groups[0]] if len(set(groups)) == 1 else ("thing on this page", "things on this page")
+    return f"{n} other {one if n == 1 else many}"
+
+
 def week_items(slug: str) -> list[dict]:
     out, b = [], brands.load(slug)
     for d in store.list_drafts(client=slug):
@@ -1005,15 +1014,18 @@ def week_action(draft_id: int):
             flash("Type an answer in at least one box first.", "bad")
             return back
         b = blanks.remember(b, pairs)
-        changed = 0
+        also = []  # groups of the other cards that lost a blank, so the message names them right
         for other in store.list_drafts(client=d["client"]):
-            if other["status"] in ("pending", "approved") and _week_group(other) and \
+            if other["status"] in ("pending", "approved") and (grp := _week_group(other)) and \
                     (new := blanks.fill(other, b, mailer.is_email(other))):
                 store.update(other["id"], title=new[0], body=new[1])
-                changed += 1
-        left = len(blanks.find(store.get(draft_id)["title"] + store.get(draft_id)["body"]))
+                if other["id"] != draft_id and \
+                        len(blanks.find(new[0] + "\n" + new[1])) < len(blanks.find(other["title"] + "\n" + other["body"])):
+                    also.append(grp)
+        now = store.get(draft_id)
+        left = len(blanks.find(now["title"] + "\n" + now["body"]))
         flash(("Filled in." if not left else f"Saved. {left} blank{'s' if left != 1 else ''} left.") +
-              (f" We also filled the same blank in {changed - 1} other post{'s' if changed - 1 != 1 else ''}." if changed > 1 else "") +
+              (f" We also filled the same blank in {_other_cards(also)}." if also else "") +
               " We'll remember your answers for next time.")
     elif action == "send":
         when = request.form.get("when", "") if request.form.get("later") else datetime.now().isoformat(timespec="minutes")
