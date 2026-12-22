@@ -332,6 +332,18 @@ def test_unsubscribe_link_works_once_and_cant_be_forged(env, monkeypatch):
     assert anon.post(forged).status_code == 404
 
 
+def test_unsubscribe_link_with_odd_characters_shows_bad_link_page(env, monkeypatch):
+    """A link with a non-ASCII signature crashed with a 500 instead of the friendly bad-link page."""
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")
+    b = brands.load("alpha")
+    path = mailer.unsubscribe_url(b, "pat@x.com").replace("https://app.ravenmarkx.com", "")
+    anon = env["as"](None)
+    bad = path.rsplit("/", 1)[0] + "/%C3%A9"
+    assert anon.get(bad).status_code == 404
+    assert anon.post(bad).status_code == 404
+    assert mailer.read_unsubscribe("alpha", path.split("/")[3], "\u00e9") is None
+
+
 def test_unsubscribe_link_clicked_again_says_already_unsubscribed(env, monkeypatch):
     """Someone who already opted out and opens the link again shouldn't be asked "Unsubscribe?" a second time."""
     monkeypatch.setattr(config, "PUBLIC_URL", "https://app.ravenmarkx.com")

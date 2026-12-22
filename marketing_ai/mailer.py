@@ -202,7 +202,9 @@ def read_unsubscribe(slug: str, token: str, sig: str) -> str | None:
         email = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode()
     except Exception:
         return None
-    return email if EMAIL_RE.match(email) and hmac.compare_digest(sig, _sig(slug, email)) else None
+    # Bytes, not str: compare_digest raises TypeError on a str with a non-ASCII character, so a link
+    # with an altered signature like ".../é" crashed with a 500 instead of showing the bad-link page.
+    return email if EMAIL_RE.match(email) and hmac.compare_digest(sig.encode(), _sig(slug, email).encode()) else None
 
 
 def unsubscribe(brand: Brand, email: str):
