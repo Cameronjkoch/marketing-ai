@@ -152,7 +152,10 @@
       {% if b.get('needs_confirmation') %}
         <div class="note warn" style="margin-top:14px">{{ icon('help') }}<div><b>Your website didn't say ({{ b.get('needs_confirmation')|length }})</b>
           <div class="xs" style="margin-top:2px">So we left these out. Add them to your website and we'll use them.</div>
-          <ul>{% for q in b.get('needs_confirmation')[:6] %}<li>{{ q }}</li>{% endfor %}</ul></div></div>
+          {% set asks = b.get('needs_confirmation') %}
+          <ul>{% for q in asks[:6] %}<li>{{ q }}</li>{% endfor %}</ul>
+          {% if asks|length > 6 %}<details><summary class="xs">Show {{ asks|length - 6 }} more</summary>
+          <ul>{% for q in asks[6:] %}<li>{{ q }}</li>{% endfor %}</ul></details>{% endif %}</div></div>
       {% endif %}
     </section>
 

@@ -986,3 +986,17 @@ def test_weekly_tracking_card_says_1_question_not_1_questions(env):
     path.write_text(yaml.safe_dump(data))
     page = env["as"](env["boss"]).get("/client/alpha").get_data(as_text=True)
     assert "per check (1 question)" in page and "1 questions" not in page
+
+
+def test_home_lists_every_question_the_website_did_not_answer(env):
+    """Home said "Your website didn't say (9)" but listed only the first 6, so the owner could never see the other 3."""
+    import yaml
+    path = config.CLIENTS_DIR / "alpha" / "profile.yaml"
+    data = yaml.safe_load(path.read_text())
+    asks = [f"Question number {i}?" for i in range(1, 10)]
+    data["needs_confirmation"] = asks
+    path.write_text(yaml.safe_dump(data))
+    text = " ".join(_visible_text(env["as"](env["alice"]).get("/client/alpha").get_data(as_text=True)).split())
+    assert "Your website didn't say (9)" in text
+    assert all(q in text for q in asks)
+    assert "Show 3 more" in text
