@@ -40,8 +40,12 @@ TIME_RE = re.compile(
     re.IGNORECASE,
 )
 # The start of an hours range that puts am or pm on the end only: the 8 in "8-5pm", "8 to 5 p.m.", "8:30–5pm".
+# A range that ends at noon or midnight counts too: the 9 in "Sat 9-noon" or "9 to noon". Before, that 9 was
+# read as the plain number 9, so a site saying "Saturday 9 to noon" didn't back a draft's "9am" and the
+# owner's own hours got a false "numbers not in the facts" warning.
 RANGE_START_RE = re.compile(
-    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?(?:-|–|—|to)\s?\d{1,2}(?::[0-5]\d)?\s?[ap]\.?\s?m\b)",
+    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?(?:-|–|—|to)\s?"
+    r"(?:\d{1,2}(?::[0-5]\d)?\s?[ap]\.?\s?m\b|(?:noon|midday|midnight)\b))",
     re.IGNORECASE,
 )
 # Hours written the short way, with a or p on each end: "M-F 8a-5p", "Sat 9:30a - 2p", "7A-6P". Before, "8a"

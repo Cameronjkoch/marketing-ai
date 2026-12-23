@@ -176,6 +176,19 @@ def test_noon_and_midnight_in_the_facts_back_12pm_and_12am():
     assert unsupported_numbers("Open until 12pm", "Open until midnight") == ["12pm"]
 
 
+def test_hours_range_ending_at_noon_backs_its_start():
+    """A site saying "Sat 9 to noon" didn't back a draft's "9am", since the 9 was read as the plain number 9,
+    so the owner's own Saturday hours got a false "numbers not in the facts: 9am" warning."""
+    assert unsupported_numbers("Saturday 9am-12pm", "Sat 9 to noon") == []
+    assert unsupported_numbers("Saturday 9am to noon", "Sat 9 - noon") == []
+    assert unsupported_numbers("Open 6pm to midnight", "Open 6 to midnight") == []
+    assert unsupported_numbers("Saturday 9am-12pm", "Saturday 9am-noon") == []
+    # A draft's own "9-noon" is backed by the site's 9am, and wrong hours are still flagged.
+    assert unsupported_numbers("Sat 9-noon", "Saturday 9am to 12pm") == []
+    assert unsupported_numbers("Saturday 10am-12pm", "Sat 9-noon") == ["10am"]
+    assert unsupported_numbers("Saturday 9am-12pm", "Sat 9:30 to noon") == ["9am"]
+
+
 def test_spelled_out_hundreds_and_thousands_back_digits():
     # "two hundred" on the site is 200, not just 2 and 100.
     assert unsupported_numbers("Over 200 five-star reviews", "Over two hundred five-star reviews") == []
