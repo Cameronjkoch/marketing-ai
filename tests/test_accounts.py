@@ -844,6 +844,21 @@ def test_score_says_one_link_and_one_word_not_one_links(env):
     assert found["Internal links (10+)"] == "0 links" and found["Enough text for AI to quote (500+ words)"] == "600 words"
 
 
+def test_score_says_one_tracked_question_not_one_questions(env):
+    """A site check or client with one tracked question read "Recommended in 0 of 1 tracked AI questions"."""
+    from marketing_ai import geo
+    audit = {"url": "https://x.example", "title_length": 30, "meta_description_length": 80, "h1": ["X"], "h2": [],
+             "word_count": 600, "internal_links": 12, "images": 0, "images_missing_alt": 0}
+    one = [{"platform": geo.CORE_PLATFORM, "query": "Best x?", "mentioned": False}]
+    label = geo.score(brands.load("alpha"), audit, one)["groups"]["AI visibility"]["signals"][0]["label"]
+    assert label == "Recommended in 0 of 1 tracked AI question"
+    label = geo.score(brands.load("alpha"), audit, one * 3)["groups"]["AI visibility"]["signals"][0]["label"]
+    assert label == "Recommended in 0 of 3 tracked AI questions"
+    f = dashboard_mod._owner_label  # scores saved before the fix
+    assert f("Recommended in 1 of 1 tracked AI questions") == "Recommended in 1 of 1 tracked AI question"
+    assert f("Recommended in 1 of 11 tracked AI questions") == "Recommended in 1 of 11 tracked AI questions"
+
+
 def test_week_test_email_tells_the_truth_when_it_fails(env, monkeypatch):
     """A Resend failure comes back in the log, not as an error, so the week screen told the owner
     "Test sent ... Check your inbox." for a test that never left. Mail server errors were shown raw."""

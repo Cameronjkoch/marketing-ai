@@ -917,7 +917,10 @@ OWNER_LABELS = {
 def _owner_label(label) -> str:
     """A score breakdown label in plain words for owners. Before, they read "Business schema on
     homepage" and "Clear H1 heading". Labels without a plain version are shown as saved."""
-    return OWNER_LABELS.get(str(label or ""), str(label or ""))
+    text = str(label or "")
+    if text.endswith(" of 1 tracked AI questions"):  # saved before geo.score said "of 1 tracked AI question"
+        return text[:-1]
+    return OWNER_LABELS.get(text, text)
 
 
 _TITLE_META = re.compile(r"^title (\d+) chars, meta (\d+) chars$")

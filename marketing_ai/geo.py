@@ -212,7 +212,9 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
 
     hits = sum(r["mentioned"] for r in answers)
     n_platforms = len({r.get("platform") for r in answers}) or 1
-    what = "tracked AI questions" if n_platforms == 1 else f"AI answers ({n_platforms} AIs)"
+    # One tracked question is allowed (site check, client profile), and read "0 of 1 tracked AI questions".
+    what = ("tracked AI question" if len(answers) == 1 else "tracked AI questions") if n_platforms == 1 \
+        else f"AI answers ({n_platforms} AIs)"
     visibility = [_signal(f"Recommended in {hits} of {len(answers)} {what}",
                           40 * hits / len(answers) if answers else 0, 40,
                           f"{hits}/{len(answers)} answers" if answers else "no tracked questions")]
