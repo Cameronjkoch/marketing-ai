@@ -29,7 +29,9 @@ def run_agents(slugs: list[str], agents: list[str], log=print) -> dict:
     loaded = [brands.load(s) for s in slugs]
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
     jobs = [(b, a) for b in loaded for a in agents]
-    log(f"Run {run_id}: {len(jobs)} agent jobs across {len(loaded)} client(s)")
+    n_jobs, n_clients = len(jobs), len(loaded)
+    log(f"Run {run_id}: {n_jobs} agent job{'s' if n_jobs != 1 else ''} across "
+        f"{n_clients} client{'s' if n_clients != 1 else ''}")
 
     llm.reset_usage()
     total, failures = 0, []
@@ -42,7 +44,7 @@ def run_agents(slugs: list[str], agents: list[str], log=print) -> dict:
                 log(f"  FAILED  {slug}/{agent}: {error}")
             else:
                 total += count
-                log(f"  done    {slug}/{agent}: {count} drafts")
+                log(f"  done    {slug}/{agent}: {count} draft{'s' if count != 1 else ''}")
 
     usage = llm.usage_summary()
     store.add_run(run_id, slugs, agents, total, failures, usage)

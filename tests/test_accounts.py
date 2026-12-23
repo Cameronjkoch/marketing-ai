@@ -1057,3 +1057,27 @@ def test_setup_log_says_read_1_page_and_kept_1_fact(monkeypatch):
         pass  # stops at the competitor lookup, after the lines under test
     assert "Read 1 page" in lines
     assert any(l.startswith("Kept 1 fact with verified quotes") for l in lines), lines
+
+
+def test_run_agents_log_says_1_draft_and_1_client(monkeypatch):
+    """A one-agent run for one client logged "1 agent jobs across 1 client(s)" and "1 drafts"."""
+    from marketing_ai import run as run_mod
+
+    class FakeBrand:
+        slug = "one"
+
+    monkeypatch.setattr(run_mod.brands, "load", lambda s: FakeBrand())
+    monkeypatch.setattr(run_mod, "_run_one", lambda b, a, rid: (b.slug, a, 1, None))
+    monkeypatch.setattr(run_mod.store, "add_run", lambda *a, **k: None)
+    lines = []
+    result = run_mod.run_agents(["one"], ["content"], log=lines.append)
+    assert result["drafts"] == 1
+    text = "\n".join(lines)
+    assert "1 agent job across 1 client" in text and "client(s)" not in text
+    assert "one/content: 1 draft" in text and "1 drafts" not in text
+
+    lines.clear()
+    monkeypatch.setattr(run_mod, "_run_one", lambda b, a, rid: (b.slug, a, 3, None))
+    run_mod.run_agents(["one"], ["content", "social"], log=lines.append)
+    text = "\n".join(lines)
+    assert "2 agent jobs across 1 client" in text and "3 drafts" in text
