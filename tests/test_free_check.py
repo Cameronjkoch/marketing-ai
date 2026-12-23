@@ -1722,3 +1722,24 @@ def test_report_says_its_fixes_are_the_biggest_when_more_were_found(env, monkeyp
     c.post(other, data={"email": "a@b.com"})
     page = c.get(other).get_data(as_text=True)
     assert "2 quick fixes for your website" in page and "biggest fixes" not in page and "in all" not in page
+
+
+def test_shared_host_website_is_not_a_mention_by_itself():
+    """Small businesses often enter their Facebook page, Google Site or Linktree as their website. The
+    bare host (facebook.com) was added as one of their names, so any AI answer that cited Facebook for
+    another business read as "AI named you". The page path is what identifies them on a shared host."""
+    brand = Brand("x", {"name": "Joes Bakery", "website": "https://www.facebook.com/joesbakery/", "city": "Denver"})
+    assert "facebook.com" not in brand.names()
+    assert not geo._mentioned(brand, "Rosie Cakes posts specials on facebook.com.",
+                              ["https://www.facebook.com/rosiecakes"])
+    assert geo._mentioned(brand, "Try these.", ["https://www.facebook.com/joesbakery"])
+    assert geo._mentioned(brand, "Try these.", ["https://m.facebook.com/joesbakery?ref=x"])
+    for site in ("https://sites.google.com/view/joes", "linktr.ee/joes", "https://www.instagram.com/joes",
+                 "https://www.yelp.com/biz/joes-bakery-denver", "https://www.etsy.com/shop/joes"):
+        b = Brand("x", {"name": "Joes Bakery", "website": site})
+        assert not geo._mentioned(b, "Others.", ["https://sites.google.com/view/other", "https://linktr.ee/other",
+                                                 "https://instagram.com/other", "https://www.yelp.com/biz/other",
+                                                 "https://www.etsy.com/shop/other"]), site
+    # A shared host with no page path adds nothing, and a business's own domain still counts.
+    assert Brand("x", {"name": "Joes Bakery", "website": "facebook.com"}).names() == ["Joes Bakery"]
+    assert "joesbakery.com" in Brand("x", {"name": "Joes Bakery", "website": "https://joesbakery.com/"}).names()

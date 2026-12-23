@@ -26,6 +26,12 @@ DEFAULT_BANNED_WORDS = [
 # A dot typed after the ending ("LLC.") and the professional endings clinics and law firms use
 # ("P.C.", "P.A.") count too, or "Lone Star Law, P.C." never matched an answer naming "Lone Star Law".
 # Plain "PC" and "PA" only count after a comma, so "Fix My PC" never becomes "Fix My".
+# Hosts where many businesses each have a page (a profile, shop or free site). The host alone says nothing
+# about which business it is.
+SHARED_HOSTS = ("facebook.com", "fb.com", "instagram.com", "tiktok.com", "linkedin.com", "x.com", "twitter.com",
+                "youtube.com", "pinterest.com", "threads.net", "yelp.com", "nextdoor.com", "linktr.ee",
+                "google.com", "g.page", "etsy.com", "amazon.com", "ebay.com", "houzz.com", "angi.com",
+                "thumbtack.com", "bbb.org")
 LEGAL_END_RE = re.compile(r"(?i)(?:[\s,]+(?:llc|l\.l\.c|inc|incorporated|corp|ltd|pllc|llp|l\.l\.p|p\.c|p\.a)"
                           r"|\s*,\s*(?:pc|pa))\.?$")
 BANNED_VERBS = {"leverage", "streamline", "delve", "unlock", "empower", "elevate", "revolutionize"}
@@ -99,11 +105,20 @@ class Brand:
         # ("joesac.com?fbclid=..", "joesac.com:443") still matches AI citing joesac.com.
         site = (self.get("website") or "").strip()
         try:
-            host = (urlparse(site if "://" in site else "https://" + site).hostname or "") if site else ""
+            parsed = urlparse(site if "://" in site else "https://" + site)
+            host = (parsed.hostname or "") if site else ""
         except ValueError:  # "joe[s.com" reads as a broken IPv6 address
-            host = ""
+            parsed, host = None, ""
         domain = re.sub(r"^www\.", "", host.rstrip("."))
-        if domain:
+        shared = next((h for h in SHARED_HOSTS if domain == h or domain.endswith("." + h)), None)
+        if shared:
+            # A Facebook page, Google Site or Linktree: the host is everyone's, only the page path is
+            # theirs. Before, "facebook.com" alone counted, so any answer citing Facebook read as a mention.
+            path = (parsed.path if parsed else "").strip("/")
+            if path:
+                base = shared if domain.split(".")[0] in ("m", "mobile") else domain
+                out.append(f"{base}/{path}")
+        elif domain:
             out.append(domain)
         return [n for n in out if n]
 
