@@ -259,6 +259,28 @@ def _is_plural(type_words: str) -> bool:
         and last not in _NOT_PLURAL
 
 
+# "What you do" is often typed as the work itself ("Plumbing", "Landscaping", "Pet grooming"), and the
+# questions read "Can you recommend a good plumbing near Denver?" in the report and to AI. A trade that
+# ends in an -ing activity gets "service" after it. These -ing words are things, not work, so they stay.
+_ING_THINGS = {"clothing", "bedding", "lighting", "building", "wedding", "ceiling", "pudding", "stuffing",
+               "icing", "frosting", "seasoning", "dressing", "bowling", "skating", "camping", "shopping",
+               "dining", "fishing", "boxing", "thing", "something", "everything", "nothing", "evening",
+               "morning", "spring", "string", "ring", "king", "wing", "swing", "sling", "bling", "sing"}
+
+
+def _as_service(type_words: str) -> str:
+    m = _TYPE_PLACE_RE.search(type_words)
+    cut = m.start() if m and m.start() else len(type_words)
+    trade, rest = type_words[:cut], type_words[cut:]
+    if re.search(r"\s+of\s+", trade, re.IGNORECASE):
+        return type_words
+    words = re.findall(r"[A-Za-z']+", trade)
+    last = words[-1].lower() if words else ""
+    if len(last) > 4 and last.endswith("ing") and last not in _ING_THINGS and trade.rstrip()[-1:].isalpha():
+        return f"{trade.rstrip()} service{rest}"
+    return type_words
+
+
 def questions(city: str, business_type: str) -> list[str]:
     """Three questions a customer might type into ChatGPT. Templates, so they cost nothing to make."""
     # Lowercase for a natural sentence, but keep acronyms (AI, AC, HVAC) and brand spellings with a
@@ -268,6 +290,7 @@ def questions(city: str, business_type: str) -> list[str]:
     c = city.strip()
     if c:
         t = _drop_own_city(t, c)
+    t = _as_service(t)
     if _is_plural(t):
         if not c:
             return [f"What are the best {t}?",

@@ -88,7 +88,7 @@ def test_questions_drop_we_are_without_an_article():
     # Before, "We are plumbers" kept the sentence words: "What's the best we are plumbers in Denver?"
     assert free_check.questions("Denver", "We are plumbers")[0] == "What are the best plumbers in Denver?"
     assert free_check.questions("Denver", "I'm photographer")[0] == "What's the best photographer in Denver?"
-    assert free_check.questions("", "We run catering.")[0] == "What's the best catering?"
+    assert free_check.questions("", "We run catering.")[0] == "What's the best catering service?"
     assert free_check.questions("Austin", "we own the bakery")[0] == "What's the best bakery in Austin?"
     assert free_check.questions("Denver", "We are")[0] == "What's the best we are in Denver?"  # nothing left, keep as typed
     assert free_check.questions("Denver", "Weavers")[0] == "What are the best weavers in Denver?"  # not "we"
@@ -1743,3 +1743,17 @@ def test_shared_host_website_is_not_a_mention_by_itself():
     # A shared host with no page path adds nothing, and a business's own domain still counts.
     assert Brand("x", {"name": "Joes Bakery", "website": "facebook.com"}).names() == ["Joes Bakery"]
     assert "joesbakery.com" in Brand("x", {"name": "Joes Bakery", "website": "https://joesbakery.com/"}).names()
+
+
+def test_questions_add_service_when_the_trade_is_typed_as_the_work():
+    # "Plumbing" read "Can you recommend a good plumbing near Denver?" in the report and to AI.
+    assert free_check.questions("Denver", "Plumbing")[1] == "Can you recommend a good plumbing service near Denver?"
+    assert free_check.questions("Denver", "Pet grooming")[0] == "What's the best pet grooming service in Denver?"
+    assert free_check.questions("", "Accounting")[2] == "Which accounting service has the best reviews?"
+    assert free_check.questions("Denver", "Plumbing in Denver")[0] == "What's the best plumbing service in Denver?"
+    assert free_check.questions("Denver", "Plumbing and heating")[0] == "What's the best plumbing and heating service in Denver?"
+    # Nouns that already name the business, plurals and -ing things are left alone
+    assert free_check.questions("Denver", "Roofing company")[0] == "What's the best roofing company in Denver?"
+    assert free_check.questions("Denver", "Bookkeeping services")[0] == "What are the best bookkeeping services in Denver?"
+    assert free_check.questions("Denver", "Clothing")[0] == "What's the best clothing in Denver?"
+    assert free_check.questions("Denver", "Bowling alley")[0] == "What's the best bowling alley in Denver?"
