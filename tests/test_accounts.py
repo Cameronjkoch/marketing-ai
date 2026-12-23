@@ -1081,3 +1081,19 @@ def test_run_agents_log_says_1_draft_and_1_client(monkeypatch):
     run_mod.run_agents(["one"], ["content", "social"], log=lines.append)
     text = "\n".join(lines)
     assert "2 agent jobs across 1 client" in text and "3 drafts" in text
+
+
+def test_tracking_saved_message_says_any_minute_now_when_a_check_is_owed(env, monkeypatch):
+    """Saving tracking with a check already owed said "Next check <today> at <this hour>", a time
+    already gone, while the tracking card said "any minute now". Days were also padded ("Dec 03")."""
+    from marketing_ai import tracking
+    c = env["as"](env["boss"])
+    monkeypatch.setattr(tracking, "is_due", lambda b, now=None: True)
+    page = c.post("/client/alpha/tracking", data={"enabled": "1", "weekday": "0", "hour": "9"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "Next check any minute now," in page
+    monkeypatch.setattr(tracking, "is_due", lambda b, now=None: False)
+    monkeypatch.setattr(tracking, "next_slot", lambda s, now=None: datetime(2027, 1, 4, 9, 0))
+    page = c.post("/client/alpha/tracking", data={"enabled": "1", "weekday": "0", "hour": "9"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "Next check Mon Jan 4 at 9 AM," in page and "Jan 04" not in page

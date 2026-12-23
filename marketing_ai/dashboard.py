@@ -1536,8 +1536,15 @@ def tracking_settings(slug: str):
     b = brands.load(slug)
     s = tracking.update_from_form(b, request.form)
     if s["enabled"]:
-        nxt = tracking.next_slot(s) if not tracking.is_due(b) else datetime.now()
-        flash(f"Weekly tracking is on. Next check {nxt:%a %b %d} at {nxt.hour % 12 or 12} {'AM' if nxt.hour < 12 else 'PM'}, about ${tracking.estimate(b):.2f} each time.")
+        # A check that is already owed runs on the tracker's next pass (every 5 minutes), so say so,
+        # the way the tracking card does. Before, it named the current hour ("Wed Dec 23 at 2 AM" at
+        # 2:41 AM), which read as a time already gone, and padded the day ("Dec 03").
+        if tracking.is_due(b):
+            when = "any minute now"
+        else:
+            nxt = tracking.next_slot(s)
+            when = f"{nxt:%a %b} {nxt.day} at {nxt.hour % 12 or 12} {'AM' if nxt.hour < 12 else 'PM'}"
+        flash(f"Weekly tracking is on. Next check {when}, about ${tracking.estimate(b):.2f} each time.")
     else:
         flash("Weekly tracking is off. Nothing will run or cost money on its own.")
     return redirect(url_for("client", slug=slug) + "#geo")
