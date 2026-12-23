@@ -138,7 +138,7 @@ def onboard(url: str, slug: str = "", city: str = "", log=print, unique: bool = 
     if not pages:
         raise llm.AgentError(f"Could not load {url}. Check the address.")
     page_text = {p["url"]: p["text"] for p in pages}
-    log(f"Read {len(pages)} pages")
+    log(f"Read {len(pages)} page{'s' if len(pages) != 1 else ''}")  # one-page sites are common
 
     corpus = "\n\n".join(f"## PAGE {p['url']}\nTitle: {p['title']}\n{p['text'][:6000]}" for p in pages)
     system = ("You extract facts about a business from its own website for a marketing agency. "
@@ -160,7 +160,8 @@ def onboard(url: str, slug: str = "", city: str = "", log=print, unique: bool = 
         ok, bad = _verify(facts[key], page_text)
         sourced[key] = ok
         rejected += [f"{key}: {b['value']}" for b in bad]
-    log(f"Kept {sum(len(v) for v in sourced.values())} facts with verified quotes, "
+    kept = sum(len(v) for v in sourced.values())
+    log(f"Kept {kept} fact{'s' if kept != 1 else ''} with verified quotes, "
         f"set aside {len(rejected)} that could not be verified")
 
     name = facts["name"].strip() or slug

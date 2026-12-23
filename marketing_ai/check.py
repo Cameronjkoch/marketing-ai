@@ -45,7 +45,9 @@ def run(url: str, name: str = "", questions: list[str] | None = None, log=print)
     if "error" in audit:
         hint = "" if "public website" in audit["error"] else " The site may be down or blocking automated requests."
         raise ValueError(audit["error"] + hint)
-    log(f"Read the homepage: {audit['word_count']} words, {audit['internal_links']} internal links")
+    words, links = audit["word_count"], audit["internal_links"]
+    log(f"Read the homepage: {words} word{'s' if words != 1 else ''}, "
+        f"{links} internal link{'s' if links != 1 else ''}")
 
     brand = Brand("site-check", {"name": name.strip() or audit["url"], "website": audit["url"], "geo_queries": questions})
     answers, cost = [], 0.0

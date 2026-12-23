@@ -1000,3 +1000,45 @@ def test_home_lists_every_question_the_website_did_not_answer(env):
     assert "Your website didn't say (9)" in text
     assert all(q in text for q in asks)
     assert "Show 3 more" in text
+
+
+def test_site_check_log_says_1_word_and_1_link_not_1_words(env, monkeypatch):
+    """The admin site check log read "1 words, 1 internal links" for a tiny homepage."""
+    from marketing_ai import check as site_check, geo, site_audit
+    monkeypatch.setattr(site_check, "CHECKS_DIR", config.DATA_DIR / "checks")
+    audit = {"url": "https://joesac.com/", "https": True, "title_length": 30, "meta_description_length": 0,
+             "h1": ["Joe's AC"], "h2": [], "word_count": 1, "internal_links": 1, "images": 0, "images_missing_alt": 0,
+             "schema_types": [], "sitemap_found": False, "llms_txt_found": False, "robots_txt_found": True,
+             "ai_crawlers_blocked": [], "faq_page": None}
+    monkeypatch.setattr(geo, "ask_assistants", lambda brand: [])
+    lines = []
+    for words, links in ((1, 1), (2, 0)):
+        monkeypatch.setattr(site_audit, "audit", lambda url, w=words, l=links: {**audit, "word_count": w, "internal_links": l})
+        site_check.run("https://joesac.com", "Joe's AC", [], log=lines.append)
+    assert "Read the homepage: 1 word, 1 internal link" in lines
+    assert "Read the homepage: 2 words, 0 internal links" in lines
+
+
+def test_setup_log_says_read_1_page_and_kept_1_fact(monkeypatch):
+    """Setting up a one-page site logged "Read 1 pages" and "Kept 1 facts"."""
+    from marketing_ai import onboard as onboarding
+
+    class Stop(Exception):
+        pass
+
+    def stop(*a, **k):
+        raise Stop
+    monkeypatch.setattr(onboarding.site_audit, "crawl",
+                        lambda url: [{"url": "https://joesac.com/", "title": "Joe's AC", "text": "AC repair in Fort Worth."}])
+    facts = {k: [] for k in ("description", "phone", "hours", "address", "services", "service_area",
+                             "differentiators", "offers", "audience_clues")}
+    facts["description"] = [{"value": "AC repair", "quote": "AC repair", "page_url": "https://joesac.com/"}]
+    monkeypatch.setattr(onboarding.llm, "structured", lambda *a, **k: facts)
+    monkeypatch.setattr(onboarding.llm, "research", stop)
+    lines = []
+    try:
+        onboarding.onboard("https://joesac.com", slug="joes-ac", log=lines.append)
+    except Exception:
+        pass  # stops at the competitor lookup, after the lines under test
+    assert "Read 1 page" in lines
+    assert any(l.startswith("Kept 1 fact with verified quotes") for l in lines), lines
