@@ -232,3 +232,20 @@ def test_numbers_a_draft_spells_out_are_checked():
     # The same number in digits and words is listed once, and a scale word after digits stays with them.
     assert unsupported_numbers("Open 7 days, seven days a week", "Open 6 days") == ["7"]
     assert unsupported_numbers("Over 2 thousand homes", "300 homes") == ["2 thousand"]
+
+
+def test_spelled_out_ordinals_are_checked():
+    """A draft's "6th generation" was checked, but "sixth generation" or "our thirtieth year" wasn't read
+    at all, so a made-up family history passed with no warning. Ordinal words now count both ways
+    (small ones like "fourth" stay harmless, the same as "4th")."""
+    facts = "Family owned since 1985. Now run by the 3rd generation. Celebrating our twenty-fifth year."
+    assert unsupported_numbers("A sixth generation family business", facts) == ["sixth"]
+    assert unsupported_numbers("Celebrating our Thirtieth year", facts) == ["Thirtieth"]
+    assert unsupported_numbers("Our twenty-sixth anniversary", facts) == ["twenty-sixth"]
+    # The site backs them in digits or words, either way round, and small ones stay harmless.
+    assert unsupported_numbers("Run by the third generation", facts) == []
+    assert unsupported_numbers("Our 25th year in business", facts) == []
+    assert unsupported_numbers("Celebrating our twenty-fifth year", facts) == []
+    assert unsupported_numbers("Book your first visit, then a second one", facts) == []
+    # Plurals and other words that start the same way are not ordinals.
+    assert unsupported_numbers("Done in seconds, fourths of a cup", facts) == []

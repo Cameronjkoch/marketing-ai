@@ -186,7 +186,14 @@ _UNITS = "zero one two three four five six seven eight nine ten eleven twelve th
 _TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 WORD_NUMBERS = {w: i for i, w in enumerate(_UNITS)} | {w: 20 + 10 * i for i, w in enumerate(_TENS)} \
     | {"hundred": 100, "thousand": 1000}
-WORD_NUMBER_RE = re.compile(r"\b(%s)(?:[\s-](%s))?\b" % ("|".join(_TENS), "|".join(_UNITS[1:10]))
+# Ordinal words ("fourth generation", "our thirtieth year", "twenty-fifth anniversary") are read as their
+# number. Before, only "4th" in digits was read, so a made-up "sixth generation family business" passed
+# the number check with no warning, and a site's "third generation" didn't back a draft's "3rd generation".
+_ORD_UNITS = ("zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth "
+              "thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth").split()
+_ORD_TENS = "twentieth thirtieth fortieth fiftieth sixtieth seventieth eightieth ninetieth".split()
+WORD_NUMBERS |= {w: i for i, w in enumerate(_ORD_UNITS) if i} | {w: 20 + 10 * i for i, w in enumerate(_ORD_TENS)}
+WORD_NUMBER_RE = re.compile(r"\b(%s)(?:[\s-](%s))?\b" % ("|".join(_TENS), "|".join(_UNITS[1:10] + _ORD_UNITS[1:10]))
                             + r"|\b(%s)\b" % "|".join(WORD_NUMBERS), re.IGNORECASE)
 # A run of number words with a scale word in it ("two hundred", "fifteen hundred", "two hundred and fifty",
 # "three thousand"). Before, "two hundred" was read as 2 and 100, never 200, so a site saying "Over two
