@@ -239,7 +239,10 @@ def _drop_own_city(type_words: str, city: str) -> str:
 # singular templates read "Can you recommend a good plumbers near Denver?" in the report and to AI. Words
 # that end in s but aren't plurals (glass, business, bus, tennis, logistics, news) keep the singular wording.
 _NOT_PLURAL = {"gas", "canvas", "news", "series", "species", "christmas", "atlas", "lens", "chaos", "sales",
-               "yes", "this", "his", "plus"}
+               "yes", "this", "his", "plus", "pilates"}
+# Most words ending in "ics" name a field (logistics, orthodontics, electronics), but these name people,
+# so "Auto mechanics" asked AI "What's the best auto mechanics in Denver?".
+_PLURAL_ICS = {"mechanics", "medics", "paramedics"}
 
 
 def _is_plural(type_words: str) -> bool:
@@ -250,6 +253,8 @@ def _is_plural(type_words: str) -> bool:
     if not words:
         return False
     last = words[-1]
+    if last in _PLURAL_ICS:
+        return True
     return len(last) > 3 and last.endswith("s") and not last.endswith(("ss", "us", "is", "ics", "'s")) \
         and last not in _NOT_PLURAL
 

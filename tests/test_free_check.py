@@ -115,6 +115,19 @@ def test_questions_read_right_for_a_plural_business_type():
     assert free_check.questions("Austin", "Movers near the lakes")[0].startswith("What are the best movers")
 
 
+def test_questions_read_right_for_mechanics_and_pilates():
+    # Before, "Auto mechanics" asked "What's the best auto mechanics in Denver?" (the "ics" rule read it
+    # as a field like logistics), and "Pilates" asked "What are the best pilates in Denver?".
+    assert free_check.questions("Denver", "Auto mechanics") == [
+        "What are the best auto mechanics in Denver?", "Can you recommend good auto mechanics near Denver?",
+        "Which auto mechanics in Denver have the best reviews?"]
+    assert free_check.questions("", "Diesel mechanics")[0] == "What are the best diesel mechanics?"
+    assert free_check.questions("Denver", "Pilates") == [
+        "What's the best pilates in Denver?", "Can you recommend a good pilates near Denver?",
+        "Which pilates in Denver has the best reviews?"]
+    assert free_check.questions("Denver", "Orthodontics")[0] == "What's the best orthodontics in Denver?"
+
+
 def test_questions_drop_the_city_typed_into_what_you_do():
     # Before, "Plumber in Denver" with city Denver asked "What's the best plumber in Denver in Denver?"
     assert free_check.questions("Denver", "Plumber in Denver")[0] == "What's the best plumber in Denver?"
