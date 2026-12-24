@@ -62,6 +62,15 @@ SHORT_AMPM_RANGE_RE = re.compile(
     r"\s?" + RANGE_TO + r"\s?(\d{1,2})(?::([0-5]\d))?\s?([ap])(?:(\.?\s?m\b\.?)|\b\.?)",
     re.IGNORECASE,
 )
+# Hours that start at noon and end on a bare hour: "Sun noon-6", "Sat noon to 4", "midday until 5:30". The end
+# can only be afternoon, so it reads as pm. Before, the 6 in "noon-6" was read as the plain number 6, so a site
+# saying "Sunday noon-6" didn't back a draft's "12pm to 6pm" and the owner got a false "numbers not in the
+# facts: 6pm" warning (and a draft's "noon to 6" was flagged against the site's "12pm-6pm").
+NOON_RANGE_RE = re.compile(
+    r"\b(?:noon|midday)\s?" + RANGE_TO + r"\s?(\d{1,2})(?::([0-5]\d))?\b"
+    r"(?![:\d]|[.,]\d|\s?[ap]\.?\s?m\b|\s?%|\s?[-/–]\s?\d)",
+    re.IGNORECASE,
+)
 # Business hours written with no am or pm at all: "Mon-Fri 8-5", "Sat 10 to 2", "7:30-4:30". The end
 # hour is smaller than the start, which a count range ("2-10 people") never is, so the start reads as
 # morning (noon for 12) and the end as afternoon. Before, "8-5" was read as the plain numbers 8 and 5, so
@@ -179,6 +188,13 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     # owner's own hours were flagged as numbers not in the facts.
     out += [(m.group(0).strip(), _range_start_key(m)) for m in RANGE_START_RE.finditer(rest)]
     rest = RANGE_START_RE.sub(" ", rest)
+
+    def noon_range(m: re.Match) -> str:
+        if not 1 <= int(m.group(1)) <= 11:
+            return m.group(0)
+        out.append((m.group(0).strip(), f"t{int(m.group(1))}:{m.group(2) or '00'}p"))
+        return " "
+    rest = NOON_RANGE_RE.sub(noon_range, rest)
 
     def hours(m: re.Match) -> str:
         keys = _hours_range_keys(m)

@@ -218,6 +218,20 @@ def test_hours_range_ending_at_noon_backs_its_start():
     assert unsupported_numbers("Saturday 9am-12pm", "Sat 9:30 to noon") == ["9am"]
 
 
+def test_hours_range_starting_at_noon_reads_its_end_as_pm():
+    """A site saying "Sunday noon-6" didn't back a draft's "6pm", since the 6 was read as the plain number 6,
+    so the owner's own Sunday hours got a false "numbers not in the facts: 6pm" warning."""
+    assert unsupported_numbers("Sunday 12pm to 6pm", "Sunday noon-6") == []
+    assert unsupported_numbers("Sat noon to 8pm", "Sat noon until 8") == []
+    assert unsupported_numbers("Sunday 12pm-5:30pm", "Sun midday to 5:30") == []
+    # A draft's own "noon to 6" is backed by the site's 6pm, and wrong hours are still flagged.
+    assert unsupported_numbers("Sunday noon to 6", "Sun 12pm-6pm") == []
+    assert unsupported_numbers("Sunday 12pm to 7pm", "Sunday noon-6") == ["7pm"]
+    assert unsupported_numbers("Sunday noon to 7", "Sun 12pm-6pm") == ["noon to 7"]
+    # An end with its own am or pm is read by the clock time rule, as before.
+    assert unsupported_numbers("Sunday 12pm to 6pm", "Sunday noon-6pm") == []
+
+
 def test_spelled_out_hundreds_and_thousands_back_digits():
     # "two hundred" on the site is 200, not just 2 and 100.
     assert unsupported_numbers("Over 200 five-star reviews", "Over two hundred five-star reviews") == []
