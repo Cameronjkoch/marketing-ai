@@ -160,6 +160,24 @@ def test_hours_range_with_the_same_hour_on_both_ends_is_read_as_times():
     assert unsupported_numbers("Open 8am-8pm", "Open daily 9-9") == ["8am", "8pm"]
 
 
+def test_hours_range_written_with_until_till_or_through_is_read_as_times():
+    # "Hours 9 until 5" is 9am to 5pm, the same as "9-5". Before, only a dash or "to" counted, so the
+    # site's own hours were read as the plain numbers 9 and 5 and a right "9am to 5pm" was flagged.
+    assert unsupported_numbers("Open 9am to 5pm", "Hours: 9 until 5") == []
+    assert unsupported_numbers("Open 9am to 5pm", "Open Mon-Fri 9 till 5") == []
+    assert unsupported_numbers("Open 9am to 5pm", "Open 9 'til 5") == []
+    assert unsupported_numbers("Open 9am to 5pm", "Open 9 thru 5") == []
+    assert unsupported_numbers("Open 8am", "Mon-Fri 8 through 5") == []
+    assert unsupported_numbers("Open at 8am Saturday", "Sat 8 until noon") == []
+    assert unsupported_numbers("Open at 8am Saturday", "Sat 8 till 2pm") == []
+    assert unsupported_numbers("Open 9 until 5", "Open 9am - 5pm") == []
+    assert unsupported_numbers("Open 9a til 5p", "Hours 9am-5pm") == []
+    # Wrong hours are still flagged, and a count range is still a count.
+    assert unsupported_numbers("Open 10am to 5pm", "Hours: 9 until 5") == ["10am"]
+    assert unsupported_numbers("Groups of 10 to 12", "Groups of 10 until 12") == []
+    assert unsupported_numbers("Groups of 10 to 14", "Groups of 10 until 12") == ["14"]
+
+
 def test_scale_words_after_numbers_read_as_full_numbers():
     """Before, "$2 million" was read as $2 (a harmless 2), so a made-up amount passed with no
     warning, and a right "$1.5 million" was flagged as "$1.5" though the site said $1,500,000."""

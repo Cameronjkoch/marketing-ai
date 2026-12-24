@@ -39,12 +39,17 @@ TIME_RE = re.compile(
     r"|(?<![\d:.,$])\b(\d{1,2}):([0-5]\d)\b(?![:\d])",
     re.IGNORECASE,
 )
+# The word between the two ends of an hours range. "Hours 9 until 5", "Open 9 till 5", "Sat 8 'til noon" and
+# "Mon-Fri 8 through 5" are as common on small business sites as "9-5" or "9 to 5". Before, only a dash or
+# "to" counted, so a site saying "9 until 5" was read as the plain numbers 9 and 5, it didn't back a
+# draft's "9am to 5pm" and the owner's own hours got a false "numbers not in the facts" warning.
+RANGE_TO = r"(?:-|–|—|to|until|till|['’]?til|through|thru)"
 # The start of an hours range that puts am or pm on the end only: the 8 in "8-5pm", "8 to 5 p.m.", "8:30–5pm".
 # A range that ends at noon or midnight counts too: the 9 in "Sat 9-noon" or "9 to noon". Before, that 9 was
 # read as the plain number 9, so a site saying "Saturday 9 to noon" didn't back a draft's "9am" and the
 # owner's own hours got a false "numbers not in the facts" warning.
 RANGE_START_RE = re.compile(
-    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?(?:-|–|—|to)\s?"
+    r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?(?=\s?" + RANGE_TO + r"\s?"
     r"(?:\d{1,2}(?::[0-5]\d)?\s?[ap]\.?\s?m\b|(?:noon|midday|midnight)\b))",
     re.IGNORECASE,
 )
@@ -54,7 +59,7 @@ RANGE_START_RE = re.compile(
 # A dot after the a or p ("8a.-5p.", "9:30a. - 2p.") is allowed too. Before, the dot stopped the match.
 SHORT_AMPM_RANGE_RE = re.compile(
     r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?\s?([ap])(?:(\.?\s?m\b\.?)|\b\.?)"
-    r"\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\s?([ap])(?:(\.?\s?m\b\.?)|\b\.?)",
+    r"\s?" + RANGE_TO + r"\s?(\d{1,2})(?::([0-5]\d))?\s?([ap])(?:(\.?\s?m\b\.?)|\b\.?)",
     re.IGNORECASE,
 )
 # Business hours written with no am or pm at all: "Mon-Fri 8-5", "Sat 10 to 2", "7:30-4:30". The end
@@ -65,7 +70,7 @@ SHORT_AMPM_RANGE_RE = re.compile(
 # The same hour on both ends ("Open daily 9-9", "7 to 7") is morning to evening too. Before, it was read
 # as the plain number 9, so a site saying "Open 9-9" didn't back a draft's "9am-9pm" (and the other way).
 HOURS_RANGE_RE = re.compile(
-    r"(?<![\d:.,$/\-])\b(\d{1,2})(?::([0-5]\d))?\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\b"
+    r"(?<![\d:.,$/\-])\b(\d{1,2})(?::([0-5]\d))?\s?" + RANGE_TO + r"\s?(\d{1,2})(?::([0-5]\d))?\b"
     r"(?![:\d]|[.,]\d|\s?[ap]\.?\s?m\b|\s?%|\s?[-/–]\s?\d)",
     re.IGNORECASE,
 )
