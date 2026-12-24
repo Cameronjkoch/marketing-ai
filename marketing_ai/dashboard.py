@@ -1114,16 +1114,21 @@ def update_draft(draft_id: int):
         if d["meta"].get("claims") and not request.form.get("claims_ok"):
             problems.append("Tick the box confirming you fixed or checked the flagged claims.")
         try:
-            datetime.fromisoformat(when)
+            when_dt = datetime.fromisoformat(when)
         except ValueError:
             problems.append("Pick a date and time.")
+        else:
+            # A time already gone was saved as is, so the draft went out at once while the page said
+            # "Scheduled for Fri Dec 18 ...". The owner's week page refuses this too.
+            if when_dt.replace(tzinfo=None) < datetime.now().replace(second=0, microsecond=0):
+                problems.append("That time has already passed. Pick a later time.")
         if d["status"] not in ("approved", "scheduled"):
             problems.append("Approve it before scheduling.")
         if problems:
             flash("Not scheduled. " + " ".join(problems), "bad")
         else:
             store.schedule(draft_id, when[:16])
-            flash(f"Scheduled for {datetime.fromisoformat(when):%a %b %d at %I:%M %p}." +
+            flash(f"Scheduled for {when_dt:%a %b %d at %I:%M %p}.".replace(" 0", " ") +
                   ("" if mailer.is_email(d) else " Auto-posting isn't connected for this channel yet, so it will show as due for you to post."))
     elif action == "unschedule":
         store.unschedule(draft_id, "approved")

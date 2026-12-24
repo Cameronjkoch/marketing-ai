@@ -1121,3 +1121,22 @@ def test_filling_a_bare_confirm_blank_fills_it_on_this_card_only(env):
     li2 = [d for d in store.list_drafts(client="alpha") if d["title"] == "LI2"][0]["id"]
     msg = a.post(f"/week/{li2}", data={"action": "fill", "blank0": "", "blank1": "two"}, follow_redirects=True).get_data(as_text=True)
     assert store.get(li2)["body"] == "A [CONFIRM] B two" and "1 blank left" in msg
+
+
+def test_drafts_page_schedule_refuses_a_time_already_gone(env):
+    """The drafts page saved a past time as is, so the draft was due at once while the page said
+    "Scheduled for Thu Jan 02 at 09:00 AM". It now asks for a later time, like the week page."""
+    a = env["as"](env["boss"])
+    store.add_drafts("alpha", "social", "r-past-sched", [{"kind": "linkedin_post", "title": "Past post", "body": "Hello"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Past post"][0]["id"]
+    store.update(did, status="approved")
+    page = a.post(f"/draft/{did}", data={"action": "schedule", "when": "2020-01-02T09:00"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "That time has already passed" in page and "Scheduled for" not in page
+    d = store.get(did)
+    assert d["status"] == "approved" and not d.get("scheduled_for")
+    # a future time still schedules, with the day and hour unpadded
+    page = a.post(f"/draft/{did}", data={"action": "schedule", "when": "2030-01-02T09:00"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "Scheduled for Wed Jan 2 at 9:00 AM." in page
+    assert store.get(did)["scheduled_for"] == "2030-01-02T09:00"
