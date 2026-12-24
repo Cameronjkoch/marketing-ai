@@ -305,3 +305,17 @@ def test_spelled_out_ordinals_are_checked():
     assert unsupported_numbers("Book your first visit, then a second one", facts) == []
     # Plurals and other words that start the same way are not ordinals.
     assert unsupported_numbers("Done in seconds, fourths of a cup", facts) == []
+
+
+def test_twelve_noon_and_twelve_midnight_are_read_as_times():
+    """"12 noon" was read as the plain number 12, so a draft's "Open until 12 noon" was flagged even when the
+    site said 12pm, and a site's "9 to 12 noon" didn't back a draft's "9am". Wrong hours are still flagged."""
+    assert unsupported_numbers("Open until 12 noon Sat", "Sat 9am-12pm") == []
+    assert unsupported_numbers("Sat 9am-12pm", "Saturday 9 to 12 noon") == []
+    assert unsupported_numbers("Sun 12pm to 6pm", "Sunday 12:00 noon-6") == []
+    assert unsupported_numbers("Closes at 12 midnight", "Open 9am-12am") == []
+    # Wrong hours, and a plain 12 that isn't a time, are still flagged.
+    assert unsupported_numbers("Open until 12 noon", "Open 9am-5pm") == ["12 noon"]
+    assert unsupported_numbers("Open until 12 midnight", "Open until noon") == ["12 midnight"]
+    assert unsupported_numbers("Sat 10am", "Saturday 9 to 12 noon") == ["10am"]
+    assert unsupported_numbers("12 people on staff", "Open until 12 noon") == ["12"]

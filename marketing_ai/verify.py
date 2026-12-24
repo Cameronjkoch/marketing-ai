@@ -71,6 +71,10 @@ NOON_RANGE_RE = re.compile(
     r"(?![:\d]|[.,]\d|\s?[ap]\.?\s?m\b|\s?%|\s?[-/–]\s?\d)",
     re.IGNORECASE,
 )
+# "12 noon" and "12 midnight" (also "12:00 noon") are one clock time, 12pm and 12am. Before, the 12 was read as
+# the plain number 12, so a draft's "Open until 12 noon" was flagged even when the site said 12pm, and a site
+# saying "Saturday 9 to 12 noon" didn't back a draft's "9am" (the 9 wasn't seen as the start of a range).
+TWELVE_CLOCK_WORD_RE = re.compile(r"(?<![\d:.,$])\b12(?::00)?\s?(noon|midday|midnight)\b", re.IGNORECASE)
 # Business hours written with no am or pm at all: "Mon-Fri 8-5", "Sat 10 to 2", "7:30-4:30". The end
 # hour is smaller than the start, which a count range ("2-10 people") never is, so the start reads as
 # morning (noon for 12) and the end as afternoon. Before, "8-5" was read as the plain numbers 8 and 5, so
@@ -183,6 +187,12 @@ def _numbers(text: str) -> list[tuple[str, str]]:
                    for h, mins, half in (m.group(1, 2, 3), m.group(5, 6, 7)))
         return " "
     rest = SHORT_AMPM_RANGE_RE.sub(short_range, rest)
+
+    def twelve(m: re.Match) -> str:
+        # Left as the bare word, so "9 to 12 noon" and "12 noon to 6" read like "9 to noon" and "noon to 6".
+        out.append((m.group(0).strip(), CLOCK_WORDS[m.group(1).lower()]))
+        return m.group(1)
+    rest = TWELVE_CLOCK_WORD_RE.sub(twelve, rest)
     # The start of a range like "8-5pm" counts as a clock time with no am or pm, so the site's 8am backs
     # it (and the site's "8-5pm" backs a draft's 8am). Before, it was read as the plain number 8 and the
     # owner's own hours were flagged as numbers not in the facts.
