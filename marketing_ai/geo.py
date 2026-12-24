@@ -175,15 +175,21 @@ def _signal(label, points, max_points, measured):
 
 
 _FAQ_WORDS = re.compile(r"\bfaqs?\b|frequently asked", re.IGNORECASE)
+_QUESTION_WORD = re.compile(r"\bquestions?\b", re.IGNORECASE)
+# "Got Questions", "Have a Question", "Still have questions", "Any questions", "Ask us a question":
+# an invitation to get in touch, often written without the "?".
+_ASKS_VISITOR = re.compile(r"\b(?:have|got|any|ask)\s+(?:(?:a|us|some|more|any|your)\s+){0,2}questions?\b",
+                           re.IGNORECASE)
 
 
 def _is_faq_heading(heading: str) -> bool:
     """True for a heading that titles an FAQ section ("FAQ", "Frequently Asked Questions", "Common
     Questions"). A contact banner like "Have questions? Call us today" asks the visitor a question,
-    it isn't a list of answers, so it must not earn the FAQ points."""
+    it isn't a list of answers, so it must not earn the FAQ points, with or without its "?". Only
+    the whole word counts, so a "New Patient Questionnaire" form isn't an FAQ either."""
     if _FAQ_WORDS.search(heading):
         return True
-    return "question" in heading.lower() and "?" not in heading
+    return bool(_QUESTION_WORD.search(heading)) and "?" not in heading and not _ASKS_VISITOR.search(heading)
 
 
 def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:

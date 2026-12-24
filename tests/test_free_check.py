@@ -1068,6 +1068,25 @@ def test_have_questions_contact_banner_is_not_an_faq_section():
     assert any(f["key"] == "FAQ content" for f in free_check.fixes({**FORM, "audit": {**AUDIT, "h2": ["Have questions?"]}}, 99))
 
 
+def test_questionnaire_or_contact_banner_without_question_mark_is_not_an_faq_section():
+    """Any h2 holding the letters "question" earned all 7 "FAQ content" points when it had no "?".
+    So a dentist's "New Patient Questionnaire" form, or a contact banner written "Got Questions"
+    or "Have a Question" without the question mark, read as an FAQ, and the owner was never told
+    to add one. Only the whole word counts, and asking the visitor to get in touch doesn't."""
+    brand = free_check._brand(FORM)
+
+    def faq_points(h2):
+        s = geo.score(brand, {**AUDIT, "h2": h2}, [])
+        return next(x["points"] for x in s["groups"]["Content readiness"]["signals"] if x["label"] == "FAQ content")
+
+    for not_faq in (["New Patient Questionnaire"], ["Got Questions"], ["Have a Question"], ["Still have questions"],
+                    ["Any Questions"], ["Ask Us a Question"], ["Unquestionably the best tacos in town"]):
+        assert faq_points(not_faq) == 0, not_faq
+    for title in (["Common Questions"], ["Questions & Answers"], ["Your Questions Answered"],
+                  ["Questions We Get Asked"], ["Patient Questions"], ["FAQ"]):
+        assert faq_points(title) == 7, title
+
+
 def test_mention_found_without_legal_ending_or_with_and_for_ampersand():
     from marketing_ai import geo
     from marketing_ai.brand import Brand
