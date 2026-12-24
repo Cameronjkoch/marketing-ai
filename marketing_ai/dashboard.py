@@ -1032,7 +1032,7 @@ def week_action(draft_id: int):
         also = []  # groups of the other cards that lost a blank, so the message names them right
         for other in store.list_drafts(client=d["client"]):
             if other["status"] in ("pending", "approved") and (grp := _week_group(other)) and \
-                    (new := blanks.fill(other, b, mailer.is_email(other))):
+                    (new := blanks.fill(other, b, mailer.is_email(other), pairs if other["id"] == draft_id else None)):
                 store.update(other["id"], title=new[0], body=new[1])
                 if other["id"] != draft_id and \
                         len(blanks.find(new[0] + "\n" + new[1])) < len(blanks.find(other["title"] + "\n" + other["body"])):

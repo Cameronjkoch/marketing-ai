@@ -1097,3 +1097,27 @@ def test_tracking_saved_message_says_any_minute_now_when_a_check_is_owed(env, mo
     page = c.post("/client/alpha/tracking", data={"enabled": "1", "weekday": "0", "hour": "9"},
                   follow_redirects=True).get_data(as_text=True)
     assert "Next check Mon Jan 4 at 9 AM," in page and "Jan 04" not in page
+
+
+def test_filling_a_bare_confirm_blank_fills_it_on_this_card_only(env):
+    """A bare "[CONFIRM]" (the LinkedIn and website writers are told to use it) showed a box, but the
+    answer was saved under "missing detail" and never put in the draft, so it said "1 blank left" forever."""
+    from marketing_ai import blanks
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "b1", [
+        {"kind": "linkedin_post", "title": "LI", "body": "We started in [CONFIRM] and now serve [CONFIRM: ] towns."},
+        {"kind": "instagram_post", "title": "IG", "body": "Our best seller is [CONFIRM]."}])
+    ids = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    assert blanks.find(store.get(ids["LI"])["body"]) == ["missing detail", "missing detail 2"]
+    msg = a.post(f"/week/{ids['LI']}", data={"action": "fill", "blank0": "2019", "blank1": "12"},
+                 follow_redirects=True).get_data(as_text=True)
+    assert store.get(ids["LI"])["body"] == "We started in 2019 and now serve 12 towns."
+    assert "Filled in." in msg and "We also filled" not in msg
+    # a bare blank on another card is a different question, so it is left for the owner
+    assert store.get(ids["IG"])["body"] == "Our best seller is [CONFIRM]."
+    assert not any(k.startswith("missing detail") for k in (brands.load("alpha").get("owner_answers") or {}))
+    # one of two bare blanks filled leaves the other
+    store.add_drafts("alpha", "content", "b2", [{"kind": "linkedin_post", "title": "LI2", "body": "A [CONFIRM] B [CONFIRM]"}])
+    li2 = [d for d in store.list_drafts(client="alpha") if d["title"] == "LI2"][0]["id"]
+    msg = a.post(f"/week/{li2}", data={"action": "fill", "blank0": "", "blank1": "two"}, follow_redirects=True).get_data(as_text=True)
+    assert store.get(li2)["body"] == "A [CONFIRM] B two" and "1 blank left" in msg
