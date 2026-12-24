@@ -62,6 +62,8 @@ SHORT_AMPM_RANGE_RE = re.compile(
 # morning (noon for 12) and the end as afternoon. Before, "8-5" was read as the plain numbers 8 and 5, so
 # a site saying "Mon-Fri 8-5" didn't back a draft's "8am to 5pm" and the owner's own hours got a false
 # "numbers not in the facts" warning (and a draft's "8-5" wasn't backed by the site's "8am-5pm").
+# The same hour on both ends ("Open daily 9-9", "7 to 7") is morning to evening too. Before, it was read
+# as the plain number 9, so a site saying "Open 9-9" didn't back a draft's "9am-9pm" (and the other way).
 HOURS_RANGE_RE = re.compile(
     r"(?<![\d:.,$/\-])\b(\d{1,2})(?::([0-5]\d))?\s?(?:-|–|—|to)\s?(\d{1,2})(?::([0-5]\d))?\b"
     r"(?![:\d]|[.,]\d|\s?[ap]\.?\s?m\b|\s?%|\s?[-/–]\s?\d)",
@@ -134,9 +136,11 @@ def _range_start_key(m: re.Match) -> str:
 
 
 def _hours_range_keys(m: re.Match) -> list[str] | None:
-    """["t8:00a", "t5:00p"] for "8-5", or None when the end isn't earlier than the start (not clock hours)."""
+    """["t8:00a", "t5:00p"] for "8-5" and ["t9:00a", "t9:00p"] for "9-9", or None when the end is later
+    than the start (a count like "2-10", not clock hours)."""
     start, end = int(m.group(1)), int(m.group(3))
-    if not 1 <= end < start <= 12:
+    same = start == end and 1 <= start <= 11 and m.group(2) == m.group(4)
+    if not (1 <= end < start <= 12 or same):
         return None
     return [f"t{start}:{m.group(2) or '00'}{'p' if start == 12 else 'a'}", f"t{end}:{m.group(4) or '00'}p"]
 

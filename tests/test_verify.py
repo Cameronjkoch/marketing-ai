@@ -149,6 +149,17 @@ def test_hours_range_with_no_am_or_pm_is_read_as_times():
     assert unsupported_numbers("Open until 5pm", "Since 12-5-2019") == ["5pm"]
 
 
+def test_hours_range_with_the_same_hour_on_both_ends_is_read_as_times():
+    # "Open daily 9-9" is 9am to 9pm. Before, it was read as the plain number 9, so the site's own
+    # hours didn't back a draft's "9am-9pm" and the owner got a false "numbers not in the facts".
+    assert unsupported_numbers("Open 9am-9pm every day", "Open daily 9-9") == []
+    assert unsupported_numbers("Open 7am to 7pm", "Hours: Mon-Sat 7 to 7") == []
+    assert unsupported_numbers("Open 9-9 daily", "Hours 9am to 9pm") == []
+    # Wrong hours are still flagged.
+    assert unsupported_numbers("Open 9am-10pm", "Open daily 9-9") == ["10pm"]
+    assert unsupported_numbers("Open 8am-8pm", "Open daily 9-9") == ["8am", "8pm"]
+
+
 def test_scale_words_after_numbers_read_as_full_numbers():
     """Before, "$2 million" was read as $2 (a harmless 2), so a made-up amount passed with no
     warning, and a right "$1.5 million" was flagged as "$1.5" though the site said $1,500,000."""
