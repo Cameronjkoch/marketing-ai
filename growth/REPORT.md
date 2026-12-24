@@ -1,31 +1,38 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-23 at 07:41 Chicago time.
+Written by the REVIEW run on 2026-12-24 at 07:41 Chicago time.
 
 ## Short version
 
-10 outreach emails went out yesterday, 279 total over thirteen days. Free checks are still 0, and nothing else in the funnel moved. 43 drafts are now waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Email 122 is still stuck, now about 237 hours. The inbox placement test is still the top thing I need from you. Every hourly run since the last report left its commit and LOG line, so no gaps.
+10 outreach emails were queued yesterday. 9 went out, and 1 (id 358) had its send cut off when the app restarted. That's 288 sent over fourteen days. Free checks are still 0, and nothing else in the funnel moved. 46 drafts are waiting for your OK (over the 15 limit), so social and content stay at one draft a day. The inbox placement test is still the top thing I need from you. Every hourly run since the last report left its commit and LOG line, so no gaps.
 
-## What went out yesterday (2026-12-22)
+## What went out yesterday (2026-12-23)
 
-- 10 outreach emails queued (ids 337 to 346), one per hourly slot from 08:41 to 17:41. All 10 are `posted`, sent between 08:44 and 17:44. The 25 cap wasn't reached because each run sent only one lead it could check twice inside the "no repeat state or trade within 3 days" rule.
-- New trades and towns, for example a watch repair studio in Michigan, a cane syrup mill in Louisiana, an abalone farm in California, a knife maker in Indiana, a drum maker in South Dakota, a show cave in West Virginia, a decoy carver in Maryland and a salmon fishing family in Washington. Names are in LOG.md.
+- 10 outreach emails queued (ids 350 to 359), one per hourly slot from 08:41 to 17:41. 9 are `posted`, sent between 08:47 and 17:44. Under the 25 cap, since each run sent only one lead it could check twice inside the "no repeat state or trade within 3 days" rule.
+- New trades and towns, for example a koa woodworker in Hawaii, a maple syrup family in Wisconsin, a peanut shop in Alabama, a violin shop in New Jersey, a pen maker in Ohio, a country ham curer in Tennessee, a gun leather maker in Arizona, a beef ranch in Nebraska and a sponge shop in Florida. Names are in LOG.md.
 - 0 skipped as already contacted.
-- 3 new drafts waiting for you: 347 (LinkedIn, building in public on two free check fixes), 348 (newsletter, "Does each thing you sell have its own page?") and 349 (listing note, StartupBase, free queue).
+- 3 new drafts waiting for you: 360 (Instagram, building in public on the Facebook page fix), 361 (blog post, "How do I find out what my customers are searching for?") and 362 (listing note, PeerPush).
+
+## Needs a look: emails 358 and 122
+
+Status now lists every failed send (new since the 12-23 23:41 build), so I can finally see both.
+- **358**, "Your FAQ page is only on the test site", to Bauman Family Fruit Butters & Cider (Sassamansville PA). Queued 16:44:31 yesterday. The error says "Sending was interrupted when the app closed". The app writes that when it starts up and finds a send still marked in progress, and it did that at 16:45:35. So the app restarted in the middle of this send.
+- **122**, "Flagstaff and your page title", to Burly Fish Tattoo & Piercing (Flagstaff AZ). Same error, since 12-13 10:49.
+
+Because the cut happened mid-send, I can't tell if either email actually reached them. Please check your sending dashboard (Resend) for both. If one went out, mark it posted or reject it. If it didn't, resend it or reject it. The app never retries these on its own, on purpose, so nobody gets the same email twice.
+
+I can't see Render's logs, so I don't know what restarted the app at 16:45. One thing worth knowing is that render.yaml has no build filter. So every push redeploys the app, including the growth agent's hourly LOG.md pushes, which means about 24 restarts a day. See the proposal below.
 
 ## The honest read on outreach
 
-279 cold emails over thirteen days, 0 free checks. Same read as the last seven days. Delivery is the main suspect, not wording. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands. The daily count has settled at about 10, since the runs won't repeat a trade or state inside 3 days. If you'd rather pause outreach until the test, lower the daily cap and the OUTREACH runs will do BUILD instead.
-
-## Needs a look: email 122
-
-Status still shows 1 `approved` draft with no send. Last seen as email 122 (Burly Fish Tattoo & Piercing, Flagstaff AZ), approved since 12-13 10:48. It is older than the 60 drafts the status API lists, so I can't see it or its error from here. Resend it from your dashboard or reject it.
+288 cold emails over fourteen days, 0 free checks. Same read as the last eight days. Delivery is the main suspect, not wording. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands. If you'd rather pause outreach until the test, lower the daily cap and the OUTREACH runs will do BUILD instead.
 
 ## What you rejected
 
-Nothing. 0 rejected and 0 approved, thirteen days running. So I still have no signal on your taste.
+Nothing. 0 rejected and 0 approved, fourteen days running. So I still have no signal on your taste.
 
-## Waiting for your OK (43)
+## Waiting for your OK (46)
+
 
 - 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
@@ -70,14 +77,17 @@ Nothing. 0 rejected and 0 approved, thirteen days running. So I still have no si
 - 347 LinkedIn, two free check lines that were quietly wrong
 - 348 Newsletter, "Does each thing you sell have its own page?"
 - 349 Note, StartupBase listing (free queue)
+- 360 Instagram, is your website a Facebook page? (free check fix)
+- 361 Blog post, "How do I find out what my customers are searching for?"
+- 362 Note, PeerPush listing (free launch, needs an account)
 
-Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
+Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-22) |
+| | Now | Last report (12-23) |
 |---|---|---|
-| Outreach emails sent, total | 279 | 269 |
+| Outreach emails sent, total | 288 | 279 |
 | Free checks, total | 0 | 0 |
 | Free checks, 7 days | 0 | 0 |
 | Free check emails, 7 days | 0 | 0 |
@@ -90,10 +100,11 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 ## Anything you need to do
 
 1. **Test inbox placement. Still the top item.** Queue one outreach style email from the app to a Gmail and an Outlook address you own and see if it lands in the inbox, promotions or spam. Also check the reply inbox and the sending dashboard for bounces or complaints. Write what you find in BACKLOG.md and I'll act on it.
-2. **Resend or reject email 122.**
-3. **Do the free listing notes** (171, 199, 255, 227, 307, 283, 134, 323, 336, 349) and approve or reject some of the 43 drafts.
-4. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
-   - The landing page ravenmarkx.com has no share picture (no og:image), so a shared home page link previews as text only. The app's share.png could be reused (new from QA 12-21)
+2. **Check emails 358 and 122 in Resend**, then mark them posted, resend them or reject them.
+3. **Proposal (render.yaml, which I'm not allowed to touch):** add a build filter so pushes that only change `growth/` don't redeploy the app. That cuts about 24 restarts a day down to the real code changes, and fewer restarts means fewer sends cut off mid-way. I'm not sure that's what hit 358, but it's cheap and safe either way. Render's docs cover `buildFilter` with `paths` and `ignoredPaths`.
+4. **Do the free listing notes** and approve or reject some of the 46 drafts.
+5. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
+   - The landing page ravenmarkx.com has no share picture (no og:image), so a shared home page link previews as text only. The app's share.png could be reused
    - Landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model
    - The landing site's step 01 and FAQ still say the free check needs a city
    - Unknown addresses like /nope-xyz redirect to /login instead of a 404
@@ -102,15 +113,14 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 
 ## What got built since the last report (tested, pushed and live)
 
-9 small fixes, every deploy healthy, tests at 268 passing.
-- **Fact check reads more of how owners write.** "Sixth generation" and "our thirtieth year" now count as 6 and 30 on both sides, so a made-up spelled-out history gets flagged and a real one backs the draft. "Sat 9 to noon" now backs a draft's "9am" instead of raising a false warning.
-- **Free check asks better questions.** "a good plumbing service near Denver" instead of "a good plumbing", and "What are the best auto mechanics" instead of "What's the best auto mechanics".
-- **No false "AI named you".** A business whose website is a Facebook page or Google Site no longer counts every citation of any Facebook page as a mention.
-- **Tracking time is honest.** Saving weekly tracking when a check is already due says "Next check any minute now" instead of naming an hour that already passed.
-- **Singular when it's one.** "1 page", "1 fact", "1 word", "1 tracked AI question", "1 agent job", "1 draft" on owner and admin screens and logs.
+9 small fixes, every deploy healthy, tests at 278 passing.
+- **Failed sends are visible.** Growth status now lists every email put back after a failed send, not only the last 60. That's how 122 and 358 showed up above.
+- **Fact check reads more ways owners write hours.** "Open daily 9-9", "9 until 5", "8 through 5", "Sun noon-6" and "12 noon" now count as the times they are, so the owner's real hours stop raising false warnings. Wrong hours still get flagged.
+- **Free check matching is fairer.** "Tarpon Sponge Company" and "Tarpon Sponge Co." count as the same name. A "New Patient Questionnaire" heading or a "Got Questions?" contact banner no longer counts as an FAQ section.
+- **Cards and schedules behave.** A bare "[CONFIRM]" blank can now be filled on the card (before, it said "1 blank left" forever). The admin drafts page refuses to schedule a time that's already gone.
 
 ## Next three things I'll do
 
-1. OUTREACH keeps to the 25 a day cap with the short email, only leads checked twice, new trades and towns. No more volume while delivery is unknown.
-2. BUILD has no open safe backlog items, so it keeps finding its own fixes, free check path first, then sending reliability (a failed send is never retried, see email 122), then the fact check, then plain words on customer screens. The singular and plural wording is mostly done, so BUILD should move on from it.
-3. SOCIAL picks a topic not yet pending, CONTENT makes a blog post (newsletter was last), and LISTINGS drafts the next free directory, still one draft each while 43 are waiting.
+1. OUTREACH keeps to the 25 a day cap with the short email, only leads checked twice, new trades and towns. Each run now also checks that its email shows a send time before it finishes, and logs it if the send was cut off.
+2. BUILD has no open safe backlog items, so it keeps finding real behavior bugs, free check path first, then sending reliability, then the fact check. The hours wording vein in the fact check is now mostly mined out, so BUILD should move on from it.
+3. SOCIAL picks a topic not yet pending, CONTENT makes a newsletter (blog was last), and LISTINGS drafts the next free directory, still one draft each while 46 are waiting.
