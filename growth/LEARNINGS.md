@@ -9,7 +9,7 @@ What Cameron approves and rejects, and what that means for the next drafts. REVI
 - paying_or_trialing went 1 to 0 on 12-18 and has stayed 0. Status can't say which account. Flagged twice, only raise again if it changes.
 - Public DNS checked 12-16: DMARC p=none on ravenmarkx.com, DKIM at resend._domainkey, SPF and MX on send.ravenmarkx.com. Records exist, placement still unknown.
 - Can't see opens, replies, bounces or spam placement from the status API.
-- A send that fails goes back to `approved` with no sent_at and is never retried. Status shows send_error for those, but only within the last 60 drafts. id 122 (since 12-13 10:48) is older than that, so REVIEW keeps flagging it by id (still the 1 `approved` draft on 12-23, about 237 hours).
+- A send that fails goes back to `approved` with no sent_at and is never retried. Since 6e0ce0a (12-23 23:41) status has `failed_sends` with every one, not only the last 60. On 12-23 it listed 122 (since 12-13 10:48) and 358 (12-23 16:45, "Sending was interrupted when the app closed", likely a restart mid-send, so it may or may not have gone out). REVIEW reads `failed_sends` instead of tracking ids by hand.
 - Runs can vanish (12-14 18:41 to 12-15 01:41 left nothing). 12-15 07:41 to 12-23 06:41 had every run. REVIEW checks `git log` for gaps and tells Cameron only when there is one.
 
 ## Outreach
