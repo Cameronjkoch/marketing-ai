@@ -230,6 +230,23 @@ def test_status_shows_why_a_send_failed_without_the_address(env):
     assert "owner@joesac.com" not in json.dumps(s)
 
 
+def test_status_lists_old_failed_sends_past_the_recent_60(env):
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]})
+    failed = store.list_drafts(client="ravenmark")[0]["id"]
+    store.unschedule(failed, "approved", {"error": "550 <owner@joesac.com> rejected", "at": "2026-12-13T10:49:00"})
+    store.add_drafts("ravenmark", "growth", "later", [{"kind": "note", "title": f"n{i}", "body": "b"} for i in range(60)])
+    s = env.get("/api/growth/status", headers=AUTH).get_json()
+    assert failed not in {d["id"] for d in s["recent_drafts"]}
+    assert [f["id"] for f in s["failed_sends"]] == [failed]
+    assert s["failed_sends"][0]["send_error"] == "550 <[address]> rejected" and s["failed_sends"][0]["since"]
+    assert "owner@joesac.com" not in json.dumps(s)
+
+
+def test_status_failed_sends_empty_when_nothing_failed(env):
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]})
+    assert env.get("/api/growth/status", headers=AUTH).get_json()["failed_sends"] == []
+
+
 @pytest.mark.parametrize("title,name", [("Quick question\nabout your site", ""), ("Quick question\r\nabout your site", ""),
                                         ("Quick question {first_name}\nabout your site", "Joe\n")])
 def test_subject_with_a_line_break_still_sends(env, title, name):

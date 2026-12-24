@@ -172,6 +172,15 @@ def status() -> dict:
             if err:
                 d["send_error"] = err
             mine.append(d)
+        # A failed send goes back to approved and is never retried. recent_drafts only holds the
+        # last 60, so an older failure (id 122 on 12-13) dropped out of sight. List every one.
+        failed_sends = []
+        for r in conn.execute("SELECT id, kind, title, updated_at, send_log FROM drafts WHERE client = ? AND agent = ?"
+                              " AND status = 'approved' AND sent_at IS NULL ORDER BY id", (CLIENT, AGENT)):
+            err = _send_error(r["send_log"])
+            if err:
+                failed_sends.append({"id": r["id"], "kind": r["kind"], "title": r["title"],
+                                     "since": r["updated_at"], "send_error": err})
         counts = {r[0]: r[1] for r in conn.execute(
             "SELECT status, COUNT(*) FROM drafts WHERE client = ? AND agent = ? GROUP BY status", (CLIENT, AGENT))}
 
@@ -196,5 +205,5 @@ def status() -> dict:
         email_blockers = [f"No business called {CLIENT} yet."]
     return {"client": CLIENT, "auto_send": auto_send(), "outreach_daily_cap": daily_cap(),
             "outreach_sent_today": sent_today(), "drafts_by_status": counts, "recent_drafts": mine,
-            "funnel": funnel, "email_blockers": email_blockers, "dry_run": mailer.smtp_settings()["dry_run"],
+            "failed_sends": failed_sends, "funnel": funnel, "email_blockers": email_blockers, "dry_run": mailer.smtp_settings()["dry_run"],
             "at": datetime.now().isoformat(timespec="seconds")}
