@@ -93,6 +93,16 @@ class Brand:
                 v = LEGAL_END_RE.sub("", v).strip()
                 if v not in out and len(key(v).split()) >= 2 and key(v) not in places:
                     out.append(v)
+        # AI answers write "Co." and "Company" either way ("Tarpon Sponge Company" is written "Tarpon Sponge
+        # Co.", "Joe's Coffee Co." is written "Joe's Coffee Company"). Only when two words come before it and
+        # none names the town, so a generic "Coffee Co." can't match every "coffee company" in an answer.
+        for n in list(out):
+            m = re.match(r"(?i)^(.*?)[\s,]+(co\.?|company)$", n.strip())
+            if not m or len(key(m.group(1)).split()) < 2 or any(f" {p} " in f" {key(m.group(1))} " for p in places):
+                continue
+            v = f"{m.group(1)} {'Co.' if m.group(2).lower() == 'company' else 'Company'}"
+            if v not in out:
+                out.append(v)
         # AI answers often drop a leading "The" ("The Swiss Clock" is written "Swiss Clock"). Only when
         # two words are left, so "The Kitchen" never matches every answer saying "kitchen", and never when
         # what is left names the town, so "The Denver Dentist" can't match "a Denver dentist" in an answer.

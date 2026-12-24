@@ -1757,3 +1757,28 @@ def test_questions_add_service_when_the_trade_is_typed_as_the_work():
     assert free_check.questions("Denver", "Bookkeeping services")[0] == "What are the best bookkeeping services in Denver?"
     assert free_check.questions("Denver", "Clothing")[0] == "What's the best clothing in Denver?"
     assert free_check.questions("Denver", "Bowling alley")[0] == "What's the best bowling alley in Denver?"
+
+
+def test_mention_found_when_ai_writes_co_for_company_or_the_other_way():
+    """Owners type "Tarpon Sponge Company" or "Joe's Coffee Co.", and AI answers often write the other
+    form ("Tarpon Sponge Co.", "Joe's Coffee Company"). The report said "not named" and listed their own
+    business under "Instead it named". Only when two words come before it, so a generic "Coffee Co."
+can't match every "coffee company" in an answer."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer):
+        return geo._mentioned(Brand("x", {"name": name, "website": "https://example.org", "city": "Denver, CO"}),
+                              answer, [])
+
+    assert hit("Tarpon Sponge Company", "Tarpon Sponge Co. on the docks sells natural sponges.")
+    assert hit("Joe's Coffee Co.", "Joe's Coffee Company roasts in house.")
+    assert hit("Joe's Coffee Co", "Joe's Coffee Company roasts in house.")
+    assert hit("Acme Supply Co., Inc.", "Acme Supply Company has it in stock.")
+    assert hit("Smith & Sons Co.", "Smith and Sons Company does roofs.")
+    # Plain matches still work, and other businesses still don't count
+    assert hit("Tarpon Sponge Company", "Tarpon Sponge Company on the docks.")
+    assert not hit("Tarpon Sponge Company", "Sponge Co. sells sponges.")
+    assert not hit("Coffee Co.", "Any coffee company near you.")
+    assert not hit("Denver Coffee Co.", "The best Denver coffee company is Ace.")
+    assert not hit("Joe's Coffee Co.", "Jim's Coffee Company roasts in house.")
