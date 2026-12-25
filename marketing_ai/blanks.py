@@ -30,6 +30,7 @@ def _bare_name(n: int) -> str:
 
 def key(question: str) -> str:
     q = re.sub(r"['\u2019]s\b", "", question.lower())  # "the business's phone" is the same blank as "phone"
+    q = re.sub(r"\s*[&+/]\s*", " and ", q)  # "phone & hours" and "phone/hours" are the "phone and hours" blank
     q = re.sub(r"[^a-z0-9 ]+", " ", q)
     q = re.sub(r"\b(the|business|company|our|your|a|an)\b", " ", q)
     return re.sub(r"\s+", " ", q).strip()
@@ -59,7 +60,7 @@ def known(b: Brand) -> dict[str, str]:
     if hours:
         out.setdefault(key("hours"), hours)
     if phone and hours:  # a "phone and hours" blank needs both, never just the phone
-        for q in ("phone and hours", "hours and phone"):
+        for q in ("phone and hours", "hours and phone", "phone number and hours", "hours and phone number"):
             out.setdefault(key(q), f"{phone}, {hours}")
     return out
 

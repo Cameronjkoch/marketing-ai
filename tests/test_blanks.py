@@ -28,6 +28,19 @@ def test_phone_and_hours_blank_is_not_filled_with_the_phone_alone():
     assert blanks.fill(swapped, both, is_email=False) == ("x", "817-555-0100, Mon-Fri 8-5")
 
 
+def test_phone_and_hours_blank_written_with_a_symbol_or_phone_number_is_filled():
+    # Writers spell the same blank "phone & hours", "phone/hours" or "phone number and hours".
+    # All of them ask for both, so all of them get both from the profile.
+    both = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100", "hours": "Mon-Fri 8-5"})
+    for q in ["phone & hours", "Phone/Hours", "phone + hours", "hours & phone",
+              "phone number and hours", "the business's phone number & hours"]:
+        draft = {"title": "x", "body": f"Reach us at [CONFIRM: {q}]."}
+        assert blanks.fill(draft, both, is_email=False) == ("x", "Reach us at 817-555-0100, Mon-Fri 8-5."), q
+    only_phone = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100"})
+    assert blanks.fill({"title": "x", "body": "[CONFIRM: phone & hours]"}, only_phone, is_email=False) is None
+    assert blanks.find("[CONFIRM: phone & hours] [CONFIRM: phone and hours]") == ["phone & hours"]
+
+
 def test_sign_off_name_blank_is_never_the_readers_name():
     # "{first_name}" is the person the email goes to. A blank asking for the owner's or sender's name
     # (a sign-off) must stay for the owner, or the email to Jane is signed "Thanks, Jane".
