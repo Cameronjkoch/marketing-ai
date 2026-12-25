@@ -823,7 +823,8 @@ def test_home_score_breakdown_findings_in_plain_words_for_owners(env):
     assert "title 45 chars, meta 0 chars" in admin  # admin view unchanged
     f = dashboard_mod._owner_measured
     assert f("title 0 chars, meta 120 chars") == "No page title, search summary is 120 characters"
-    assert f("0 of 4 missing") == "All 4 described"
+    assert f("0 of 4 missing") == "All 4 pictures described"
+    assert f("0 of 1 missing") == "Your 1 picture is described"  # was "All 1 described"
     assert f("1 of 1 missing") == "1 of 1 picture not described"
     assert f("0 of 0 missing") == "No pictures on your homepage"
     assert f("600 words") == "600 words" and f(None) == ""

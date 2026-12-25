@@ -930,7 +930,8 @@ _ALT_MISSING = re.compile(r"^(\d+) of (\d+) missing$")
 @app.template_filter("owner_measured")
 def _owner_measured(measured) -> str:
     """What we found for a score line, in plain words for owners. Before, the breakdown on the owner's
-    home screen read "title 45 chars, meta 0 chars" and "3 of 12 missing". Anything else is shown as saved."""
+    home screen read "title 45 chars, meta 0 chars" and "3 of 12 missing". Anything else is shown as saved.
+    With nothing missing it read "All 4 described", and "All 1 described" for a homepage with one picture."""
     text = str(measured or "")
     if m := _TITLE_META.match(text):
         t, d = int(m.group(1)), int(m.group(2))
@@ -940,7 +941,9 @@ def _owner_measured(measured) -> str:
         n, total = int(m.group(1)), int(m.group(2))
         if not total:
             return "No pictures on your homepage"
-        return f"{n} of {total} picture{'s' if total != 1 else ''} not described" if n else f"All {total} described"
+        if not n:  # a homepage with one picture (often just the logo) read "All 1 described"
+            return "Your 1 picture is described" if total == 1 else f"All {total} pictures described"
+        return f"{n} of {total} picture{'s' if total != 1 else ''} not described"
     if text.startswith("blocked: "):
         return "Blocked for " + text[len("blocked: "):]
     if text in ("1 words", "1 links"):  # saved before geo.score said "1 word" / "1 link"
