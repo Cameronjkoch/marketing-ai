@@ -302,6 +302,34 @@ def _draft_word_numbers(text: str) -> list[tuple[str, str]]:
     return out
 
 
+# "a dozen", "two dozen", "3 dozen" and "half a dozen" are read as 12, 24, 36 and 6, on both sides. Before, "dozen"
+# wasn't read at all, so a made-up "two dozen 5-star reviews" or "a dozen trucks" passed the number check with
+# no warning, and a site's "a dozen years" didn't back a draft's "12 years". "dozens" (no set number) is skipped.
+# A "baker's dozen" is 13.
+DOZEN_RE = re.compile(r"\b(?:(half)(?:\s+a)?[\s-]+|(baker['’]?s)\s+|(\d{1,3}|[a-z]+)[\s-]+)?dozen\b(?!s)",
+                      re.IGNORECASE)
+
+
+def _dozens(text: str) -> list[tuple[str, str]]:
+    """(as written, value) for each dozen: ("two dozen", "24"), ("a dozen", "12"), ("half a dozen", "6"),
+    ("baker's dozen", "13")."""
+    out = []
+    for m in DOZEN_RE.finditer(text):
+        count = (m.group(3) or "").lower()
+        if m.group(1):
+            value = 6
+        elif m.group(2):
+            value = 13
+        elif count.isdigit():
+            value = int(count) * 12
+        elif count in WORD_NUMBERS and 1 <= WORD_NUMBERS[count] < 100:
+            value = WORD_NUMBERS[count] * 12
+        else:
+            value = 12
+        out.append((m.group(0).strip(), str(value)))
+    return out
+
+
 def _word_numbers(text: str) -> set[str]:
     """Numbers the facts spell out ("seven days a week", "twenty-five years", "a hundred jobs"), as
     digits. Before, only digits were read, so a site saying "Open seven days a week" didn't back a
@@ -317,7 +345,7 @@ def _word_numbers(text: str) -> set[str]:
         words = set(re.findall(r"[a-z]+", m.group(0).lower()))
         if words & _SCALE_WORDS:
             out |= {str(v) for v in _run_values(m.group(0))}
-    return out
+    return out | {n for _, n in _dozens(text)}
 
 
 # "noon" and "midnight" in the facts back a draft's 12pm and 12am. Before, a site saying "Saturday 9am
@@ -338,7 +366,7 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
             flagged.add(n)
     # Numbers the draft spells out are checked too. One already flagged in digits ("7 days, seven
     # days a week") is listed once.
-    for m, n in _draft_word_numbers(text):
+    for m, n in _draft_word_numbers(text) + _dozens(text):
         if n not in known and n not in HARMLESS and n not in flagged:
             found.append(m)
             flagged.add(n)

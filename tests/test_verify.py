@@ -319,3 +319,21 @@ def test_twelve_noon_and_twelve_midnight_are_read_as_times():
     assert unsupported_numbers("Open until 12 midnight", "Open until noon") == ["12 midnight"]
     assert unsupported_numbers("Sat 10am", "Saturday 9 to 12 noon") == ["10am"]
     assert unsupported_numbers("12 people on staff", "Open until 12 noon") == ["12"]
+
+
+def test_dozen_is_read_as_its_number():
+    facts = "We fix roofs in Fort Worth. Open Mon-Fri 8am-5pm."
+    # A made-up count written with "dozen" is flagged. Before, it passed with no warning.
+    assert unsupported_numbers("Over two dozen 5-star reviews", facts) == ["two dozen"]
+    assert unsupported_numbers("A dozen crews ready", facts) == ["A dozen"]
+    assert unsupported_numbers("We run 3 dozen trucks", facts) == ["3 dozen"]
+    assert unsupported_numbers("half a dozen trucks", facts) == ["half a dozen"]
+    # The site's "dozen" backs the same number in digits, and the other way.
+    assert unsupported_numbers("12 years in business", "A dozen years in business") == []
+    assert unsupported_numbers("A dozen years in business", "12 years in business") == []
+    assert unsupported_numbers("two dozen trucks", "24 trucks") == []
+    assert unsupported_numbers("6 trucks", "half-dozen trucks") == []
+    assert unsupported_numbers("13 cookies", "a baker's dozen cookies") == []
+    assert unsupported_numbers("a baker's dozen cookies", "12 cookies") == ["baker's dozen"]
+    # "dozens" has no set number, so it is left alone.
+    assert unsupported_numbers("dozens of roofs", facts) == []
