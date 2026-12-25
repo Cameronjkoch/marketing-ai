@@ -1847,3 +1847,32 @@ can't match every "coffee company" in an answer."""
     assert not hit("Coffee Co.", "Any coffee company near you.")
     assert not hit("Denver Coffee Co.", "The best Denver coffee company is Ace.")
     assert not hit("Joe's Coffee Co.", "Jim's Coffee Company roasts in house.")
+
+
+def test_real_faq_page_wins_over_a_blog_post_with_questions_in_its_address(monkeypatch):
+    """The first link with "faq" or "questions" in its path was read as the FAQ page. A blog post
+    teaser like /blog/5-questions-to-ask-your-dentist above the real /faq link took its place, so
+    the owner was told their FAQ page had no questions."""
+    home = ("<html><head><title>Smile Dental in Denver</title></head><body>"
+            "<a href='/blog/5-questions-to-ask-your-dentist/'>Read</a><a href='/about'>About</a>"
+            "<a href='/faq/'>FAQ</a></body></html>")
+    faq = "<html><body>" + "".join(f"<h3>Question {i}?</h3>" for i in range(4)) + "</body></html>"
+    blog = "<html><body><h1>5 questions to ask your dentist</h1><p>Some text.</p></body></html>"
+    pages = {"https://smiledental.com": home, "https://smiledental.com/faq/": faq,
+             "https://smiledental.com/blog/5-questions-to-ask-your-dentist/": blog}
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
+    a = site_audit.audit("smiledental.com")
+    assert a["faq_page"]["url"] == "https://smiledental.com/faq/" and a["faq_page"]["questions"] == 4
+
+
+def test_faq_link_picks_page_names_and_falls_back_to_the_first_match():
+    pick = site_audit._faq_link
+    base = "https://joesac.com"
+    assert pick(base, ["/blog/questions-about-ac", "/help/frequently-asked-questions.html"]) \
+        == "https://joesac.com/help/frequently-asked-questions.html"
+    assert pick(base, ["/blog/10-ac-questions", "/pages/FAQs"]) == "https://joesac.com/pages/FAQs"
+    assert pick(base, ["/blog/10-ac-questions", "/faq-page/"]) == "https://joesac.com/faq-page/"
+    assert pick(base, ["/blog/questions-about-ac", "/support/questions-and-answers"]) \
+        == "https://joesac.com/blog/questions-about-ac"  # no page named for its FAQ, first one stays
+    assert pick(base, ["/faq.pdf", "https://other.com/faq", "/about"]) is None

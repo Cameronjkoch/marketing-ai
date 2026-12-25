@@ -599,6 +599,33 @@ def _short_h2_list(h2: list[str], keep: int = 15) -> list[str]:
     return h2[:keep] + [h for h in h2[keep:] if _MAY_TITLE_FAQ.search(h)][:3]
 
 
+_FAQ_PATH_WORDS = ("faq", "frequently-asked", "questions")
+# A page named for its FAQ: /faq, /faqs, /faq.html, /frequently-asked-questions, /common-questions.
+_FAQ_PAGE_NAME = re.compile(r"^(?:faqs?|frequently-asked(?:-questions?)?|(?:common-|customer-)?questions)(?:\.\w+)?$|^faqs?[-_]",
+                            re.IGNORECASE)
+
+
+def _faq_link(url: str, links: list[str]) -> str | None:
+    """The homepage's link to its FAQ page, or None. Any same-site page link with "faq" or
+    "questions" in its path may be one, but a link whose own page name is the FAQ (/faq,
+    /frequently-asked-questions) wins over one that only holds the word, like a blog post
+    "/blog/5-questions-to-ask-your-dentist". Before, the first such link won, so a blog post
+    listed above the real /faq was read as the FAQ page and the owner was told it had no questions."""
+    first = None
+    for link in links:
+        full = urljoin(url, link)
+        if not _same_site(url, full) or _is_file_link(full):
+            continue
+        path = urlparse(full).path.lower()
+        if not any(w in path for w in _FAQ_PATH_WORDS):
+            continue
+        name = _page_path(path).rsplit("/", 1)[-1]
+        if _FAQ_PAGE_NAME.search(name):
+            return full
+        first = first or full
+    return first
+
+
 def audit(url: str) -> dict:
     if not url:
         return {"error": "Client has no website yet. Recommend building one before SEO work."}
@@ -617,9 +644,7 @@ def audit(url: str) -> dict:
     # A link to a file (faq.pdf) isn't a page. Read as HTML it has no questions, and the owner
     # would be told their FAQ page has none.
     faq_page = None
-    faq_link = next((urljoin(url, l) for l in p.links
-                     if _same_site(url, urljoin(url, l)) and not _is_file_link(urljoin(url, l))
-                     and any(w in urlparse(urljoin(url, l)).path.lower() for w in ("faq", "frequently-asked", "questions"))), None)
+    faq_link = _faq_link(url, p.links)
     if faq_link:
         faq_status, faq_html = _fetch(faq_link)
         fp = _PageParser()
