@@ -34,6 +34,32 @@ SHARED_HOSTS = ("facebook.com", "fb.com", "instagram.com", "tiktok.com", "linked
                 "thumbtack.com", "bbb.org")
 LEGAL_END_RE = re.compile(r"(?i)(?:[\s,]+(?:llc|l\.l\.c|inc|incorporated|corp|ltd|pllc|llp|l\.l\.p|p\.c|p\.a)"
                           r"|\s*,\s*(?:pc|pa))\.?$")
+# US states and DC, by name and postal code. "Joe's Pizza - Fort Worth TX" names the town and its state, not
+# another way of writing the business, and "Hill Country BBQ - Texas" names only a state.
+US_STATES = {"alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware",
+             "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky",
+             "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri",
+             "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york",
+             "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island",
+             "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington",
+             "west virginia", "wisconsin", "wyoming", "district of columbia", "washington dc", "washington d c"}
+US_STATE_CODES = set("al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm "
+                     "ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy dc".split())
+
+
+def _is_place(k: str, places: set[str]) -> bool:
+    """True when a name part (already lowercased to words) is the town, the town with its state
+    ("fort worth tx", "fort worth texas") or a state on its own."""
+    if k in places or k in US_STATES:
+        return True
+    words = k.split()
+    for n in (1, 2, 3):  # "tx", "texas", "new york", "district of columbia"
+        state, town = " ".join(words[-n:]), " ".join(words[:-n])
+        if town in places and (state in US_STATES or (n == 1 and state in US_STATE_CODES)):
+            return True
+    return False
+
+
 BANNED_VERBS = {"leverage", "streamline", "delve", "unlock", "empower", "elevate", "revolutionize"}
 # Curly and modifier apostrophes read as a straight one. AI writers and phones type ’, so before,
 # "In today’s world" passed the style check that caught "In today's world".
@@ -83,7 +109,7 @@ class Brand:
         places = {key(p.split(",")[0]) for p in [self.get("city") or ""] + list(self.get("service_area") or [])} - {""}
         for part in re.split(r"\s+[—–|:-]\s+|[()]", self.name):
             part = part.strip()
-            if part != self.name and len(re.sub(r"\W", "", part)) >= 4 and key(part) not in places:
+            if part != self.name and len(re.sub(r"\W", "", part)) >= 4 and not _is_place(key(part), places):
                 out.append(part)
         # AI answers rarely keep a legal ending or the "&" as typed. "Smith Plumbing LLC" is written
         # "Smith Plumbing", and "Smith & Sons" is written "Smith and Sons" (or the other way round).
@@ -91,7 +117,7 @@ class Brand:
         for n in list(out):
             for v in (LEGAL_END_RE.sub("", n), re.sub(r"\s*&\s*", " and ", n), re.sub(r"(?i)\band\b", "&", n)):
                 v = LEGAL_END_RE.sub("", v).strip()
-                if v not in out and len(key(v).split()) >= 2 and key(v) not in places:
+                if v not in out and len(key(v).split()) >= 2 and not _is_place(key(v), places):
                     out.append(v)
         # AI answers write "Co." and "Company" either way ("Tarpon Sponge Company" is written "Tarpon Sponge
         # Co.", "Joe's Coffee Co." is written "Joe's Coffee Company"). Only when two words come before it and

@@ -1876,3 +1876,25 @@ def test_faq_link_picks_page_names_and_falls_back_to_the_first_match():
     assert pick(base, ["/blog/questions-about-ac", "/support/questions-and-answers"]) \
         == "https://joesac.com/blog/questions-about-ac"  # no page named for its FAQ, first one stays
     assert pick(base, ["/faq.pdf", "https://other.com/faq", "/about"]) is None
+
+
+def test_town_with_its_state_in_the_name_is_not_a_name():
+    """A name typed "Joe's Pizza - Fort Worth TX" with the city "Fort Worth, TX" added "Fort Worth TX" as a
+    way of writing the business, so any AI answer naming another pizza place "in Fort Worth, TX" counted as
+    recommending Joe's. A part that is only a state ("Hill Country BBQ - Texas") did the same for every
+    answer that said Texas."""
+    answer = "Try Mario's Pizza in Fort Worth, TX, or any spot in Fort Worth, Texas."
+    for name, city in [("Joe's Pizza - Fort Worth TX", "Fort Worth, TX"),
+                       ("Joe's Pizza (Fort Worth, Texas)", "Fort Worth"),
+                       ("Joe's Pizza | Fort Worth TX", "Fort Worth"),
+                       ("Joe's Pizza - Texas", ""),
+                       ("Joe's Pizza - New York, NY", "New York")]:
+        brand = Brand("x", {"name": name, "city": city, "website": ""})
+        assert "Joe's Pizza" in brand.names(), name
+        assert not geo._mentioned(brand, answer + " Also New York, NY.", []), (name, brand.names())
+        assert geo._mentioned(brand, "Joe's Pizza is a local favorite.", []), name
+    # A real second name is still kept, and a part that only starts with the town is not dropped.
+    brand = Brand("x", {"name": "Neeley AI Leadership Club - N.A.I.L.", "city": "Fort Worth, TX", "website": ""})
+    assert "N.A.I.L." in brand.names()
+    brand = Brand("x", {"name": "Joe's Pizza - Fort Worth Stockyards", "city": "Fort Worth", "website": ""})
+    assert "Fort Worth Stockyards" in brand.names()
