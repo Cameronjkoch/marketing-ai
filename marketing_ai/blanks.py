@@ -33,6 +33,10 @@ def key(question: str) -> str:
     q = re.sub(r"\s*[&+/]\s*", " and ", q)  # "phone & hours" and "phone/hours" are the "phone and hours" blank
     q = re.sub(r"[^a-z0-9 ]+", " ", q)
     q = re.sub(r"\b(the|business|company|our|your|a|an)\b", " ", q)
+    # "opening hours", "store hours" and "hours of operation" are the "hours" blank, "telephone" is the phone,
+    # so the owner's one answer fills them all. "holiday hours" is a different question and stays its own.
+    q = re.sub(r"\b(?:opening|open|store|shop|office|operating)\s+hours\b|\bhours\s+of\s+operation\b", "hours", q)
+    q = re.sub(r"\btelephone\b", "phone", q)
     return re.sub(r"\s+", " ", q).strip()
 
 

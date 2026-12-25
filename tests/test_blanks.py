@@ -58,3 +58,23 @@ def test_sign_off_name_blank_is_never_the_readers_name():
     answered = Brand("t", {"name": "Joe's AC", "owner_answers": {"owner's first name": "Joe"}})
     draft = {"title": "x", "body": "Thanks,\n[CONFIRM: owner's first name]"}
     assert blanks.fill(draft, answered, is_email=True) == ("x", "Thanks,\nJoe")
+
+
+def test_other_names_for_hours_and_phone_are_the_same_blank():
+    # Writers ask for the hours as "opening hours", "store hours" or "hours of operation", and for the
+    # phone as "telephone number". The owner answers one of them once, and every card fills.
+    b = Brand("t", {"name": "Joe's AC", "owner_answers": {"hours": "Mon-Fri 8-5"}})
+    for q in ["opening hours", "Store hours", "office hours", "hours of operation", "operating hours",
+              "open hours", "your business's opening hours"]:
+        draft = {"title": "x", "body": f"Open [CONFIRM: {q}]."}
+        assert blanks.fill(draft, b, is_email=False) == ("x", "Open Mon-Fri 8-5."), q
+    with_phone = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100", "hours": "Mon-Fri 8-5"})
+    for q in ["telephone number", "phone #", "telephone"]:
+        draft = {"title": "x", "body": f"Call [CONFIRM: {q}]."}
+        assert blanks.fill(draft, with_phone, is_email=False) == ("x", "Call 817-555-0100."), q
+    draft = {"title": "x", "body": "[CONFIRM: telephone and opening hours]"}
+    assert blanks.fill(draft, with_phone, is_email=False) == ("x", "817-555-0100, Mon-Fri 8-5")
+    assert blanks.find("[CONFIRM: hours] [CONFIRM: opening hours]") == ["hours"]
+    # Hours that are a different question stay open.
+    for q in ["holiday hours", "hours on Thanksgiving", "happy hour times"]:
+        assert blanks.fill({"title": "x", "body": f"[CONFIRM: {q}]"}, b, is_email=False) is None, q
