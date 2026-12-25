@@ -697,6 +697,52 @@ def test_site_that_only_answers_on_www_is_checked(monkeypatch):
         assert len([c for c in calls if c.startswith("https://www.www.")]) == 0
 
 
+def test_onboarding_crawl_reads_sites_the_free_check_can_read(monkeypatch):
+    """The free check retries http:// and www. when a homepage won't load, but onboarding's crawl
+    didn't. A site with no working https, or one that only answers on www, passed the free check
+    and then failed setup with "Could not load ... Check the address"."""
+    home = "<html><head><title>Joe's AC</title></head><body><h1>Joe's AC</h1><a href='/about'>About</a></body></html>"
+    about = "<html><body>About Joe</body></html>"
+
+    # No working https: only http:// answers
+    def http_only(url, timeout=15, landed=None):
+        if url.startswith("https://"):
+            return 0, ""
+        if landed is not None:
+            landed.append(url)
+        return {"http://joesac.com": (200, home), "http://joesac.com/about": (200, about)}.get(url, (404, ""))
+
+    monkeypatch.setattr(site_audit, "_fetch", http_only)
+    assert [p["url"] for p in site_audit.crawl("joesac.com")] == ["http://joesac.com", "http://joesac.com/about"]
+    assert site_audit.audit("joesac.com")["url"] == "http://joesac.com"
+
+    # Bare name doesn't resolve, www works
+    def www_only(url, timeout=15, landed=None):
+        if "://www.joesac.com" not in url:
+            return site_audit.BLOCKED, ""
+        if landed is not None:
+            landed.append(url)
+        return {"https://www.joesac.com": (200, home), "https://www.joesac.com/about": (200, about)}.get(url, (404, ""))
+
+    def no_dns(host, *a, **kw):
+        raise socket.gaierror("Name or service not known")
+
+    monkeypatch.setattr(site_audit, "_fetch", www_only)
+    monkeypatch.setattr(site_audit.socket, "getaddrinfo", no_dns)
+    pages = site_audit.crawl("joesac.com")
+    assert [p["url"] for p in pages] == ["https://www.joesac.com", "https://www.joesac.com/about"]
+    assert pages[0]["title"] == "Joe's AC"
+
+    # A site that never loads still gives no pages, and a private address is never retried
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: (404, ""))
+    assert site_audit.crawl("joesac.com") == []
+    calls = []
+    monkeypatch.setattr(site_audit.socket, "getaddrinfo", lambda *a, **kw: [(2, 1, 6, "", ("10.0.0.5", 0))])
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, **kw: calls.append(url) or (site_audit.BLOCKED, ""))
+    assert site_audit.crawl("https://inside.example") == []
+    assert calls == ["https://inside.example"]
+
+
 def test_stray_closing_tag_does_not_drop_page_text():
     # Sloppy HTML often has a closing tag with no matching opening tag (a stray </p> or </span>).
     # That used to empty the parser's open-tag list, so the rest of the h1 and the text after it

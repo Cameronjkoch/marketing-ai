@@ -514,14 +514,42 @@ def _with_scheme(url: str) -> str:
     return scheme.lower() + url[len(scheme):]
 
 
-def crawl(url: str, max_pages: int = 8) -> list[dict]:
-    """Homepage plus the most useful internal pages, as plain text. Used for onboarding."""
+def _fetch_home(url: str) -> tuple[str, int, str]:
+    """The address a homepage was really read from, its status and its HTML ("" if it never loaded).
+    The free check and onboarding both read the homepage through here, so a site the free check
+    could open (only on http://, or only on www.) can also be set up as a client."""
     url = _with_scheme(url)
+
     landed = []
     status, html = _fetch(url, landed=landed)
+    if not html and status == 0 and url.startswith("https://"):
+        # Some small business sites have no working https (no certificate, or a broken one).
+        # The free check adds https:// to a bare address, so try http:// once before giving up.
+        # The report then says honestly that the site isn't secure.
+        http_url = "http://" + url[len("https://"):]
+        landed = []
+        http_status, http_html = _fetch(http_url, landed=landed)
+        if http_html:
+            url, status, html = http_url, http_status, http_html
+    if not html and _www_worth_trying(url, status):
+        # Some sites only answer on www (the bare name has no DNS record, or nothing listening).
+        # Visitors type the bare name ("joesac.com"), were told "We couldn't open that website",
+        # and a browser wouldn't have helped them either. Try www. once before giving up.
+        www_url = _with_www(url)
+        landed_www = []
+        www_status, www_html = _fetch(www_url, landed=landed_www)
+        if www_html:
+            url, status, html, landed = www_url, www_status, www_html, landed_www
+    if not html:
+        return url, status, ""
+    return _landed_url(url, landed), status, html
+
+
+def crawl(url: str, max_pages: int = 8) -> list[dict]:
+    """Homepage plus the most useful internal pages, as plain text. Used for onboarding."""
+    url, _, html = _fetch_home(_with_scheme(url))
     if not html:
         return []
-    url = _landed_url(url, landed)
     home = _PageParser()
     home.feed(html)
     pages = [{"url": url, "title": home.title, "text": " ".join(home.text_parts)}]
@@ -574,33 +602,11 @@ def _short_h2_list(h2: list[str], keep: int = 15) -> list[str]:
 def audit(url: str) -> dict:
     if not url:
         return {"error": "Client has no website yet. Recommend building one before SEO work."}
-    url = _with_scheme(url)
-
-    landed = []
-    status, html = _fetch(url, landed=landed)
-    if not html and status == 0 and url.startswith("https://"):
-        # Some small business sites have no working https (no certificate, or a broken one).
-        # The free check adds https:// to a bare address, so try http:// once before giving up.
-        # The report then says honestly that the site isn't secure.
-        http_url = "http://" + url[len("https://"):]
-        landed = []
-        http_status, http_html = _fetch(http_url, landed=landed)
-        if http_html:
-            url, status, html = http_url, http_status, http_html
-    if not html and _www_worth_trying(url, status):
-        # Some sites only answer on www (the bare name has no DNS record, or nothing listening).
-        # Visitors type the bare name ("joesac.com"), were told "We couldn't open that website",
-        # and a browser wouldn't have helped them either. Try www. once before giving up.
-        www_url = _with_www(url)
-        landed_www = []
-        www_status, www_html = _fetch(www_url, landed=landed_www)
-        if www_html:
-            url, status, html, landed = www_url, www_status, www_html, landed_www
+    url, status, html = _fetch_home(url)
     if not html:
         if status == BLOCKED:
             return {"url": url, "error": "That isn't a public website address, so it wasn't checked."}
         return {"url": url, "error": f"Could not load the homepage (status {status})."}
-    url = _landed_url(url, landed)
 
     p = _PageParser()
     p.feed(html)
