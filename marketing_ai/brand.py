@@ -225,7 +225,14 @@ class Brand:
         return "\n".join(lines)
 
     def banned_words(self) -> list[str]:
-        return DEFAULT_BANNED_WORDS + _words((self.get("voice") or {}).get("avoid"))
+        # A default word the business itself uses is its own word, not AI filler. "Elevate Dental" got
+        # "banned words: elevate" on every draft that named it, and the writers were told never to use it.
+        # A landscaper's "Landscape design" service was flagged the same way. The owner's avoid list always counts.
+        d = self.data
+        own = " ".join(_words([d.get("name"), d.get("industry"), d.get("description")])
+                       + _words(d.get("aliases")) + _words(d.get("services"))).lower().translate(APOSTROPHES)
+        defaults = [w for w in DEFAULT_BANNED_WORDS if not (own and re.search(_word_re(w), own))]
+        return defaults + _words((self.get("voice") or {}).get("avoid"))
 
     def lint(self, text: str) -> list[str]:
         """Deterministic style check so the reviewer sees rule breaks at a glance."""

@@ -47,3 +47,18 @@ def test_blank_or_number_avoid_items_do_not_crash():
     assert b.lint("Open 24 hours, cheap.") == ["banned words: 24, cheap"]
     brief = b.brief()
     assert "Never say: 24, cheap" in brief and "Phrases they like: none given" in brief
+
+
+def test_default_word_the_business_uses_is_not_banned():
+    # Before, "Elevate Dental" got "banned words: elevate" on every draft naming it, and the brief told
+    # writers never to use the word. A landscaper's own "Landscape design" service was flagged too.
+    assert _lint("Book a cleaning at Elevate Dental.", name="Elevate Dental") == []
+    assert "elevate" not in Brand(slug="t", data={"name": "Elevate Dental"}).brief().split("Never use these words:")[1]
+    assert _lint("Ask about landscape lighting.", services=["Landscape design", "Landscape lighting"]) == []
+    assert _lint("Ask about landscape lighting.", industry="landscape contractor") == []
+    # Other default words and the owner's own avoid list still count.
+    assert _lint("A robust plan at Elevate Dental.", name="Elevate Dental") == ["banned words: robust"]
+    assert _lint("Elevate your smile.", name="Elevate Dental", voice={"avoid": ["elevate"]}) == [
+        "banned words: elevate"]
+    # A business that doesn't use the word still gets the warning.
+    assert _lint("The marketing landscape is changing.") == ["banned words: landscape"]
