@@ -78,3 +78,21 @@ def test_other_names_for_hours_and_phone_are_the_same_blank():
     # Hours that are a different question stay open.
     for q in ["holiday hours", "hours on Thanksgiving", "happy hour times"]:
         assert blanks.fill({"title": "x", "body": f"[CONFIRM: {q}]"}, b, is_email=False) is None, q
+
+
+def test_phone_and_hours_blank_fills_from_answers_typed_on_cards():
+    # The owner answered "opening hours" on one card. The phone is on the profile. A "phone and hours"
+    # blank on another card has both, so it fills. Before, only profile hours counted and it stayed open.
+    b = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100", "owner_answers": {"opening hours": "Mon-Fri 8-5"}})
+    draft = {"title": "x", "body": "Reach us at [CONFIRM: phone and hours]."}
+    assert blanks.fill(draft, b, is_email=False) == ("x", "Reach us at 817-555-0100, Mon-Fri 8-5.")
+    # Both typed on cards, nothing on the profile.
+    typed = Brand("t", {"name": "Joe's AC", "owner_answers": {"telephone number": "817-555-0100", "hours": "Mon-Fri 8-5"}})
+    assert blanks.fill(draft, typed, is_email=False) == ("x", "Reach us at 817-555-0100, Mon-Fri 8-5.")
+    # Still never filled with one half only.
+    half = Brand("t", {"name": "Joe's AC", "owner_answers": {"hours": "Mon-Fri 8-5"}})
+    assert blanks.fill(draft, half, is_email=False) is None
+    # The profile still wins over an older typed answer.
+    both = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100", "hours": "Daily 7-7",
+                       "owner_answers": {"hours": "Mon-Fri 8-5"}})
+    assert blanks.fill(draft, both, is_email=False) == ("x", "Reach us at 817-555-0100, Daily 7-7.")

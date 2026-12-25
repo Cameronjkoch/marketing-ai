@@ -57,7 +57,10 @@ def find(text: str) -> list[str]:
 def known(b: Brand) -> dict[str, str]:
     """Answers we already have for this business, by key()."""
     out = {key(q): a for q, a in (b.get("owner_answers") or {}).items() if str(a).strip()}
-    phone, hours = str(b.get("phone") or "").strip(), str(b.get("hours") or "").strip()
+    # An answer the owner typed on a card counts the same as the profile, so after answering "hours" once,
+    # a "phone and hours" blank on another card fills from the saved phone plus that answer.
+    phone = str(b.get("phone") or out.get(key("phone number")) or out.get(key("phone")) or "").strip()
+    hours = str(b.get("hours") or out.get(key("hours")) or "").strip()
     if phone:
         for q in ("phone number", "phone"):
             out.setdefault(key(q), phone)
