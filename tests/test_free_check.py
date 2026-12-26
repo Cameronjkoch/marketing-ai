@@ -1898,3 +1898,13 @@ def test_town_with_its_state_in_the_name_is_not_a_name():
     assert "N.A.I.L." in brand.names()
     brand = Brand("x", {"name": "Joe's Pizza - Fort Worth Stockyards", "city": "Fort Worth", "website": ""})
     assert "Fort Worth Stockyards" in brand.names()
+
+
+def test_letter_number_names_match_with_or_without_a_dash():
+    # "A1 Plumbing" typed by the owner used to read as not named when AI wrote "A-1 Plumbing", and the other way.
+    for name, answer in [("A1 Plumbing", "Call A-1 Plumbing for leaks."), ("A-1 Plumbing", "A1 Plumbing is quick."),
+                         ("K9 Academy", "K\u20139 Academy trains dogs."), ("K-9 Academy", "Try K9 Academy.")]:
+        assert geo._mentioned(Brand("x", {"name": name, "website": ""}), answer, []), (name, answer)
+    # A different number is still a different business, and other dashes still split words.
+    assert not geo._mentioned(Brand("x", {"name": "A-1 Plumbing", "website": ""}), "A-2 Plumbing is quick.", [])
+    assert geo._mentioned(Brand("x", {"name": "7-Eleven Auto", "website": ""}), "Try 7 Eleven Auto.", [])

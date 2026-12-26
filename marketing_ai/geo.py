@@ -74,8 +74,12 @@ def _norm(s: str) -> str:
     s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
     # Apostrophes join a word instead of splitting it, so "Joes Pizza" (typed on a phone) and
     # "Joe's Pizza" or "Joe’s Pizza" (as AI writes it) match. Before, "Joe's" read as "joe s".
-    s = re.sub(r"['`‘’ʼ]", "", s)
-    return re.sub(r"\W+", " ", s.lower()).strip()
+    s = re.sub(r"['`‘’ʼ]", "", s).lower()
+    # A single letter joined to a number by a dash is one word, so "A1 Plumbing" and "A-1 Plumbing" (or
+    # "K9" and "K-9") match. Before, the dash split it into "a 1", so an owner who typed "A1 Plumbing" was
+    # told AI didn't name them when the answer said "A-1 Plumbing", and the other way round.
+    s = re.sub(r"\b([a-z])[-‐–—](\d+)\b", r"\1\2", s)
+    return re.sub(r"\W+", " ", s).strip()
 
 
 def _mentioned(brand: Brand, text: str, urls: list[str]) -> bool:
