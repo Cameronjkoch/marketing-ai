@@ -351,3 +351,16 @@ def test_counted_decades_are_read_as_years():
     # No set number, or a stretch of time rather than a claim, is left alone.
     for text in ("for decades", "many decades", "a decade of service", "over the past decade"):
         assert unsupported_numbers(text, facts) == []
+
+
+def test_site_short_millions_back_a_drafts_spelled_out_amount():
+    """Before, the site's "1M+ customers" was read as a bare 1, so a right "1 million customers"
+    was flagged. A capital M or B after a number on the facts side now counts as millions or billions."""
+    assert unsupported_numbers("Over 1 million customers", "1M customers served") == []
+    assert unsupported_numbers("Over 1 million customers", "1M+ customers served") == []
+    assert unsupported_numbers("2 million downloads", "2M+ downloads") == []
+    assert unsupported_numbers("3 billion views", "3B views") == []
+    # Lowercase m stays minutes or meters, MB is a file size, and a different amount is still flagged.
+    assert unsupported_numbers("10 million swimmers", "a 10m pool") == ["10 million"]
+    assert unsupported_numbers("1 million files", "1MB limit") == ["1 million"]
+    assert unsupported_numbers("7 million customers", "1M customers") == ["7 million"]

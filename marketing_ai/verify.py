@@ -377,8 +377,19 @@ CLOCK_WORDS = {"noon": "t12:00p", "midday": "t12:00p", "midnight": "t12:00a"}
 CLOCK_WORD_RE = re.compile(r"\b(%s)\b" % "|".join(CLOCK_WORDS), re.IGNORECASE)
 
 
+# On the facts side only, a capital M or B right after a number with no $ ("1M customers", "2M+ downloads",
+# "3B views") is read as millions or billions too. Before, the site's "1M+ customers" was read as a bare 1, so a
+# draft's right "1 million customers" got a false "numbers not in the facts" warning. Lowercase m stays minutes
+# or meters, and the draft side is unchanged, so every number a draft writes is still checked.
+SHORT_SCALE_RE = re.compile(r"(?<![\d.,$])(\d[\d,]*(?:\.\d+)?)(MM|M|Bn|BN|B)(?![A-Za-z])")
+
+
+def _short_scale_numbers(text: str) -> set[str]:
+    return {_norm_number(m.group(1) + m.group(2).lower()) for m in SHORT_SCALE_RE.finditer(text)}
+
+
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
-    known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text) \
+    known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text) | _short_scale_numbers(facts_text) \
         | {CLOCK_WORDS[w.lower()] for w in CLOCK_WORD_RE.findall(facts_text)}
     found, flagged = [], set()
     for m, n in _numbers(text):
