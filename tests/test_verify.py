@@ -364,3 +364,17 @@ def test_site_short_millions_back_a_drafts_spelled_out_amount():
     assert unsupported_numbers("10 million swimmers", "a 10m pool") == ["10 million"]
     assert unsupported_numbers("1 million files", "1MB limit") == ["1 million"]
     assert unsupported_numbers("7 million customers", "1M customers") == ["7 million"]
+
+
+def test_draft_short_millions_are_checked():
+    """Before, a made-up "Over 2M customers served" was read as a bare 2, a harmless number, so it
+    passed with no warning. A capital M or B after a number in a draft now counts as millions or billions."""
+    assert unsupported_numbers("Over 2M customers served", "Family owned since 2010") == ["2M"]
+    assert unsupported_numbers("Over 5B views", "Family owned since 2010") == ["5B"]
+    assert unsupported_numbers("2M+ downloads", "2M+ downloads") == []
+    assert unsupported_numbers("2M downloads", "2 million downloads") == []
+    assert unsupported_numbers("$2M in repairs", "Since 2010") == ["$2M"]
+    # Lowercase m is minutes or meters, and MB is a file size, so those stay as they were.
+    assert unsupported_numbers("a 25m pool", "a 25m pool") == []
+    assert unsupported_numbers("a 5 min drive and a 2m wall", "a 5 min drive") == []
+    assert unsupported_numbers("2MB upload limit", "Since 2010") == []

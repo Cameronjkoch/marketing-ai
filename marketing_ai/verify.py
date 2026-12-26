@@ -380,7 +380,9 @@ CLOCK_WORD_RE = re.compile(r"\b(%s)\b" % "|".join(CLOCK_WORDS), re.IGNORECASE)
 # On the facts side only, a capital M or B right after a number with no $ ("1M customers", "2M+ downloads",
 # "3B views") is read as millions or billions too. Before, the site's "1M+ customers" was read as a bare 1, so a
 # draft's right "1 million customers" got a false "numbers not in the facts" warning. Lowercase m stays minutes
-# or meters, and the draft side is unchanged, so every number a draft writes is still checked.
+# or meters.
+# The draft side reads them the same way. Before, a made-up "Over 2M customers served" or "5B views" was read as
+# a bare 2 or 5, both harmless, so it passed with no warning.
 SHORT_SCALE_RE = re.compile(r"(?<![\d.,$])(\d[\d,]*(?:\.\d+)?)(MM|M|Bn|BN|B)(?![A-Za-z])")
 
 
@@ -399,7 +401,8 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
             flagged.add(n)
     # Numbers the draft spells out are checked too. One already flagged in digits ("7 days, seven
     # days a week") is listed once.
-    for m, n in _draft_word_numbers(text) + _dozens(text) + _decades(text):
+    short = [(m.group(0), _norm_number(m.group(1) + m.group(2).lower())) for m in SHORT_SCALE_RE.finditer(text)]
+    for m, n in _draft_word_numbers(text) + _dozens(text) + _decades(text) + short:
         if n not in known and n not in HARMLESS and n not in flagged:
             found.append(m)
             flagged.add(n)
