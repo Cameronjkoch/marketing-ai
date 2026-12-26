@@ -1908,3 +1908,22 @@ def test_letter_number_names_match_with_or_without_a_dash():
     # A different number is still a different business, and other dashes still split words.
     assert not geo._mentioned(Brand("x", {"name": "A-1 Plumbing", "website": ""}), "A-2 Plumbing is quick.", [])
     assert geo._mentioned(Brand("x", {"name": "7-Eleven Auto", "website": ""}), "Try 7 Eleven Auto.", [])
+
+
+def test_mention_found_with_and_for_plus_sign():
+    """"Salt + Light Studio" (or "Salt+Light Studio") typed in the form never matched an AI answer
+    naming "Salt and Light Studio", so the owner was told AI didn't name them. "&" already worked."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer):
+        return geo._mentioned(Brand("x", {"name": name, "website": "", "city": "Denver"}), answer, [])
+
+    assert hit("Salt + Light Studio", "Try Salt and Light Studio downtown.")
+    assert hit("Salt+Light Studio", "Try Salt and Light Studio downtown.")
+    assert hit("Salt + Light Studio", "Salt & Light Studio is good.")
+    assert hit("Salt and Light Studio", "Salt + Light Studio is good.")
+    # Only a "+" between two words. "C++ Academy" is left as typed, and a one-word leftover never counts.
+    assert "C and and Academy" not in Brand("x", {"name": "C++ Academy", "website": ""}).names()
+    assert not hit("Salt + Light Studio", "Light Studio is good.")
+    assert not hit("Salt + Light Studio", "Salt and Pepper Studio is good.")

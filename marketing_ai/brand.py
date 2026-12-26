@@ -114,8 +114,11 @@ class Brand:
         # AI answers rarely keep a legal ending or the "&" as typed. "Smith Plumbing LLC" is written
         # "Smith Plumbing", and "Smith & Sons" is written "Smith and Sons" (or the other way round).
         # Variants keep at least two words, so "Smith LLC" never matches every "Smith Plumbing".
+        # A "+" between two words ("Salt + Light", "Salt+Light") is read like "&", since AI answers write
+        # it "Salt and Light". Only between words, so "C++ Academy" stays as typed.
         for n in list(out):
-            for v in (LEGAL_END_RE.sub("", n), re.sub(r"\s*&\s*", " and ", n), re.sub(r"(?i)\band\b", "&", n)):
+            for v in (LEGAL_END_RE.sub("", n), re.sub(r"\s*&\s*|(?<=\w)\s*\+\s*(?=\w)", " and ", n),
+                      re.sub(r"(?i)\band\b", "&", n)):
                 v = LEGAL_END_RE.sub("", v).strip()
                 if v not in out and len(key(v).split()) >= 2 and not _is_place(key(v), places):
                     out.append(v)
