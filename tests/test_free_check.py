@@ -1910,6 +1910,22 @@ def test_letter_number_names_match_with_or_without_a_dash():
     assert geo._mentioned(Brand("x", {"name": "7-Eleven Auto", "website": ""}), "Try 7 Eleven Auto.", [])
 
 
+def test_saint_and_mount_match_their_short_forms():
+    # "St. Mary Animal Clinic" typed by the owner used to read as not named when AI wrote "Saint Mary Animal
+    # Clinic", and "Mt. Vernon Dental" when it wrote "Mount Vernon Dental" (and the other way round).
+    for name, answer in [("St. Mary Animal Clinic", "Saint Mary Animal Clinic is kind."),
+                         ("Saint Mary Animal Clinic", "Try St Mary Animal Clinic."),
+                         ("Mt. Vernon Dental", "Mount Vernon Dental is near."),
+                         ("Mount Vernon Dental", "I like Mt. Vernon Dental.")]:
+        assert geo._mentioned(Brand("x", {"name": name, "website": ""}), answer, []), (name, answer)
+    # Still whole words only, and a different saint or mountain is still a different business.
+    assert not geo._mentioned(Brand("x", {"name": "St. Mary Animal Clinic", "website": ""}),
+                              "Saint Marys Animal Clinic is kind.", [])
+    assert not geo._mentioned(Brand("x", {"name": "Mt. Vernon Dental", "website": ""}),
+                              "Mount Hood Dental is near.", [])
+    assert not geo._mentioned(Brand("x", {"name": "Stone Dental", "website": ""}), "Saintone Dental", [])
+
+
 def test_mention_found_with_and_for_plus_sign():
     """"Salt + Light Studio" (or "Salt+Light Studio") typed in the form never matched an AI answer
     naming "Salt and Light Studio", so the owner was told AI didn't name them. "&" already worked."""

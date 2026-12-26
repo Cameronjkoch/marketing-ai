@@ -79,7 +79,11 @@ def _norm(s: str) -> str:
     # "K9" and "K-9") match. Before, the dash split it into "a 1", so an owner who typed "A1 Plumbing" was
     # told AI didn't name them when the answer said "A-1 Plumbing", and the other way round.
     s = re.sub(r"\b([a-z])[-‐–—](\d+)\b", r"\1\2", s)
-    return re.sub(r"\W+", " ", s).strip()
+    s = re.sub(r"\W+", " ", s).strip()
+    # "St." and "Mt." are read as "Saint" and "Mount", so "St. Mary Animal Clinic" and "Saint Mary Animal
+    # Clinic" (or "Mt. Vernon Dental" and "Mount Vernon Dental") match. Before, an owner who typed one form
+    # was told AI didn't name them when the answer used the other. Whole words only, on both sides.
+    return re.sub(r"\b(st|mt)\b", lambda m: {"st": "saint", "mt": "mount"}[m.group(1)], s)
 
 
 def _mentioned(brand: Brand, text: str, urls: list[str]) -> bool:
