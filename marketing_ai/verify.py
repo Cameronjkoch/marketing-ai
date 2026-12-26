@@ -330,6 +330,28 @@ def _dozens(text: str) -> list[tuple[str, str]]:
     return out
 
 
+# "two decades", "3 decades" and "three-decades" are read as 20 and 30 years, on both sides. Before, "decades"
+# wasn't read at all, so a made-up "Over two decades of experience" (a common AI line) passed the number check
+# with no warning, and a site's "two decades in business" didn't back a draft's "20 years". Only a counted
+# plural is read. "for decades" has no set number, and "a decade" or "the past decade" often names a stretch
+# of time rather than a claim, so those are left alone to avoid false warnings.
+DECADE_RE = re.compile(r"\b(\d{1,2}|[a-z]+)[\s-]+decades\b", re.IGNORECASE)
+
+
+def _decades(text: str) -> list[tuple[str, str]]:
+    """(as written, value) for each counted decade: ("two decades", "20"), ("3 decades", "30")."""
+    out = []
+    for m in DECADE_RE.finditer(text):
+        count = m.group(1).lower()
+        if count.isdigit():
+            value = int(count) * 10
+        elif count in WORD_NUMBERS and 2 <= WORD_NUMBERS[count] < 20:
+            value = WORD_NUMBERS[count] * 10
+        else:
+            continue  # "many decades", "several decades": no set number
+        out.append((m.group(0).strip(), str(value)))
+    return out
+
 def _word_numbers(text: str) -> set[str]:
     """Numbers the facts spell out ("seven days a week", "twenty-five years", "a hundred jobs"), as
     digits. Before, only digits were read, so a site saying "Open seven days a week" didn't back a
@@ -345,7 +367,7 @@ def _word_numbers(text: str) -> set[str]:
         words = set(re.findall(r"[a-z]+", m.group(0).lower()))
         if words & _SCALE_WORDS:
             out |= {str(v) for v in _run_values(m.group(0))}
-    return out | {n for _, n in _dozens(text)}
+    return out | {n for _, n in _dozens(text) + _decades(text)}
 
 
 # "noon" and "midnight" in the facts back a draft's 12pm and 12am. Before, a site saying "Saturday 9am
@@ -366,7 +388,7 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
             flagged.add(n)
     # Numbers the draft spells out are checked too. One already flagged in digits ("7 days, seven
     # days a week") is listed once.
-    for m, n in _draft_word_numbers(text) + _dozens(text):
+    for m, n in _draft_word_numbers(text) + _dozens(text) + _decades(text):
         if n not in known and n not in HARMLESS and n not in flagged:
             found.append(m)
             flagged.add(n)

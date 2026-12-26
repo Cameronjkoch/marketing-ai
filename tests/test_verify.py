@@ -337,3 +337,17 @@ def test_dozen_is_read_as_its_number():
     assert unsupported_numbers("a baker's dozen cookies", "12 cookies") == ["baker's dozen"]
     # "dozens" has no set number, so it is left alone.
     assert unsupported_numbers("dozens of roofs", facts) == []
+
+
+def test_counted_decades_are_read_as_years():
+    facts = "We fix roofs in Fort Worth. Open Mon-Fri 8am-5pm."
+    # A made-up "two decades" is flagged. Before, "decades" wasn't read and it passed with no warning.
+    assert unsupported_numbers("Over two decades of experience", facts) == ["two decades"]
+    assert unsupported_numbers("3 decades in business", facts) == ["3 decades"]
+    # The site's decades back the same years in digits or words, and the other way.
+    assert unsupported_numbers("20 years in business", "Over two decades in business") == []
+    assert unsupported_numbers("twenty years of roofs", "two decades of roofs") == []
+    assert unsupported_numbers("nearly two decades", "20 years in business") == []
+    # No set number, or a stretch of time rather than a claim, is left alone.
+    for text in ("for decades", "many decades", "a decade of service", "over the past decade"):
+        assert unsupported_numbers(text, facts) == []
