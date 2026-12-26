@@ -69,6 +69,10 @@ def platform_status() -> dict:
             **failed}
 
 
+_ORDINALS = {"1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", "5th": "fifth",
+             "6th": "sixth", "7th": "seventh", "8th": "eighth", "9th": "ninth", "10th": "tenth"}
+
+
 def _norm(s: str) -> str:
     # Accents dropped, so "Café Brazil" and "Cafe Brazil" (the way AI answers often write it) match.
     s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
@@ -80,6 +84,10 @@ def _norm(s: str) -> str:
     # told AI didn't name them when the answer said "A-1 Plumbing", and the other way round.
     s = re.sub(r"\b([a-z])[-‐–—](\d+)\b", r"\1\2", s)
     s = re.sub(r"\W+", " ", s).strip()
+    # "1st" to "10th" are read as the word, so "1st Choice Roofing" and "First Choice Roofing" match. Before,
+    # an owner who typed one form was told AI didn't name them when the answer used the other. Whole words
+    # only, so "21st" and "11th" stay as written.
+    s = re.sub(r"\b(?:1st|2nd|3rd|[4-9]th|10th)\b", lambda m: _ORDINALS[m.group(0)], s)
     # "St." and "Mt." are read as "Saint" and "Mount", so "St. Mary Animal Clinic" and "Saint Mary Animal
     # Clinic" (or "Mt. Vernon Dental" and "Mount Vernon Dental") match. Before, an owner who typed one form
     # was told AI didn't name them when the answer used the other. Whole words only, on both sides.

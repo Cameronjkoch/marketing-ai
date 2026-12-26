@@ -1926,6 +1926,24 @@ def test_saint_and_mount_match_their_short_forms():
     assert not geo._mentioned(Brand("x", {"name": "Stone Dental", "website": ""}), "Saintone Dental", [])
 
 
+def test_ordinal_digits_match_their_words():
+    # "1st Choice Roofing" typed by the owner used to read as not named when AI wrote "First Choice Roofing"
+    # (and the other way round). Same for 2nd to 10th.
+    for name, answer in [("1st Choice Roofing", "First Choice Roofing fixed it."),
+                         ("First Choice Roofing", "Try 1st Choice Roofing."),
+                         ("2nd Street Bakery", "Second Street Bakery is good."),
+                         ("Third Coast Coffee", "I like 3rd Coast Coffee."),
+                         ("5th Avenue Salon", "FIFTH AVENUE SALON is near.")]:
+        assert geo._mentioned(Brand("x", {"name": name, "website": ""}), answer, []), (name, answer)
+    # A different number is still a different business, and only whole ordinals change.
+    assert not geo._mentioned(Brand("x", {"name": "1st Choice Roofing", "website": ""}),
+                              "Second Choice Roofing is near.", [])
+    assert not geo._mentioned(Brand("x", {"name": "21st Century Dental", "website": ""}),
+                              "Twenty First Century Dental", [])
+    assert not geo._mentioned(Brand("x", {"name": "First Choice Roofing", "website": ""}),
+                              "11st Choice Roofing", [])
+
+
 def test_mention_found_with_and_for_plus_sign():
     """"Salt + Light Studio" (or "Salt+Light Studio") typed in the form never matched an AI answer
     naming "Salt and Light Studio", so the owner was told AI didn't name them. "&" already worked."""
