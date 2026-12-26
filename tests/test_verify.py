@@ -378,3 +378,16 @@ def test_draft_short_millions_are_checked():
     assert unsupported_numbers("a 25m pool", "a 25m pool") == []
     assert unsupported_numbers("a 5 min drive and a 2m wall", "a 5 min drive") == []
     assert unsupported_numbers("2MB upload limit", "Since 2010") == []
+
+
+def test_short_year_with_apostrophe_is_read_as_the_full_year():
+    # A draft's "since '98" is backed by the site's 1998, and the other way round.
+    assert unsupported_numbers("Family owned since '98.", "Family owned since 1998") == []
+    assert unsupported_numbers("Family owned since 1998.", "Est. '98 in Fort Worth") == []
+    assert unsupported_numbers("Founded in ’05.", "Founded in 2005") == []
+    assert unsupported_numbers("Hits from the '90s every night.", "Playing the 1990s best") == []
+    # A wrong short year is still flagged, as the year it means.
+    assert unsupported_numbers("Family owned since '98.", "Family owned since 2005") == ["'98"]
+    # A quoted count is not a year.
+    assert unsupported_numbers("'25 years' of service", "25 years of service") == []
+    assert unsupported_numbers("'27 years' of service", "25 years of service") == ["27"]

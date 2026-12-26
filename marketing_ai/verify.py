@@ -7,6 +7,7 @@
    plus risky wording like guarantees or "#1".
 """
 import re
+from datetime import date
 from decimal import Decimal
 
 from . import llm
@@ -87,6 +88,23 @@ HOURS_RANGE_RE = re.compile(
     r"(?![:\d]|[.,]\d|\s?[ap]\.?\s?m\b|\s?%|\s?[-/–]\s?\d)",
     re.IGNORECASE,
 )
+# A year written short with an apostrophe after a year word ("since '98", "Est. '05", "founded in ’12") or as a
+# decade ("the '90s") is read as the full year. Before, "since '98" was read as the plain number 98, so it got a
+# false "numbers not in the facts" warning when the site said "since 1998", and a site's "Est. '98" didn't back
+# a draft's "since 1998". Only after a year word or as a decade, so a quoted "'25 years'" stays 25.
+SHORT_YEAR_RE = re.compile(
+    r"(?:\b(?:since|in|est|est\.|established|founded|opened|started|from|circa|class of)\s+(?:the\s+)?)['’](\d{2})\b(?!['’])"
+    r"|(?<![\w'’])['’](\d0)s\b",
+    re.IGNORECASE,
+)
+
+
+def _full_year(yy: str) -> str:
+    """"1998" for "98" and "2005" for "05". A two-digit year after this year's is read as last century."""
+    y = int(yy)
+    return str(2000 + y if y <= date.today().year % 100 else 1900 + y)
+
+
 # Numbers that are almost never a factual claim on their own.
 HARMLESS = {"0", "1", "2", "3", "4", "5"}
 # Reports for the reviewer, not copy that gets published.
@@ -217,6 +235,12 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     # passed) and "8:00" was read as 8 and 00 (so right hours were flagged).
     out += [(m.group(0).strip(), _time_key(m)) for m in TIME_RE.finditer(rest)]
     rest = TIME_RE.sub(" ", rest)
+
+    def short_year(m: re.Match) -> str:
+        yy = m.group(1) or m.group(2)
+        out.append((m.group(0)[m.group(0).find(yy) - 1:].strip(), _full_year(yy)))
+        return m.group(0)[:m.group(0).find(yy) - 1] + " "
+    rest = SHORT_YEAR_RE.sub(short_year, rest)
     return out + [(m, _norm_number(m)) for m in NUMBER_RE.findall(rest)]
 
 
