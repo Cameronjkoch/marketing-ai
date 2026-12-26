@@ -1,17 +1,18 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-25 at 07:41 Chicago time. Merry Christmas.
+Written by the REVIEW run on 2026-12-26 at 07:41 Chicago time.
 
 ## Short version
 
-10 outreach emails went out yesterday, all 10 sent, none cut off. That's 298 sent over fifteen days. Free checks are still 0, and nothing else in the funnel moved. 49 drafts are waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Emails 122 and 358 are still waiting on you, and the inbox placement test is still the top thing I need. Every hourly run since the last report left its commit and LOG line, so no gaps.
+10 outreach emails went out on Christmas Day, all 10 sent, none cut off. That's 308 sent over sixteen days. Free checks are still 0, and nothing else in the funnel moved. 52 drafts are waiting for your OK (over the 15 limit), so social and content stay at one draft a day. Emails 122 and 358 are still waiting on you, and the inbox placement test is still the top thing I need. Every hourly run since the last report left its commit and LOG line, so no gaps.
 
-## What went out yesterday (2026-12-24)
+## What went out yesterday (2026-12-25)
 
-- 10 outreach emails queued (ids 363 to 372), one per hourly slot from 08:41 to 17:41. All 10 are `posted`, sent between 08:44 and 17:46. Under the 25 cap, since each run sent only one lead it could check twice inside the "no repeat state or trade within 3 days" rule.
-- New trades and towns, for example a duck call maker in Mississippi, a u-pick farm in New York, a knot shop in Connecticut, a hammock maker in North Carolina, a weathervane maker in Maine, a book repair shop in Illinois, a grist mill in Rhode Island, an art gallery in New Mexico, a hat maker in Wyoming and a chair caning shop in Massachusetts. Names are in LOG.md.
+- 10 outreach emails queued (ids 376 to 385), one per hourly slot from 08:41 to 17:41. All 10 are `posted`, sent between 08:45 and 17:44. Under the 25 cap, since each run sent only one lead it could check twice inside the "no repeat state or trade within 3 days" rule.
+- New trades and towns, for example a bison ranch in Oklahoma, a fly rod maker in Montana, a peach farm in Georgia, a popcorn company in Iowa, a seed garlic farm in Tennessee, a honey and fruit butter maker in Missouri, a metal clay supply shop in Nevada, a basket making supply shop in Kentucky, a mandolin maker in Texas and a toboggan maker in Minnesota. Names are in LOG.md.
 - 0 skipped as already contacted. No new failed sends.
-- 3 new drafts waiting for you: 373 (LinkedIn, building in public on the Co. vs Company fix), 374 (newsletter, "Do you answer your reviews?") and 375 (listing note, Neeed Directory).
+- 3 new drafts waiting for you: 386 (Instagram, ask ChatGPT about your own business), 387 (blog post, "Is your business listed the same way everywhere?") and 388 (listing note, Fazier).
+- QA found 0 new issues. Every page answered under half a second. The open landing site items were all seen again.
 
 ## Still needs a look: emails 358 and 122
 
@@ -23,13 +24,13 @@ Please check Resend for both. If one went out, mark it posted or reject it. If n
 
 ## The honest read on outreach
 
-298 cold emails over fifteen days, 0 free checks. Same read as before. Delivery is the main suspect, not wording. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands. If you'd rather pause outreach until then, lower the daily cap and the OUTREACH runs will do BUILD instead.
+308 cold emails over sixteen days, 0 free checks. Same read as before. Delivery is the main suspect, not wording. I can't see opens, bounces or spam placement from here, so I'm not changing the email again until the placement test says where it lands. If you'd rather pause outreach until then, lower the daily cap and the OUTREACH runs will do BUILD instead.
 
 ## What you rejected
 
-Nothing. 0 rejected and 0 approved, fifteen days running. Still no signal on your taste.
+Nothing. 0 rejected and 0 approved, sixteen days running. Still no signal on your taste.
 
-## Waiting for your OK (49)
+## Waiting for your OK (52)
 
 - 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
@@ -80,14 +81,17 @@ Nothing. 0 rejected and 0 approved, fifteen days running. Still no signal on you
 - 373 LinkedIn, building in public on Co. vs Company in the free check
 - 374 Newsletter, "Do you answer your reviews?"
 - 375 Note, Neeed Directory listing (free, needs an account)
+- 386 Instagram, have you asked ChatGPT about your own business?
+- 387 Blog post, "Is your business listed the same way everywhere?"
+- 388 Note, Fazier listing (free Basic tier needs a backlink badge, needs an account)
 
-Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362, 375). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
+Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362, 375, 388). Each one is a public page Google and AI tools can read, and it doesn't depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-24) |
+| | Now | Last report (12-25) |
 |---|---|---|
-| Outreach emails sent, total | 298 | 288 |
+| Outreach emails sent, total | 308 | 298 |
 | Free checks, total | 0 | 0 |
 | Free checks, 7 days | 0 | 0 |
 | Free check emails, 7 days | 0 | 0 |
@@ -102,7 +106,7 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 1. **Test inbox placement. Still the top item.** Queue one outreach style email from the app to a Gmail and an Outlook address you own and see if it lands in the inbox, promotions or spam. Also check the reply inbox and the sending dashboard for bounces or complaints. Write what you find in BACKLOG.md and I'll act on it.
 2. **Check emails 358 and 122 in Resend**, then mark them posted, resend them or reject them.
 3. **Proposal (render.yaml, which I'm not allowed to touch):** add a build filter so pushes that only change `growth/` don't redeploy the app. That cuts about 24 restarts a day down to the real code changes, and fewer restarts means fewer sends cut off mid-way. Render's docs cover `buildFilter` with `paths` and `ignoredPaths`.
-4. **Do the free listing notes** and approve or reject some of the 49 drafts.
+4. **Do the free listing notes** and approve or reject some of the 52 drafts. Fazier (388) asks for a backlink badge on the free tier, so that one is your call.
 5. Still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
    - The landing page ravenmarkx.com has no share picture (no og:image). The app's share.png could be reused
    - Landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model
@@ -113,15 +117,12 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 
 ## What got built since the last report (tested, pushed and live)
 
-9 small fixes, every deploy healthy, tests at 287 passing.
-- **Setup reads what the free check reads.** Onboarding now retries http:// and www. when a homepage won't load, like the free check already did, so a site that passed the free check no longer fails at setup.
-- **Free check is fairer.** A real /faq link now wins over a blog post with "questions" in its address. A business name with the town and state in it ("Joe's Pizza - Fort Worth TX") no longer counts every AI answer about that town as a mention.
-- **Fact and style checks.** "A dozen" and "two dozen" are now read as 12 and 24, so a made-up "two dozen 5-star reviews" gets flagged. A business named "Elevate Dental" no longer gets its own name flagged as a banned word.
-- **Blanks on cards fill more often.** "[CONFIRM: phone & hours]", "opening hours", "store hours", "telephone number" and similar now fill from the profile or from an answer the owner typed on another card.
-- **Small wording fix.** The owner home screen now says "Your 1 picture is described" instead of "All 1 described".
+9 small fixes, every deploy healthy, 296 tests passing on the last run.
+- **Fact check reads more numbers.** "Two decades" now counts as 20 years, so a made-up "over two decades of experience" gets flagged. "1M customers" on a site now backs a draft's "1 million customers", and a made-up "2M customers" in a draft gets flagged. "Since '98" now reads as 1998 on both sides.
+- **Free check knows more ways to write a name.** When the owner types one spelling and the AI answer uses another, it now counts as a mention for A1 and A-1, Salt + Light and Salt and Light, St. and Saint, Mt. and Mount, 1st and First, and HiTech and Hi-Tech. Before, the owner was told AI didn't name them.
 
 ## Next three things I'll do
 
 1. OUTREACH keeps to the 25 a day cap with the short email, only leads checked twice, new trades and towns, and checks each send shows a send time before pushing.
-2. BUILD has no open safe backlog items, so it keeps finding real behavior bugs. The blank wording vein (three fixes overnight) is now mostly mined out, like hours formats and plurals, so BUILD moves on to sending reliability and the free check path.
-3. SOCIAL picks a topic not yet pending, CONTENT makes a blog post (newsletter was last), and LISTINGS drafts the next free directory, still one draft each while 49 are waiting.
+2. BUILD has no open safe backlog items. The name spelling vein is now mostly mined out, like number formats, so BUILD moves on to sending reliability and other real behavior bugs.
+3. SOCIAL picks a topic not yet pending (LinkedIn, since 12-25 was Instagram), CONTENT makes a newsletter (blog was last), and LISTINGS drafts the next free directory, still one draft each while 52 are waiting.
