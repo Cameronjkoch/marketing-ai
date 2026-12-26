@@ -1944,6 +1944,21 @@ def test_ordinal_digits_match_their_words():
                               "11st Choice Roofing", [])
 
 
+def test_hitech_matches_hi_tech():
+    # "HiTech Auto Repair" typed by the owner used to read as not named when AI wrote "Hi-Tech Auto Repair"
+    # (and the other way round), because the dash split the word in two.
+    for name, answer in [("HiTech Auto Repair", "Hi-Tech Auto Repair fixed my car."),
+                         ("Hi-Tech Auto Repair", "Try HiTech Auto Repair."),
+                         ("Hi Tech Auto Repair", "HI-TECH AUTO REPAIR is near."),
+                         ("Hi-Tech Auto Repair", "Hi Tech Auto Repair is near.")]:
+        assert geo._mentioned(Brand("x", {"name": name, "website": ""}), answer, []), (name, answer)
+    # A different word is still a different business.
+    assert not geo._mentioned(Brand("x", {"name": "HiTech Auto Repair", "website": ""}),
+                              "High Tech Auto Repair is near.", [])
+    assert not geo._mentioned(Brand("x", {"name": "Hi-Tech Auto Repair", "website": ""}),
+                              "Tech Auto Repair is near.", [])
+
+
 def test_mention_found_with_and_for_plus_sign():
     """"Salt + Light Studio" (or "Salt+Light Studio") typed in the form never matched an AI answer
     naming "Salt and Light Studio", so the owner was told AI didn't name them. "&" already worked."""

@@ -88,6 +88,10 @@ def _norm(s: str) -> str:
     # an owner who typed one form was told AI didn't name them when the answer used the other. Whole words
     # only, so "21st" and "11th" stay as written.
     s = re.sub(r"\b(?:1st|2nd|3rd|[4-9]th|10th)\b", lambda m: _ORDINALS[m.group(0)], s)
+    # "Hi-Tech", "Hi Tech" and "HiTech" are one word, so "HiTech Auto Repair" and "Hi-Tech Auto Repair"
+    # match. Before, the dash split it into "hi tech", so an owner who typed one form was told AI didn't
+    # name them when the answer used the other. Whole words only, so "High Tech" stays as written.
+    s = re.sub(r"\bhi tech\b", "hitech", s)
     # "St." and "Mt." are read as "Saint" and "Mount", so "St. Mary Animal Clinic" and "Saint Mary Animal
     # Clinic" (or "Mt. Vernon Dental" and "Mount Vernon Dental") match. Before, an owner who typed one form
     # was told AI didn't name them when the answer used the other. Whole words only, on both sides.
