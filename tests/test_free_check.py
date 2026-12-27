@@ -94,6 +94,21 @@ def test_questions_drop_we_are_without_an_article():
     assert free_check.questions("Denver", "Weavers")[0] == "What are the best weavers in Denver?"  # not "we"
 
 
+def test_questions_drop_our_my_and_we_sell_before_the_business_type():
+    # Before, "Our bakery" asked AI "Can you recommend a good our bakery near Reno?" and "We sell candles"
+    # asked "What are the best we sell candles in Reno?".
+    assert free_check.questions("Reno", "Our bakery")[1] == "Can you recommend a good bakery near Reno?"
+    assert free_check.questions("Reno", "my dental practice.")[0] == "What's the best dental practice in Reno?"
+    assert free_check.questions("Reno", "We run our family bakery")[0] == "What's the best family bakery in Reno?"
+    assert free_check.questions("Reno", "We sell candles")[0] == "What are the best candles in Reno?"
+    assert free_check.questions("", "We do roofing")[0] == "What's the best roofing service?"
+    assert free_check.questions("Reno", "I provide tutoring")[1] == "Can you recommend a good tutoring service near Reno?"
+    # Words that only start like them are kept
+    assert free_check.questions("Reno", "Mystery shopping")[0] == "What's the best mystery shopping in Reno?"
+    assert free_check.questions("Reno", "Doors and windows")[0] == "What are the best doors and windows in Reno?"
+    assert free_check.questions("Reno", "Our")[0] == "What's the best our in Reno?"  # nothing left, keep as typed
+
+
 def test_questions_read_right_for_a_plural_business_type():
     # Before, "Plumbers" asked "Can you recommend a good plumbers near Denver?" and "Which plumbers ... has"
     assert free_check.questions("Denver", "Plumbers") == [
