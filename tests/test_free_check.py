@@ -1976,3 +1976,27 @@ def test_mention_found_with_and_for_plus_sign():
     assert "C and and Academy" not in Brand("x", {"name": "C++ Academy", "website": ""}).names()
     assert not hit("Salt + Light Studio", "Light Studio is good.")
     assert not hit("Salt + Light Studio", "Salt and Pepper Studio is good.")
+
+
+def test_mention_found_with_word_hyphen_joined_or_not():
+    """An owner who typed "Tri-County Roofing" was told AI did not name them when the answer wrote
+    "TriCounty Roofing", and the other way round, because the hyphen split the word in two."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer, urls=()):
+        return geo._mentioned(Brand("x", {"name": name, "website": "", "city": "Waco"}), answer, list(urls))
+
+    assert hit("Tri-County Roofing", "We like TriCounty Roofing in Waco.")
+    assert hit("TriCounty Roofing", "We like Tri-County Roofing in Waco.")
+    assert hit("Re-Bath Waco", "ReBath Waco redid our tub.")
+    assert hit("Tri\u2010County Roofing", "Tricounty Roofing is good.")  # the Unicode hyphen too
+    # As before, a hyphen and a space still match
+    assert hit("Tri-County Roofing", "Try Tri County Roofing.")
+    assert hit("Tri County Roofing", "Try Tri-County Roofing.")
+    # A spaced dash is not a word hyphen, and other businesses still don't match
+    assert not hit("Tri-County Roofing", "Try Bi-County Roofing.")
+    assert not hit("TriCounty Roofing", "Try Tri - County Plumbing.")
+    # "A-1" still reads as one word, and "A-2" still differs
+    assert hit("A1 Plumbing", "A-1 Plumbing came fast.")
+    assert not hit("A1 Plumbing", "A-2 Plumbing came fast.")

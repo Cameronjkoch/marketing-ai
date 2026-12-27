@@ -98,10 +98,20 @@ def _norm(s: str) -> str:
     return re.sub(r"\b(st|mt)\b", lambda m: {"st": "saint", "mt": "mount"}[m.group(1)], s)
 
 
+# A hyphen between two letters ("Tri-County", "Re-Bath"). AI answers often write the word joined ("TriCounty").
+_WORD_HYPHEN = re.compile(r"(?<=[^\W\d_])[-\u2010](?=[^\W\d_])")
+
+
 def _mentioned(brand: Brand, text: str, urls: list[str]) -> bool:
-    hay = f" {_norm(text + ' ' + ' '.join(urls))} "
+    raw = text + ' ' + ' '.join(urls)
+    # Each side is read as written and with word hyphens joined, so "Tri-County Roofing" and "TriCounty
+    # Roofing" match both ways. Before, the hyphen split it into "tri county", so an owner who typed one
+    # form was told AI didn't name them when the answer used the other. "Tri County" with a space is
+    # left as written, the same as "High Tech".
+    hays = {f" {_norm(raw)} ", f" {_norm(_WORD_HYPHEN.sub('', raw))} "}
     # Whole words only, so "N.A.I.L." (normalized "n a i l") can't match inside "can a i lead".
-    return any(_norm(n) and f" {_norm(n)} " in hay for n in brand.names())
+    keys = {k for n in brand.names() for k in (_norm(n), _norm(_WORD_HYPHEN.sub("", n))) if k}
+    return any(f" {k} " in hay for k in keys for hay in hays)
 
 
 def ask_assistants(brand: Brand) -> list[dict]:
