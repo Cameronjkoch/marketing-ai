@@ -440,3 +440,15 @@ def test_a_million_and_half_a_million_are_read():
     # Figures of speech are not claims.
     assert unsupported_numbers("Thanks a million for reading", facts) == []
     assert unsupported_numbers("One in a million service", facts) == []
+
+
+def test_glued_size_reads_both_numbers():
+    # "5x7" on the site backs a draft's "5 x 7", and the other way round. Before, the 7 after a glued x
+    # was never read, so the right size was flagged and a made-up "9x12" was checked for the 9 only.
+    assert unsupported_numbers("We print 5 x 7 and 8 x 10 prints.", "We do 5x7 prints and 8X10 frames.") == []
+    assert unsupported_numbers("We do 5x7 prints and 4×6 cards.", "We print 5 x 7 prints and 4 x 6 cards.") == []
+    assert unsupported_numbers("We do 9x12 prints.", "We print 5 x 7 prints.") == ["9", "12"]
+    assert unsupported_numbers("We do 5x12 prints.", "We print 5 x 7 prints.") == ["12"]
+    # A lone multiplier and a phone extension are read as before.
+    assert unsupported_numbers("Get 10x more calls.", "hello") == ["10"]
+    assert unsupported_numbers("Call 817-555-1234 x12.", "Phone 817-555-1234 ext. 12") == []

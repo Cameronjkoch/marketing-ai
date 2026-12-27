@@ -104,6 +104,9 @@ SHORT_YEAR_RE = re.compile(
 )
 
 
+GLUED_BY_RE = re.compile(r"(?<=\d)[x×](?=\d)", re.IGNORECASE)
+
+
 def _full_year(yy: str) -> str:
     """"1998" for "98" and "2005" for "05". A two-digit year after this year's is read as last century."""
     y = int(yy)
@@ -252,6 +255,11 @@ def _numbers(text: str) -> list[tuple[str, str]]:
         out.append((m.group(0)[m.group(0).find(yy) - 1:].strip(), _full_year(yy)))
         return m.group(0)[:m.group(0).find(yy) - 1] + " "
     rest = SHORT_YEAR_RE.sub(short_year, rest)
+    # A size written with a glued x between two numbers ("5x7 prints", "8X10", "4×6") reads both numbers,
+    # the same as "5 x 7". Before, the number after the x was never read (no word break before it), so a
+    # draft's right "5 x 7 prints" got a false "numbers not in the facts: 7" when the site said "5x7", and a
+    # draft's made-up "9x12" was checked for the 9 only.
+    rest = GLUED_BY_RE.sub(" x ", rest)
     return out + [(m, _norm_number(m)) for m in NUMBER_RE.findall(rest)]
 
 
