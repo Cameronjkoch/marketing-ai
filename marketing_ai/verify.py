@@ -498,9 +498,16 @@ def _short_scale_numbers(text: str) -> set[str]:
     return {_norm_number(m.group(1) + m.group(2).lower()) for m in SHORT_SCALE_RE.finditer(text)}
 
 
+# A site's "half off" or "half price" is 50 off. Before, a site saying "Half off appetizers on Tuesdays" didn't
+# back a draft's right "50% off appetizers", so the owner's own deal got a false "numbers not in the facts"
+# warning. Read on the facts side only, since a draft's "half" ("half an hour", "half the time") is often no deal.
+HALF_OFF_RE = re.compile(r"\bhalf[\s-]+(?:off|price[sd]?)\b", re.IGNORECASE)
+
+
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
     known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text) | _short_scale_numbers(facts_text) \
-        | {CLOCK_WORDS[w.lower()] for w in CLOCK_WORD_RE.findall(facts_text)}
+        | {CLOCK_WORDS[w.lower()] for w in CLOCK_WORD_RE.findall(facts_text)} \
+        | ({"50"} if HALF_OFF_RE.search(facts_text) else set())
     found, flagged = [], set()
     for m, n in _numbers(text):
         ok = _time_ok(n, known) if n.startswith("t") else (n in known or n in HARMLESS)

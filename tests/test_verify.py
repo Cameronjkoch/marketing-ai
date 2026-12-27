@@ -468,3 +468,15 @@ def test_whole_number_with_a_half_or_quarter_is_read_as_one_number():
     assert unsupported_numbers("Open 24/7", "We are open 24/7") == []
     assert unsupported_numbers("Sale ends 12/25", "hello") == ["12", "25"]
     assert unsupported_numbers("Over 30 years", "30 years in business") == []
+
+
+def test_site_half_off_backs_draft_fifty_percent():
+    # Before, a site's "Half off appetizers" didn't back a draft's right "50% off", a false warning.
+    for site in ("Half off appetizers on Tuesdays.", "Half-price wings every Monday.", "All shirts half priced.",
+                 "HALF PRICE oil changes."):
+        assert unsupported_numbers("Get 50% off this week.", site) == [], site
+        assert unsupported_numbers("Save 50 percent this week.", site) == [], site
+    # Other numbers are still checked, and a site's plain "half" ("half an hour") backs nothing.
+    assert unsupported_numbers("Get 60% off this week.", "Half off appetizers.") == ["60%"]
+    assert unsupported_numbers("Get 50% off this week.", "Ready in half an hour.") == ["50%"]
+    assert unsupported_numbers("Get 50% off this week.", "Our other half runs the office.") == ["50%"]
