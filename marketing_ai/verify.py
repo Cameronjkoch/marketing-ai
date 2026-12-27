@@ -34,6 +34,11 @@ SCALES = {"k": 10**3, "m": 10**6, "mm": 10**6, "b": 10**9, "bn": 10**9,
           "thousand": 10**3, "million": 10**6, "billion": 10**9}
 # US phone numbers in any common spelling: 817-555-1234, (817) 555-1234, 817.555.1234, 817 555 1234.
 PHONE_RE = re.compile(r"(?<![\d.\-])(?:\+?\b1[\s.\-]?)?\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b(?![.\-]\d)")
+# A phone extension right after the number ("x12", "x 12", "ext. 12", "Ext12", "extension 12") is read as its
+# number. Before, a site's "817-555-1234 x12" left the 12 unread (x12 has no word break before the digits), so a
+# draft's right "ext. 12" got a false "numbers not in the facts" warning, and a draft's made-up "x12" passed.
+PHONE_EXT_RE = re.compile(r"(?P<phone>" + PHONE_RE.pattern + r")(?:\s*,?\s*(?P<ext>(?:x|ext\.?|extension)\s?(?P<extnum>\d{1,6}))\b)?",
+                          re.IGNORECASE)
 # Clock times: 8am, 8 a.m., 8:00 AM, 8:30pm, and bare 8:00 or 18:00.
 TIME_RE = re.compile(
     r"(?<![\d:.,$])\b(\d{1,2})(?::([0-5]\d))?\s?([ap])\.?\s?m\b\.?"
@@ -194,8 +199,14 @@ def _numbers(text: str) -> list[tuple[str, str]]:
     """(as written, normalized) for each number. A phone number counts as one number, its
     digits, so the site's 817.555.1234 and a draft's (817) 555-1234 match. Before, the parts
     were checked one by one and the owner's own phone was flagged as numbers not in the facts."""
-    out = [(m.group(0).strip(), re.sub(r"\D", "", m.group(0))[-10:]) for m in PHONE_RE.finditer(text)]
-    rest = PHONE_RE.sub(" ", text)
+    out = []
+
+    def phone(m: re.Match) -> str:
+        out.append((m.group("phone").strip(), re.sub(r"\D", "", m.group("phone"))[-10:]))
+        if m.group("ext"):
+            out.append((m.group("ext"), _norm_number(m.group("extnum"))))
+        return " "
+    rest = PHONE_EXT_RE.sub(phone, text)
 
     def short_range(m: re.Match) -> str:
         # "8am-5pm" with am or pm on both ends is left to TIME_RE, which reports each time on its own.

@@ -33,6 +33,20 @@ def test_phone_with_country_code_matches():
     assert unsupported_numbers("Call 817-555-1234", "Phone: +1 817 555 1234") == []
 
 
+def test_phone_extension_read_in_any_spelling():
+    # A site's "x12" backs a draft's "ext. 12", and the other way round.
+    assert unsupported_numbers("Call (817) 555-1234 ext. 12", "Phone: 817-555-1234 x12") == []
+    assert unsupported_numbers("Call 817-555-1234 x12", "Phone: 817-555-1234 ext. 12") == []
+    assert unsupported_numbers("Call 817-555-1234, Ext 12", "(817) 555-1234 extension 12") == []
+    assert unsupported_numbers("Call 817-555-1234", "Phone: 817-555-1234 x12") == []
+
+
+def test_wrong_phone_extension_flagged():
+    assert unsupported_numbers("Call 817-555-1234 x14", "Phone: 817-555-1234 x12") == ["x14"]
+    assert unsupported_numbers("Call 817-555-1234 x12", "Phone: 817-555-1234") == ["x12"]
+    # Only right after a phone number, so a word starting with x or ext is left alone.
+    assert unsupported_numbers("Call 817-555-1234 extra early", "Phone: 817-555-1234") == []
+
 def test_clock_times_match_in_any_spelling():
     facts = "Hours: Mon-Sat 8am-6pm"
     assert unsupported_numbers("Open 8 a.m. to 6 p.m. Saturdays", facts) == []
