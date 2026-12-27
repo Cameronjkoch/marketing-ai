@@ -105,6 +105,13 @@ SHORT_YEAR_RE = re.compile(
 
 
 GLUED_BY_RE = re.compile(r"(?<=\d)[x×](?=\d)", re.IGNORECASE)
+# A whole number with a half or a quarter ("4½ stars", "3 ½ hours", "3 1/2 hours", "2¾ inches", "1 1/4 miles") is
+# read as one decimal number, 4.5, 3.5, 2.75 and 1.25, on both sides. Before, "4½" wasn't read at all (the ½ glued
+# on hid the 4), so a made-up "Rated 4½ stars" passed with no warning, and a site's "3 1/2 hours" was read as 3, 1
+# and 2, so it didn't back a draft's "3.5 hours". Only halves and quarters after a whole number count, so "24/7"
+# and dates like "12/25" are read as before.
+FRACTIONS = {"½": "0.5", "¼": "0.25", "¾": "0.75", "1/2": "0.5", "1/4": "0.25", "3/4": "0.75"}
+MIXED_FRACTION_RE = re.compile(r"(?<![\d.,/$])\b(\d{1,4})(?:\s?([½¼¾])|\s(1/2|1/4|3/4))(?![\d/])")
 
 
 def _full_year(yy: str) -> str:
@@ -210,6 +217,12 @@ def _numbers(text: str) -> list[tuple[str, str]]:
             out.append((m.group("ext"), _norm_number(m.group("extnum"))))
         return " "
     rest = PHONE_EXT_RE.sub(phone, text)
+
+    def mixed_fraction(m: re.Match) -> str:
+        value = Decimal(m.group(1)) + Decimal(FRACTIONS[m.group(2) or m.group(3)])
+        out.append((m.group(0).strip(), _norm_number(str(value))))
+        return " "
+    rest = MIXED_FRACTION_RE.sub(mixed_fraction, rest)
 
     def short_range(m: re.Match) -> str:
         # "8am-5pm" with am or pm on both ends is left to TIME_RE, which reports each time on its own.

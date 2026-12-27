@@ -452,3 +452,19 @@ def test_glued_size_reads_both_numbers():
     # A lone multiplier and a phone extension are read as before.
     assert unsupported_numbers("Get 10x more calls.", "hello") == ["10"]
     assert unsupported_numbers("Call 817-555-1234 x12.", "Phone 817-555-1234 ext. 12") == []
+
+
+def test_whole_number_with_a_half_or_quarter_is_read_as_one_number():
+    # "4½" and "3 1/2" are read as 4.5 and 3.5 on both sides. Before, "4½" wasn't read at all, so a made-up
+    # "Rated 4½ stars" passed, and the site's "3 1/2 hours" didn't back a draft's "3.5 hours".
+    assert unsupported_numbers("Rated 4½ stars", "We fix roofs.") == ["4½"]
+    assert unsupported_numbers("Rated 4.5 stars", "Rated 4½ stars on our site") == []
+    assert unsupported_numbers("Rated 4½ stars", "Rated 4.5 stars") == []
+    assert unsupported_numbers("Classes run 3.5 hours", "Each class is 3 1/2 hours long") == []
+    assert unsupported_numbers("Classes run 3 ½ hours", "Each class is 3.5 hours long") == []
+    assert unsupported_numbers("Pipes up to 2¾ inches and trails of 1 1/4 miles", "2.75 inch pipe, 1.25 mile trail") == []
+    assert unsupported_numbers("Classes run 6 1/2 hours", "Each class is 3 1/2 hours long") == ["6 1/2"]
+    # Open 24/7, dates and other fractions read as before.
+    assert unsupported_numbers("Open 24/7", "We are open 24/7") == []
+    assert unsupported_numbers("Sale ends 12/25", "hello") == ["12", "25"]
+    assert unsupported_numbers("Over 30 years", "30 years in business") == []
