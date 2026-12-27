@@ -409,3 +409,20 @@ def test_short_year_with_apostrophe_is_read_as_the_full_year():
     # A quoted count is not a year.
     assert unsupported_numbers("'25 years' of service", "25 years of service") == []
     assert unsupported_numbers("'27 years' of service", "25 years of service") == ["27"]
+
+
+def test_a_million_and_half_a_million_are_read():
+    from marketing_ai.verify import unsupported_numbers
+    facts = "Joe's Plumbing serves Fort Worth. Call 817-555-0123."
+    # A made-up "a million" or "half a million" is flagged, the same as "a thousand".
+    assert unsupported_numbers("Over a million gallons pumped", facts) == ["million"]
+    assert unsupported_numbers("Half a million customers served", facts) == ["Half a million"]
+    assert unsupported_numbers("Over a billion views", facts) == ["billion"]
+    # The site backs it in words or digits, and the other way round.
+    assert unsupported_numbers("Over a million gallons", "Over 1,000,000 gallons pumped") == []
+    assert unsupported_numbers("Half a million served", "500,000 customers served") == []
+    assert unsupported_numbers("500,000 customers", "half a million customers") == []
+    assert unsupported_numbers("Two billion views", "2,000,000,000 views") == []
+    # Figures of speech are not claims.
+    assert unsupported_numbers("Thanks a million for reading", facts) == []
+    assert unsupported_numbers("One in a million service", facts) == []

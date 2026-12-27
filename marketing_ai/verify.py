@@ -248,7 +248,7 @@ _UNITS = "zero one two three four five six seven eight nine ten eleven twelve th
          "sixteen seventeen eighteen nineteen".split()
 _TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 WORD_NUMBERS = {w: i for i, w in enumerate(_UNITS)} | {w: 20 + 10 * i for i, w in enumerate(_TENS)} \
-    | {"hundred": 100, "thousand": 1000}
+    | {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9}
 # Ordinal words ("fourth generation", "our thirtieth year", "twenty-fifth anniversary") are read as their
 # number. Before, only "4th" in digits was read, so a made-up "sixth generation family business" passed
 # the number check with no warning, and a site's "third generation" didn't back a draft's "3rd generation".
@@ -261,8 +261,9 @@ WORD_NUMBER_RE = re.compile(r"\b(%s)(?:[\s-](%s))?\b" % ("|".join(_TENS), "|".jo
 # A run of number words with a scale word in it ("two hundred", "fifteen hundred", "two hundred and fifty",
 # "three thousand"). Before, "two hundred" was read as 2 and 100, never 200, so a site saying "Over two
 # hundred five-star reviews" didn't back a draft's "200 reviews" and the owner got a false warning.
-_SCALE_WORDS = {"hundred", "thousand", "million"}
-_NUM_WORD = r"(?:%s|hundred|thousand|million)" % "|".join(_TENS + _UNITS)
+_SCALE_WORDS = {"hundred", "thousand", "million", "billion"}
+_NUM_WORD = r"(?:%s|hundred|thousand|million|billion)" % "|".join(_TENS + _UNITS)
+_BIG = {"thousand": 10**3, "million": 10**6, "billion": 10**9}
 NUMBER_RUN_RE = re.compile(r"\b%s(?:(?:[\s-]+|\s+and\s+)%s)+\b" % (_NUM_WORD, _NUM_WORD), re.IGNORECASE)
 
 
@@ -277,8 +278,8 @@ def _run_values(run: str) -> set[int]:
         if w == "hundred":
             current = (current or 1) * 100
             out.add(total + current)
-        elif w in ("thousand", "million"):
-            total += (current or 1) * (1000 if w == "thousand" else 10**6)
+        elif w in _BIG:
+            total += (current or 1) * _BIG[w]
             current = 0
             out.add(total)
         else:
@@ -294,12 +295,25 @@ def _run_total(run: str) -> int:
             continue
         if w == "hundred":
             current = (current or 1) * 100
-        elif w in ("thousand", "million"):
-            total += (current or 1) * (1000 if w == "thousand" else 10**6)
+        elif w in _BIG:
+            total += (current or 1) * _BIG[w]
             current = 0
         else:
             current += WORD_NUMBERS[w]
     return total + current
+
+
+# "half a million" and "half a billion" are read as 500000 and 500000000, on both sides. And "a million" or
+# "a billion" on its own is read as 1000000 or 1000000000. Before, "million" and "billion" were only read after
+# another number ("two million"), so a made-up "Over a million gallons pumped" or "Half a million customers
+# served" passed the number check with no warning, while "Over a thousand jobs" was flagged.
+HALF_SCALE_RE = re.compile(r"\bhalf[\s-]+a[\s-]+(million|billion)\b", re.IGNORECASE)
+IDIOM_RE = re.compile(r"\b(?:thanks|thank\s+you)\s+a\s+(?:million|billion)\b|\bone\s+in\s+a\s+(?:million|billion)\b",
+                      re.IGNORECASE)
+
+
+def _half_scales(text: str) -> list[tuple[str, str]]:
+    return [(m.group(0), str(_BIG[m.group(1).lower()] // 2)) for m in HALF_SCALE_RE.finditer(text)]
 
 
 def _draft_word_numbers(text: str) -> list[tuple[str, str]]:
@@ -310,7 +324,9 @@ def _draft_word_numbers(text: str) -> list[tuple[str, str]]:
     # A scale word after digits ("2 thousand", "$1.5 million") belongs to that number, read with the digits.
     text = re.sub(r"(?<=\d)(\s?)(hundred|thousand|million|billion)\b",
                   lambda m: m.group(1) + " " * len(m.group(2)), text, flags=re.IGNORECASE)
-    out, taken = [], []
+    # "thanks a million" and "one in a million" are figures of speech, not claims.
+    text = IDIOM_RE.sub(lambda m: " " * len(m.group(0)), text)
+    out, taken = _half_scales(text), [m.span() for m in HALF_SCALE_RE.finditer(text)]
     for m in NUMBER_RUN_RE.finditer(text):
         if set(re.findall(r"[a-z]+", m.group(0).lower())) & _SCALE_WORDS:
             out.append((m.group(0), str(_run_total(m.group(0)))))
@@ -427,7 +443,7 @@ def _word_numbers(text: str) -> set[str]:
         words = set(re.findall(r"[a-z]+", m.group(0).lower()))
         if words & _SCALE_WORDS:
             out |= {str(v) for v in _run_values(m.group(0))}
-    return out | {n for _, n in _dozens(text) + _decades(text) + _centuries(text)}
+    return out | {n for _, n in _dozens(text) + _decades(text) + _centuries(text) + _half_scales(text)}
 
 
 # "noon" and "midnight" in the facts back a draft's 12pm and 12am. Before, a site saying "Saturday 9am
