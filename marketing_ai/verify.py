@@ -296,7 +296,12 @@ WORD_NUMBER_RE = re.compile(r"\b(%s)(?:[\s-](%s))?\b" % ("|".join(_TENS), "|".jo
 _SCALE_WORDS = {"hundred", "thousand", "million", "billion"}
 _NUM_WORD = r"(?:%s|hundred|thousand|million|billion)" % "|".join(_TENS + _UNITS)
 _BIG = {"thousand": 10**3, "million": 10**6, "billion": 10**9}
-NUMBER_RUN_RE = re.compile(r"\b%s(?:(?:[\s-]+|\s+and\s+)%s)+\b" % (_NUM_WORD, _NUM_WORD), re.IGNORECASE)
+# A number word glued to "star" ("five-star", "five star") is a rating, not the end of the run. Before, a draft's
+# "Over two hundred five-star reviews" was read as 205, so it got a false "numbers not in the facts" warning
+# even when the site said "200 five-star reviews", and a made-up "three hundred five-star reviews" was checked
+# as 305 instead of 300.
+NUMBER_RUN_RE = re.compile(r"\b%s(?:(?:[\s-]+|\s+and\s+)%s(?![\s-]?stars?\b))+\b" % (_NUM_WORD, _NUM_WORD),
+                           re.IGNORECASE)
 
 
 def _run_values(run: str) -> set[int]:

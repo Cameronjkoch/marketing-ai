@@ -258,6 +258,18 @@ def test_spelled_out_hundreds_and_thousands_back_digits():
     assert unsupported_numbers("2,000 customers", "three thousand customers") == ["2,000"]
 
 
+def test_spelled_out_count_before_five_star_is_not_read_as_one_number():
+    # "two hundred five-star reviews" is 200 reviews rated five stars, not 205.
+    assert unsupported_numbers("Over two hundred five-star reviews", "Over 200 five-star reviews") == []
+    assert unsupported_numbers("Two hundred five star reviews", "200 five star reviews on Google") == []
+    assert unsupported_numbers("Over 200 five-star reviews", "Over two hundred five-star reviews") == []
+    # A made-up count is still caught, by its real value.
+    assert unsupported_numbers("Three hundred five-star reviews", "200 five-star reviews") == ["Three hundred"]
+    # A real 205 written out is still read as 205.
+    assert unsupported_numbers("two hundred five jobs done", "205 jobs done") == []
+    assert unsupported_numbers("two hundred five jobs done", "200 jobs done") == ["two hundred five"]
+
+
 def test_short_am_pm_hours_range_is_read_as_times():
     # Small business sites often shorten hours to "M-F 8a-5p" or "Sat 9:30a - 2p". Before, "8a" and
     # "5p" were read as the plain numbers 8 and 5, so the owner's own hours in a draft ("8am-5pm")
