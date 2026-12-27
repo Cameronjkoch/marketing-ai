@@ -376,6 +376,42 @@ def _decades(text: str) -> list[tuple[str, str]]:
         out.append((m.group(0).strip(), str(value)))
     return out
 
+# "half a century", "a quarter century" (also "quarter-century" and "a quarter of a century"), "over a century" and
+# "two centuries" are read as 50, 25, 100 and 200 years, on both sides. Before, "century" wasn't read at all, so a
+# made-up "Over half a century of service" or "Serving Denver for over a century" passed the number check with no
+# warning, and a site's "half a century in business" didn't back a draft's "50 years". A lone "a century" counts
+# only after over, more than, nearly, almost, about or for, so "the past century" or "the 19th century" are left
+# alone to avoid false warnings.
+CENTURY_RE = re.compile(
+    r"\b(?:(half)\s+a|(?:a\s+)?(quarter)(?:\s+of\s+a|[\s-])|(?:over|more\s+than|nearly|almost|about|for)\s+(a)"
+    r"|(\d{1,2}|[a-z]+)[\s-]+(?=centuries))\s*(?:century|centuries)\b",
+    re.IGNORECASE)
+
+
+def _centuries(text: str) -> list[tuple[str, str]]:
+    """(as written, value) for each century: ("half a century", "50"), ("a quarter century", "25"),
+    ("over a century", "100"), ("two centuries", "200")."""
+    out = []
+    for m in CENTURY_RE.finditer(text):
+        if m.group(1):
+            value, said = 50, m.group(0)
+        elif m.group(2):
+            value, said = 25, m.group(0)
+        elif m.group(3):
+            value, said = 100, m.group(0)[m.start(3) - m.start():]
+        else:
+            count = m.group(4).lower()
+            if count.isdigit():
+                value = int(count) * 100
+            elif count in WORD_NUMBERS and 2 <= WORD_NUMBERS[count] < 20:
+                value = WORD_NUMBERS[count] * 100
+            else:
+                continue  # "many centuries", "several centuries": no set number
+            said = m.group(0)
+        out.append((said.strip(), str(value)))
+    return out
+
+
 def _word_numbers(text: str) -> set[str]:
     """Numbers the facts spell out ("seven days a week", "twenty-five years", "a hundred jobs"), as
     digits. Before, only digits were read, so a site saying "Open seven days a week" didn't back a
@@ -391,7 +427,7 @@ def _word_numbers(text: str) -> set[str]:
         words = set(re.findall(r"[a-z]+", m.group(0).lower()))
         if words & _SCALE_WORDS:
             out |= {str(v) for v in _run_values(m.group(0))}
-    return out | {n for _, n in _dozens(text) + _decades(text)}
+    return out | {n for _, n in _dozens(text) + _decades(text) + _centuries(text)}
 
 
 # "noon" and "midnight" in the facts back a draft's 12pm and 12am. Before, a site saying "Saturday 9am
@@ -426,7 +462,7 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
     # Numbers the draft spells out are checked too. One already flagged in digits ("7 days, seven
     # days a week") is listed once.
     short = [(m.group(0), _norm_number(m.group(1) + m.group(2).lower())) for m in SHORT_SCALE_RE.finditer(text)]
-    for m, n in _draft_word_numbers(text) + _dozens(text) + _decades(text) + short:
+    for m, n in _draft_word_numbers(text) + _dozens(text) + _decades(text) + _centuries(text) + short:
         if n not in known and n not in HARMLESS and n not in flagged:
             found.append(m)
             flagged.add(n)

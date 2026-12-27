@@ -353,6 +353,24 @@ def test_counted_decades_are_read_as_years():
         assert unsupported_numbers(text, facts) == []
 
 
+def test_centuries_are_read_as_years():
+    facts = "We fix roofs in Fort Worth. Open Mon-Fri 8am-5pm."
+    # A made-up century claim is flagged. Before, "century" wasn't read and it passed with no warning.
+    assert unsupported_numbers("Over half a century of service", facts) == ["half a century"]
+    assert unsupported_numbers("A quarter century of fixing roofs", facts) == ["A quarter century"]
+    assert unsupported_numbers("a quarter of a century", facts) == ["a quarter of a century"]
+    assert unsupported_numbers("Serving Fort Worth for over a century", facts) == ["a century"]
+    assert unsupported_numbers("Two centuries of craft", facts) == ["Two centuries"]
+    # The site's centuries back the same years in digits or words, and the other way.
+    assert unsupported_numbers("50 years in business", "Half a century in business") == []
+    assert unsupported_numbers("fifty years of roofs", "half a century of roofs") == []
+    assert unsupported_numbers("25 years", "a quarter-century in business") == []
+    assert unsupported_numbers("over a century", "100 years of service") == []
+    # No set number, or a stretch of time rather than a claim, is left alone.
+    for text in ("for centuries", "many centuries", "over the past century", "a century ago"):
+        assert unsupported_numbers(text, facts) == []
+
+
 def test_site_short_millions_back_a_drafts_spelled_out_amount():
     """Before, the site's "1M+ customers" was read as a bare 1, so a right "1 million customers"
     was flagged. A capital M or B after a number on the facts side now counts as millions or billions."""
