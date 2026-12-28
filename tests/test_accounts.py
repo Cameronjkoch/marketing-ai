@@ -1141,3 +1141,15 @@ def test_drafts_page_schedule_refuses_a_time_already_gone(env):
                   follow_redirects=True).get_data(as_text=True)
     assert "Scheduled for Wed Jan 2 at 9:00 AM." in page
     assert store.get(did)["scheduled_for"] == "2030-01-02T09:00"
+
+
+def test_slugify_keeps_accented_letters_and_drops_apostrophes():
+    from marketing_ai import onboard
+    assert onboard.slugify("Café Olé") == "cafe-ole"
+    assert onboard.slugify("Crème Brûlée Bakery") == "creme-brulee-bakery"
+    assert onboard.slugify("Señor Taco") == "senor-taco"
+    assert onboard.slugify("Zoë\u2019s Kitchen") == "zoes-kitchen"
+    assert onboard.slugify("Joe's Pizza & Subs") == "joes-pizza-subs"
+    assert onboard.slugify("Smith & Sons Plumbing") == "smith-sons-plumbing"
+    long = onboard.slugify("A" * 39 + " B")
+    assert len(long) <= 40 and not long.endswith("-")

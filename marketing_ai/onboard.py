@@ -9,6 +9,7 @@ quote ourselves. A fact whose quote isn't on the page is not used. It goes on
 the "ask the client" list instead.
 """
 import re
+import unicodedata
 from datetime import date
 
 from . import brand as brands
@@ -119,7 +120,13 @@ def _verify(items: list[dict], pages: dict[str, str]) -> tuple[list[dict], list[
 
 
 def slugify(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40]
+    """Folder name for a business. Accented letters keep their plain letter and apostrophes are dropped,
+    so "Café Olé" is "cafe-ole" and "Zoë’s Kitchen" is "zoes-kitchen". Before, they were cut out
+    ("caf-ol", "zo-s-kitchen")."""
+    s = unicodedata.normalize("NFKD", name.lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = re.sub(r"['\u2019\u2018\u02bc]", "", s)
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:40].strip("-")
 
 
 def unique_slug(slug: str) -> str:
