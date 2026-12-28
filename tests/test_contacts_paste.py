@@ -59,3 +59,16 @@ def test_address_copied_from_a_mailto_link_is_cleaned():
     assert got == {"pat@x.com": "Pat", "lee@x.com": "Lee"}
     assert bad == ["mailto:"]
     assert mailer.clean_address(" mailto:Jane@X.com?subject=Hi ") == "jane@x.com"
+
+
+def test_outreach_draft_saved_with_mailto_still_sends_to_the_cleaned_address():
+    """Outreach drafts saved before 12-17 can hold meta.to as "mailto:Owner@X.com". recipients() only
+    trimmed and lowercased it, so the address failed the check and the approved email was blocked as
+    "no valid recipient". An opt out of the cleaned address must still stop it."""
+    b = brand.load("ravenmark")
+    mailer.save_contacts(b, "", "")
+    d = {"kind": "outreach_email", "title": "Hi", "body": "Hello",
+         "meta": {"to": " mailto:Owner@Shop.com?subject=Hi ", "first_name": "Ann"}}
+    assert mailer.recipients(d, b) == [{"email": "owner@shop.com", "first_name": "Ann"}]
+    mailer.save_contacts(b, "", "owner@shop.com")
+    assert mailer.recipients(d, b) == []

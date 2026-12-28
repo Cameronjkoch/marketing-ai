@@ -45,7 +45,9 @@ def is_email(draft: dict) -> bool:
 
 def recipients(draft: dict, brand: Brand) -> list[dict]:
     if draft["kind"] in ONE_TO_ONE:
-        to = str(draft.get("meta", {}).get("to", "")).strip().lower()
+        # Cleaned like the growth API does since 12-17, so an outreach draft saved before then with
+        # "mailto:Owner@X.com" sends to owner@x.com instead of failing as "no valid recipient".
+        to = clean_address(draft.get("meta", {}).get("to", ""))
         ok = EMAIL_RE.match(to) and to not in unsubscribed(brand)
         return [{"email": to, "first_name": draft.get("meta", {}).get("first_name", "")}] if ok else []
     return contacts(brand)
