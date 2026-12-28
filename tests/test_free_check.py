@@ -127,6 +127,15 @@ def test_questions_read_right_for_a_field_typed_without_ing():
     assert free_check.questions("", "Skin care")[0] == "What's the best skin care?"
 
 
+def test_questions_read_right_for_hvac_typed_alone():
+    # Before, "HVAC" asked AI "Can you recommend a good HVAC near Waco?".
+    assert free_check.questions("Waco", "HVAC")[1] == "Can you recommend a good HVAC company near Waco?"
+    assert free_check.questions("", "HVAC")[0] == "What's the best HVAC company?"
+    assert free_check.questions("Waco", "Plumbing and HVAC")[0] == "What's the best plumbing and HVAC company in Waco?"
+    assert free_check.questions("Waco", "HVAC contractors")[0] == "What are the best HVAC contractors in Waco?"
+    assert free_check.questions("Waco", "HVAC company")[0] == "What's the best HVAC company in Waco?"
+
+
 def test_questions_read_right_for_a_plural_business_type():
     # Before, "Plumbers" asked "Can you recommend a good plumbers near Denver?" and "Which plumbers ... has"
     assert free_check.questions("Denver", "Plumbers") == [
