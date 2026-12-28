@@ -61,9 +61,10 @@ class _PublicOnlyRedirects(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_PublicOnlyRedirects, urllib.request.HTTPSHandler(context=_SSL))
 
 
-def _fetch(url: str, timeout: int = 15, landed: list | None = None) -> tuple[int, str]:
+def _fetch(url: str, timeout: int = 15, landed: list | None = None, kinds: list | None = None) -> tuple[int, str]:
     """Status and HTML for a public page. Pass a list as `landed` to get the address the
-    page was really served from after redirects appended to it."""
+    page was really served from after redirects appended to it, and as `kinds` to get its
+    Content-Type (lowercase, no parameters, "" when the server sent none)."""
     if not is_public_url(url):
         return BLOCKED, ""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -71,6 +72,8 @@ def _fetch(url: str, timeout: int = 15, landed: list | None = None) -> tuple[int
         with _OPENER.open(req, timeout=timeout) as resp:
             if landed is not None:
                 landed.append(resp.geturl())
+            if kinds is not None:
+                kinds.append(resp.headers.get_content_type() if resp.headers.get("Content-Type") else "")
             return resp.status, _decode(resp.read(2_000_000), resp.headers.get_content_charset())
     except urllib.error.HTTPError as e:
         return e.code, ""
@@ -435,6 +438,15 @@ def _internal_pages(url: str, links: list[str]) -> set[str]:
     return pages
 
 
+# What a page link can answer with and still be a page. "" is a server that names no type.
+_PAGE_TYPES = {"", "text/html", "application/xhtml+xml"}
+
+
+def _is_page_type(kinds: list) -> bool:
+    """True unless the server said the address is a file (application/pdf, image/jpeg, ...)."""
+    return not kinds or kinds[-1] in _PAGE_TYPES
+
+
 def _is_html_page(body: str) -> bool:
     """True when a fetched "file" is really a web page. Many site builders and single-page
     apps answer every unknown address with their homepage and status 200 (a soft 404), so
@@ -578,9 +590,12 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
 
     candidates.sort(key=lambda u: not is_priority(u))
 
+    # A link with no file ending can still serve a file (/menu sending a PDF, /photo?id=3 a JPEG).
+    # Its bytes read as garbage "text" in the facts drafts quote, so only real pages are kept.
     for link in candidates[: max_pages - 1]:
-        _, page_html = _fetch(link)
-        if not page_html:
+        kinds = []
+        _, page_html = _fetch(link, kinds=kinds)
+        if not page_html or not _is_page_type(kinds):
             continue
         p = _PageParser()
         p.feed(page_html)

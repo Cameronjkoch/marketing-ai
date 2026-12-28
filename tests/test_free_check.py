@@ -671,7 +671,7 @@ def test_site_that_only_answers_on_www_is_checked(monkeypatch):
     calls = []
     home = "<html><head><title>Joe's AC</title></head><body><h1>Joe's AC</h1></body></html>"
 
-    def fake_fetch(url, timeout=15, landed=None):
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
         calls.append(url)
         if "://www.joesac.com" not in url:
             return site_audit.BLOCKED, ""  # the bare name doesn't resolve
@@ -721,7 +721,7 @@ def test_onboarding_crawl_reads_sites_the_free_check_can_read(monkeypatch):
     about = "<html><body>About Joe</body></html>"
 
     # No working https: only http:// answers
-    def http_only(url, timeout=15, landed=None):
+    def http_only(url, timeout=15, landed=None, kinds=None):
         if url.startswith("https://"):
             return 0, ""
         if landed is not None:
@@ -733,7 +733,7 @@ def test_onboarding_crawl_reads_sites_the_free_check_can_read(monkeypatch):
     assert site_audit.audit("joesac.com")["url"] == "http://joesac.com"
 
     # Bare name doesn't resolve, www works
-    def www_only(url, timeout=15, landed=None):
+    def www_only(url, timeout=15, landed=None, kinds=None):
         if "://www.joesac.com" not in url:
             return site_audit.BLOCKED, ""
         if landed is not None:
@@ -785,7 +785,7 @@ def test_audit_follows_homepage_redirect_to_another_domain(monkeypatch):
                  "http://joesac.com": "https://www.joesheatingandair.com/"}
     seen = []
 
-    def fake_fetch(url, timeout=15, landed=None):
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
         seen.append(url)
         final = redirects.get(url, url)
         if final in pages:
@@ -805,7 +805,7 @@ def test_audit_follows_homepage_redirect_to_another_domain(monkeypatch):
     assert "https://www.joesheatingandair.com/services" in crawled
 
     # https fails, http redirects to a working https address: the site does have https
-    def no_https(url, timeout=15, landed=None):
+    def no_https(url, timeout=15, landed=None, kinds=None):
         if url == "https://joesac.com":
             return 0, ""
         return fake_fetch(url, timeout, landed)
@@ -991,7 +991,7 @@ def test_capitalized_https_address_still_counts_as_https(monkeypatch):
              "https://joesac.com/about": "<html><body>About Joe</body></html>",
              "https://joesac.com/robots.txt": "User-agent: *\nAllow: /\n"}
 
-    def fake_fetch(url, timeout=15, landed=None):
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
         if landed is not None:
             landed.append(url)  # no redirect, so urllib reports the address as it was asked for
         key = url[:5].lower() + url[5:]
@@ -1436,7 +1436,7 @@ def test_crawl_reads_each_page_once(monkeypatch):
     home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
     fetched = []
 
-    def fake_fetch(url, timeout=15, landed=None):
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
         fetched.append(url)
         return 200, "<html><body>Page</body></html>" if fetched[1:] else home
 
@@ -1463,7 +1463,7 @@ def test_index_file_links_are_the_homepage(monkeypatch):
 
     fetched = []
 
-    def fake_fetch(url, timeout=15, landed=None):
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
         fetched.append(url)
         return 200, "<html><body>Page</body></html>" if fetched[1:] else home
 
@@ -1752,7 +1752,7 @@ def test_crawl_priority_pages_when_site_name_holds_a_priority_word(monkeypatch):
     home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
     fetched = []
 
-    def fake_fetch(url, timeout=15, landed=None):
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
         fetched.append(url)
         return 200, "<html><body>Page</body></html>" if fetched[1:] else home
 
@@ -2034,3 +2034,55 @@ def test_business_names_with_quote_marks_are_accepted():
     _, err = free_check.clean_inputs({"url": "a.com", "business_name": '"<b>Joe</b>"',
                                       "city": "Denver", "business_type": "restaurant"})
     assert "business name" in err
+
+
+def test_crawl_skips_links_that_serve_a_file_without_a_file_ending(monkeypatch):
+    # Links like /menu (a PDF) or /photo?id=3 (a JPEG) have no file ending, so the crawl read their
+    # bytes as page text, and that garbage went into the facts drafts quote from.
+    home = ('<html><body><a href="/menu">Menu</a><a href="/photo?id=3">Photo</a>'
+            '<a href="/about">About</a><a href="/contact">Contact</a></body></html>')
+    types = {"https://joesac.com/menu": "application/pdf", "https://joesac.com/photo?id=3": "image/jpeg",
+             "https://joesac.com/about": "text/html", "https://joesac.com/contact": ""}
+
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
+        if url == "https://joesac.com":
+            return 200, home
+        if kinds is not None:
+            kinds.append(types[url])
+        return 200, "%PDF-1.4 garbage" if url in types and types[url] not in ("text/html", "") else "<html><body>Real page</body></html>"
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
+    assert crawled == ["https://joesac.com", "https://joesac.com/about", "https://joesac.com/contact"]
+
+
+def test_fetch_reports_the_content_type(monkeypatch):
+    class Resp:
+        status = 200
+
+        def __init__(self, ctype):
+            import email.message
+            self.headers = email.message.Message()
+            if ctype:
+                self.headers["Content-Type"] = ctype
+
+        def geturl(self):
+            return "https://joesac.com/menu"
+
+        def read(self, n):
+            return b"<html></html>"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    for ctype, want in [("application/PDF; charset=binary", "application/pdf"),
+                        ("text/html; charset=utf-8", "text/html"), (None, "")]:
+        monkeypatch.setattr(site_audit, "is_public_url", lambda url: True)
+        monkeypatch.setattr(site_audit._OPENER, "open", lambda req, timeout=15, c=ctype: Resp(c))
+        kinds = []
+        assert site_audit._fetch("https://joesac.com/menu", kinds=kinds)[0] == 200
+        assert kinds == [want]
+        assert site_audit._is_page_type(kinds) == (want != "application/pdf")
