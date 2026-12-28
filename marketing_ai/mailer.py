@@ -254,6 +254,17 @@ def attachments(draft: dict) -> list[tuple[str, object]]:
 
 # ---------- Building and sending ----------
 
+# "{first_name}'s" with no name to fill. Before, it became "there's shop" in the body and
+# "A quick idea for's shop" in the subject. "your" reads right in both.
+_POSSESSIVE_RE = re.compile(r"\{first_name\}['\u2019]s\b")
+_SENTENCE_START_RE = re.compile(r"(^|[.!?]\s+|\n\s*)\{first_name\}['\u2019]s\b")
+
+
+def _no_name_possessive(text: str) -> str:
+    text = _SENTENCE_START_RE.sub(lambda m: m.group(1) + "Your", text)
+    return _POSSESSIVE_RE.sub("your", text)
+
+
 def subject_for(draft: dict, first_name: str = "") -> str:
     """The subject line, with {first_name} filled in like the body, or dropped neatly when there's no name."""
     # One line only. A title with a line break (pasted, or written by an agent) made EmailMessage
@@ -263,6 +274,7 @@ def subject_for(draft: dict, first_name: str = "") -> str:
         return " ".join(s.replace("{first_name}", first_name).split())
     if "{first_name}" not in s:
         return s
+    s = _POSSESSIVE_RE.sub("your", s)  # "A quick idea for {first_name}'s shop" -> "A quick idea for your shop"
     s = re.sub(r"^\{first_name\}\s*[,:!\-]?\s*", "", s)  # "{first_name}, your checklist" -> "your checklist"
     s = re.sub(r"\s*,?\s*\{first_name\}", "", s)  # "Quick question, {first_name}?" -> "Quick question?"
     s = re.sub(r"\s+", " ", s).strip(" ,:-")
@@ -273,7 +285,8 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     s, cfg = smtp_settings(), sender(brand)
     reply_to = cfg.get("reply_to") or s["from"]
     unsub = unsubscribe_url(brand, to)
-    body = draft["body"].replace("{first_name}", first_name or "there").rstrip()
+    body = draft["body"] if first_name else _no_name_possessive(draft["body"])
+    body = body.replace("{first_name}", first_name or "there").rstrip()
     body += f"\n\n--\n{brand.name}\n{cfg.get('mailing_address', '')}\n"
     if draft["kind"] in ONE_TO_ONE:  # a personal note reads better with a reply opt out; the header link still covers inbox buttons
         body += "Not interested? Just reply and say so, and I won't email you again.\n"

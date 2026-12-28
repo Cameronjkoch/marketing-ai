@@ -218,6 +218,21 @@ def test_subject_fills_first_name_like_the_body(env, title, name, want):
     assert m["Subject"] == want and "{" not in m["Subject"]
 
 
+@pytest.mark.parametrize("title,body,name,subject,start", [
+    ("A quick idea for {first_name}'s shop", "{first_name}'s site looks great. I liked {first_name}\u2019s menu.", "",
+     "A quick idea for your shop", "Your site looks great. I liked your menu."),
+    ("{first_name}'s free AI check", "Hi {first_name}, {first_name}'s page", "", "Your free AI check", "Hi there, your page"),
+    ("A quick idea for {first_name}'s shop", "{first_name}'s site looks great.", "Ann",
+     "A quick idea for Ann's shop", "Ann's site looks great."),
+])
+def test_first_name_possessive_reads_your_when_there_is_no_name(env, title, body, name, subject, start):
+    # with no first name, "{first_name}'s shop" became "there's shop" in the body and "for's shop" in the subject
+    from marketing_ai import brand as brands
+    m = mailer.build({**email(), "title": title, "body": body}, brands.load("ravenmark"), "owner@joesac.com", name)
+    assert m["Subject"] == subject
+    assert m.get_body().get_content().startswith(start)
+
+
 def test_status_shows_why_a_send_failed_without_the_address(env):
     env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), email(to="owner@other.com")]})
     failed, fine = sorted(d["id"] for d in store.list_drafts(client="ravenmark"))
