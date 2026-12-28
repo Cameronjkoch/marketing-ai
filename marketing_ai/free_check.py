@@ -273,7 +273,19 @@ _ING_THINGS = {"clothing", "bedding", "lighting", "building", "wedding", "ceilin
                "morning", "spring", "string", "ring", "king", "wing", "swing", "sling", "bling", "sing"}
 
 
-def _as_service(type_words: str) -> str:
+# The work is also often typed as a field with no -ing ("Real estate", "Pest control", "Lawn care",
+# "Family law", "Auto repair"), and read "Can you recommend a good real estate near Denver?". These last
+# words get the noun a customer would ask for. "care" only with a city: an online "Skin care" brand sells
+# products, so "the best skin care service" would ask the wrong question.
+_FIELD_NOUNS = {"repair": "service", "removal": "service", "control": "service", "design": "service",
+                "preparation": "service", "prep": "service", "therapy": "service", "photography": "service",
+                "insurance": "service", "installation": "service", "maintenance": "service",
+                "restoration": "service", "inspection": "service", "renovation": "service",
+                "management": "service", "care": "service", "law": "firm", "estate": "agent",
+                "dentistry": "practice", "chiropractic": "office"}
+
+
+def _as_service(type_words: str, local: bool = True) -> str:
     m = _TYPE_PLACE_RE.search(type_words)
     cut = m.start() if m and m.start() else len(type_words)
     trade, rest = type_words[:cut], type_words[cut:]
@@ -283,6 +295,9 @@ def _as_service(type_words: str) -> str:
     last = words[-1].lower() if words else ""
     if len(last) > 4 and last.endswith("ing") and last not in _ING_THINGS and trade.rstrip()[-1:].isalpha():
         return f"{trade.rstrip()} service{rest}"
+    noun = _FIELD_NOUNS.get(last)
+    if noun and (local or last != "care") and trade.rstrip()[-1:].isalpha():
+        return f"{trade.rstrip()} {noun}{rest}"
     return type_words
 
 
@@ -295,7 +310,7 @@ def questions(city: str, business_type: str) -> list[str]:
     c = city.strip()
     if c:
         t = _drop_own_city(t, c)
-    t = _as_service(t)
+    t = _as_service(t, local=bool(c))
     if _is_plural(t):
         if not c:
             return [f"What are the best {t}?",

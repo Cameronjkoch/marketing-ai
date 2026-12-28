@@ -78,7 +78,7 @@ def test_questions_drop_sentence_words_before_the_business_type():
     assert free_check.questions("", "An HVAC company")[0] == "What's the best HVAC company?"
     assert free_check.questions("Austin", "We run a CrossFit gym.")[1] == "Can you recommend a good CrossFit gym near Austin?"
     # Words that only look like an article are kept
-    assert free_check.questions("Denver", "A/C repair")[0] == "What's the best A/C repair in Denver?"
+    assert free_check.questions("Denver", "A/C repair")[0] == "What's the best A/C repair service in Denver?"
     assert free_check.questions("Denver", "Theater")[0] == "What's the best theater in Denver?"
     assert free_check.questions("Denver", "Bakery")[0] == "What's the best bakery in Denver?"
     assert free_check.questions("Denver", "A")[0] == "What's the best a in Denver?"  # nothing left, keep as typed
@@ -107,6 +107,24 @@ def test_questions_drop_our_my_and_we_sell_before_the_business_type():
     assert free_check.questions("Reno", "Mystery shopping")[0] == "What's the best mystery shopping in Reno?"
     assert free_check.questions("Reno", "Doors and windows")[0] == "What are the best doors and windows in Reno?"
     assert free_check.questions("Reno", "Our")[0] == "What's the best our in Reno?"  # nothing left, keep as typed
+
+
+def test_questions_read_right_for_a_field_typed_without_ing():
+    # Before, "Real estate" asked AI "Can you recommend a good real estate near Denver?" and "Pest control"
+    # "What's the best pest control in Denver?". The field gets the noun a customer would ask for.
+    assert free_check.questions("Denver", "Real estate")[1] == "Can you recommend a good real estate agent near Denver?"
+    assert free_check.questions("Denver", "Pest Control")[0] == "What's the best pest control service in Denver?"
+    assert free_check.questions("Denver", "Lawn care")[2] == "Which lawn care service in Denver has the best reviews?"
+    assert free_check.questions("Denver", "Family law")[0] == "What's the best family law firm in Denver?"
+    assert free_check.questions("Denver", "We do auto repair.")[0] == "What's the best auto repair service in Denver?"
+    assert free_check.questions("Denver", "Lawn care in Denver")[0] == "What's the best lawn care service in Denver?"
+    assert free_check.questions("", "Web design")[0] == "What's the best web design service?"
+    # A noun already there, a phrase with "of", and an online skin care brand (sells products) stay as typed
+    assert free_check.questions("Denver", "Auto repair shop")[0] == "What's the best auto repair shop in Denver?"
+    assert free_check.questions("Denver", "Insurance agency")[0] == "What's the best insurance agency in Denver?"
+    assert free_check.questions("Denver", "AC Repair Company")[0] == "What's the best AC repair company in Denver?"
+    assert free_check.questions("Denver", "Department of insurance")[0] == "What's the best department of insurance in Denver?"
+    assert free_check.questions("", "Skin care")[0] == "What's the best skin care?"
 
 
 def test_questions_read_right_for_a_plural_business_type():
