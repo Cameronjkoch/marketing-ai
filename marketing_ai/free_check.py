@@ -119,8 +119,9 @@ NO_PLACE = {"online", "online only", "online store", "online shop", "internet", 
 # Brand.names() splits on " | ") and write the trade with % or ; ("100% organic bakery").
 # Names copied from a site's own title often carry a trademark sign ("Kwik Kar®", "Dream Dinners™",
 # "© Joe's AC"). Mention matching drops those too, so "Kwik Kar®" still counts when AI writes "Kwik Kar".
-# Still no < > " = @ or other characters that could start markup or a spreadsheet formula.
-_TEXT_RE = re.compile(r"^[\w .,&'/()+!#:?|;%*\u2013\u2014\u00ae\u2122\u00a9\u2120-]+$", re.UNICODE)
+# Still no < > = @ or other characters that could start markup or a spreadsheet formula. Quote marks are
+# allowed, since a nickname in quotes is common ('Tacos "El Rey"'), and every page escapes them.
+_TEXT_RE = re.compile(r"^[\w .,&'\"/()+!#:?|;%*\u2013\u2014\u00ae\u2122\u00a9\u2120-]+$", re.UNICODE)
 
 
 def _int_env(name: str, default: int) -> int:
@@ -156,8 +157,10 @@ def _iso(dt: datetime) -> str:
 def clean_inputs(form) -> tuple[dict, str]:
     """Returns (values, error). Error is a plain sentence for the visitor, or ''."""
     v = {k: " ".join((form.get(k) or "").split()) for k in ("url", "business_name", "city", "business_type")}
-    # Phones type curly apostrophes by default ("Joe’s AC", "Coeur d’Alene"). Store them as plain ones.
-    v = {k: val.replace("\u2019", "'").replace("\u2018", "'") for k, val in v.items()}
+    # Phones type curly apostrophes and quotes by default ("Joe’s AC", "Coeur d’Alene", "Hart’s “Best” BBQ").
+    # Store them as plain ones.
+    v = {k: val.replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
+         for k, val in v.items()}
     if not v["url"] or not v["business_name"] or not v["business_type"]:
         return v, "Fill in your website, business name and what you do so we know what to ask AI."
     # City is optional. Online shops and software companies leave it blank or type "online".

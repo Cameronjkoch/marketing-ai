@@ -601,7 +601,8 @@ def test_business_names_with_common_punctuation_are_accepted():
     brand = Brand("x", {"name": "Joe's Pizza #2", "website": ""})
     assert geo._mentioned(brand, "Joe's Pizza #2 has great slices.", [])
     # Markup and spreadsheet formula characters are still refused.
-    for bad in ["Joe<b>", 'Joe "Pizza"', "=SUM(A1)", "joe@pizza"]:
+    # (Quote marks were refused here too, but every page escapes them, so they are now allowed below.)
+    for bad in ["Joe<b>", "=SUM(A1)", "joe@pizza"]:
         _, err = free_check.clean_inputs({"url": "a.com", "business_name": bad,
                                           "city": "Denver", "business_type": "pizza shop"})
         assert "business name" in err, bad
@@ -2015,3 +2016,21 @@ def test_mention_found_with_word_hyphen_joined_or_not():
     # "A-1" still reads as one word, and "A-2" still differs
     assert hit("A1 Plumbing", "A-1 Plumbing came fast.")
     assert not hit("A1 Plumbing", "A-2 Plumbing came fast.")
+
+
+def test_business_names_with_quote_marks_are_accepted():
+    # A nickname in quotes is common ('Tacos "El Rey"'), and phones type curly quotes by default
+    # ("Hart’s “Best” BBQ"). Both used to get "Please keep the business name to plain words", so the
+    # owner couldn't run the free check at all. Curly quotes are stored as plain ones.
+    for name, want in [('Tacos "El Rey"', 'Tacos "El Rey"'),
+                       ("Hart\u2019s \u201cBest\u201d BBQ", 'Hart\'s "Best" BBQ')]:
+        v, err = free_check.clean_inputs({"url": "a.com", "business_name": name,
+                                          "city": "Denver", "business_type": "restaurant"})
+        assert err == "", name
+        assert v["business_name"] == want
+    # AI answers drop the quotes, and the business still counts as named.
+    assert geo._mentioned(Brand("x", {"name": 'Tacos "El Rey"', "website": ""}), "Try Tacos El Rey on Main.", [])
+    # Markup is still refused.
+    _, err = free_check.clean_inputs({"url": "a.com", "business_name": '"<b>Joe</b>"',
+                                      "city": "Denver", "business_type": "restaurant"})
+    assert "business name" in err
