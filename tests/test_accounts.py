@@ -1143,6 +1143,27 @@ def test_drafts_page_schedule_refuses_a_time_already_gone(env):
     assert store.get(did)["scheduled_for"] == "2030-01-02T09:00"
 
 
+def test_browser_line_breaks_do_not_count_as_an_edit(env):
+    """Browsers send a textarea's line breaks as \r\n. Drafts are saved with \n, so pressing Schedule
+    on an approved multi-line draft read as an edit and sent it back to pending."""
+    a = env["as"](env["boss"])
+    store.add_drafts("alpha", "social", "r-crlf", [{"kind": "linkedin_post", "title": "Two lines", "body": "Line one\nLine two"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Two lines"][0]["id"]
+    store.update(did, status="approved")
+    page = a.post(f"/draft/{did}", data={"action": "schedule", "when": "2030-01-02T09:00", "title": "Two lines",
+                                         "body": "Line one\r\nLine two"}, follow_redirects=True).get_data(as_text=True)
+    assert "Edited after approval" not in page and "Scheduled for" in page
+    d = store.get(did)
+    assert d["status"] == "scheduled" and d["body"] == "Line one\nLine two"
+    # a real edit still sends it back for review, saved with plain \n
+    a.post(f"/draft/{did}", data={"action": "posted", "title": "Two lines", "body": "Line one\r\nLine 2"})
+    d = store.get(did)
+    assert d["status"] == "pending" and d["body"] == "Line one\nLine 2"
+    # the week page saves with \n too
+    a.post(f"/week/{did}", data={"action": "save", "title": "Two lines", "body": "A\r\nB"})
+    assert store.get(did)["body"] == "A\nB"
+
+
 def test_slugify_keeps_accented_letters_and_drops_apostrophes():
     from marketing_ai import onboard
     assert onboard.slugify("Café Olé") == "cafe-ole"

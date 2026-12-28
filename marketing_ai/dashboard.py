@@ -993,7 +993,7 @@ def week_action(draft_id: int):
     back = redirect(url_for("week") + f"#d{draft_id}")
     b = brands.load(d["client"])
     if action == "save":
-        store.update(draft_id, body=request.form.get("body", d["body"]), title=request.form.get("title", d["title"]))
+        store.update(draft_id, body=_form_text("body", d["body"]), title=_form_text("title", d["title"]))
         if d["status"] in ("scheduled", "approved"):
             store.unschedule(draft_id, "pending")
             flash("Saved. It's back in your list, so send it again when it looks right.")
@@ -1095,14 +1095,23 @@ def index():
     )
 
 
+def _form_text(name: str, default: str) -> str:
+    """A text box as the owner sees it. Browsers send a textarea's line breaks as \r\n, but drafts
+    are saved with \n, so every multi-line draft read as edited. Pressing Schedule, Send me a test or
+    Mark posted on an approved draft sent it back to pending with "Edited after approval"."""
+    v = request.form.get(name)
+    return default if v is None else v.replace("\r\n", "\n").replace("\r", "\n")
+
+
 @app.post("/draft/<int:draft_id>")
 def update_draft(draft_id: int):
     action = request.form["action"]
     d = store.get(draft_id) or abort(404)
     back = redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
-    edited = request.form.get("body", d["body"]) != d["body"] or request.form.get("title", d["title"]) != d["title"]
+    body, title = _form_text("body", d["body"]), _form_text("title", d["title"])
+    edited = body != d["body"] or title != d["title"]
     if action == "save" or edited:
-        store.update(draft_id, body=request.form["body"], title=request.form["title"])
+        store.update(draft_id, body=body, title=title)
         if edited and d["status"] in ("approved", "scheduled"):
             store.unschedule(draft_id, "pending")  # approval covered the old wording, so review it again
             flash("Edited after approval, so it went back to pending. Approve it again when it looks right.")
