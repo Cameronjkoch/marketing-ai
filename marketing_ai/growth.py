@@ -78,7 +78,10 @@ def already_contacted(email: str) -> bool:
     with store.connect() as conn:
         rows = conn.execute("SELECT meta FROM drafts WHERE client = ? AND kind = 'outreach_email' AND status != 'rejected'",
                             (CLIENT,)).fetchall()
-    return any(json.loads(r["meta"]).get("to") == email for r in rows)
+    # Addresses saved before 12-17 weren't cleaned ("mailto:Jane@X.com"), so compare them cleaned too.
+    # Before, that old draft didn't match "jane@x.com" and the same person could be emailed twice.
+    email = mailer.clean_address(email)
+    return any(mailer.clean_address(json.loads(r["meta"]).get("to", "")) == email for r in rows)
 
 
 def sent_today() -> int:

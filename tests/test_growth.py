@@ -295,6 +295,17 @@ def test_outreach_address_copied_from_a_mailto_link(env):
     assert sorted(d["meta"]["to"] for d in store.list_drafts(client="ravenmark")) == ["hi@other.com", "owner@joesac.com"]
 
 
+def test_old_uncleaned_address_still_counts_as_contacted(env):
+    """Drafts saved before addresses were cleaned (12-17) hold "mailto:Owner@JoesAC.com" or mixed case.
+    The check compared them as saved, so owner@joesac.com could be emailed a second time."""
+    store.add_drafts("ravenmark", "growth", "old", [
+        {**email(), "meta": {"to": "mailto:Owner@JoesAC.com"}}, {**email(), "meta": {"to": " Hi@Other.com "}}])
+    out = env.post("/api/growth/drafts", headers=AUTH,
+                   json={"drafts": [email(), email(to="hi@other.com"), email(to="new@third.com")]}).get_json()
+    assert out["added"] == 1 and [s["reason"] for s in out["skipped"]] == ["already contacted"] * 2
+    assert growth.already_contacted("OWNER@joesac.com")
+
+
 def test_admin_test_email_says_failed_when_resend_fails(env, monkeypatch):
     """Resend failures come back in the send log instead of raising, so the admin queue said
     "Test sent to ..." for a test that never left."""
