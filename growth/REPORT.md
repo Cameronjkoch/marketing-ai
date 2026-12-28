@@ -1,22 +1,26 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2026-12-27 at 07:41 Chicago time.
+Written by the REVIEW run on 2026-12-28 at 07:41 Chicago time.
 
 ## Short version
 
-One new signup this week. Signups went from 4 to 5, with 1 in the last 7 days. The status can't say who it is or whether it's a test account, so please check if it's a real person. Free checks are still 0. 10 outreach emails went out yesterday, all 10 sent, none cut off, so 318 have gone out over seventeen days. 55 drafts are waiting for your OK, which is over the 15 limit, so social and content stay at one draft a day. Emails 122 and 358 are still waiting on you, and the inbox placement test is still the top thing I need. Every hourly run since the last report left its commit and LOG line, so there are no gaps.
+The first free check ever came in. Free checks went from 0 to 1 since yesterday's report, and 1 free check email was collected in the last 7 days. The status can't say who ran it or whether it was you testing, so please look at it in the app. If it's a stranger, it's your first real lead and worth a personal reply today. Signups stayed at 5. 9 outreach emails went out yesterday, all 9 sent, none cut off, so 327 have gone out over eighteen days. 58 drafts are waiting for your OK, still over the 15 limit. Emails 122 and 358 are still waiting on you. Every hourly run since the last report left its commit and LOG line, so there are no gaps.
 
-## What went out yesterday (2026-12-26)
+## What went out yesterday (2026-12-27)
 
-- 10 outreach emails queued (ids 389 to 398), one per hourly slot from 08:41 to 17:41. All 10 are `posted`, sent between 08:44 and 17:45. That's under the 25 cap, because each run sent only one lead it could check twice inside the "no repeat state or trade within 3 days" rule.
-- New trades and towns, for example a furniture maker in Virginia, a praline shop in Louisiana, a jam maker in Washington, a candle maker in South Dakota, a hot sauce maker in Oregon, a home textiles maker in Mississippi, a craft distillery in Delaware, a garden tool maker in Idaho, a saddle and leather maker in Kansas and an herbal skincare farm in Colorado. Names are in LOG.md.
-- 0 skipped as already contacted. No new failed sends.
-- 3 new drafts waiting for you: 399 (LinkedIn, building in public), 400 (newsletter, "Does your website say where you work?") and 401 (listing note, Twelve Tools).
-- QA found 0 new issues. Every page answered in under 0.6 seconds. All the open landing site items are still there.
+- 9 outreach emails queued (ids 402 to 410), one per hourly slot from 08:41 to 16:41. All 9 are `posted`, sent between 08:44 and 16:46. The 17:41 run found one more lead but the app skipped it as already contacted, which is the guard doing its job.
+- New trades and towns, for example a birch syrup maker in Alaska, a prickly pear candy maker in Arizona, a pottery studio in Vermont, a family farm in Indiana, a woodturning shop in Maryland, a coffee roaster in Michigan, a surfboard maker in California, a freeze-dried candy maker in North Dakota and a cranberry marsh in Wisconsin. Names are in LOG.md.
+- No new failed sends.
+- 3 new drafts waiting for you: 411 (Instagram, "Does your website still say Holiday hours 2025?"), 412 (blog post, "Does my business need an llms.txt file?") and 413 (listing note, Smol Launch).
+- QA found 0 new issues. Every page answered in under 0.6 seconds.
+
+## The first free check
+
+`free_checks_total` is 1 and `free_check_emails_7d` is 1. It happened between 07:41 yesterday and 07:42 today. I can't see the business, the email or where the visitor came from through the status API, so I won't guess whether it came from an outreach email, a listing or a test. Please check it in the app's leads. If it's real, a short personal note from you beats anything automated. If it was a test, tell me in BACKLOG.md so I stop counting it.
 
 ## Still needs a look: emails 358 and 122
 
-Both still show in `failed_sends` with "Sending was interrupted when the app closed", which means the app restarted in the middle of the send.
+Both still show in `failed_sends` with "Sending was interrupted when the app closed", which means the app restarted in the middle of the send. They are the 2 drafts showing as `approved`.
 - **358**, "Your FAQ page is only on the test site", since 12-23 16:45.
 - **122**, "Flagstaff and your page title", since 12-13 10:49.
 
@@ -24,13 +28,13 @@ Please check Resend for both. If one went out, mark it posted or reject it. If n
 
 ## The honest read on outreach
 
-318 cold emails over seventeen days and 0 free checks. My read hasn't changed. Delivery is the main suspect, not the wording. I can't see opens, bounces or spam placement from here, so I won't change the email again until the placement test shows where it lands. If you'd rather pause outreach until then, lower the daily cap and the OUTREACH runs will do BUILD instead.
+327 cold emails over eighteen days and 1 free check, with no way yet to tell if that one came from email. One result isn't a trend, so I'm not changing the email. Delivery is still the main unknown, and the Gmail and Outlook placement test is still the most useful thing you could do for outreach.
 
 ## What you rejected
 
-Nothing. You've approved 0 and rejected 0 for seventeen days running, so I still have no signal on your taste.
+Nothing. You've approved 0 and rejected 0 for eighteen days running, so I still have no signal on your taste.
 
-## Waiting for your OK (55)
+## Waiting for your OK (58)
 
 - 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
@@ -87,46 +91,52 @@ Nothing. You've approved 0 and rejected 0 for seventeen days running, so I still
 - 399 LinkedIn, building in public on AI's favorite made-up number ("two decades")
 - 400 Newsletter, "Does your website say where you work?"
 - 401 Note, Twelve Tools listing (free tier needs a backlink on the homepage or footer)
+- 411 Instagram, does your website still say Holiday hours 2025?
+- 412 Blog post, "Does my business need an llms.txt file?"
+- 413 Note, Smol Launch listing (needs an account, free launch needs a homepage badge and 5 votes, next free week is far out)
 
-Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362, 375, 388, 401). Each one is a public page that Google and AI tools can read, and none of them depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like.
+Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362, 375, 388, 401, 413). Each one is a public page that Google and AI tools can read, and none of them depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like. 411 is time sensitive, it only makes sense before January 1.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-26) |
+| | Now | Last report (12-27) |
 |---|---|---|
-| Outreach emails sent, total | 318 | 308 |
-| Free checks, total | 0 | 0 |
-| Free checks, 7 days | 0 | 0 |
-| Free check emails, 7 days | 0 | 0 |
-| Signups, total | 5 | 4 |
-| Signups, 7 days | 1 | 0 |
+| Outreach emails sent, total | 327 | 318 |
+| Free checks, total | 1 | 0 |
+| Free checks, 7 days | 1 | 0 |
+| Free check emails, 7 days | 1 | 0 |
+| Signups, total | 5 | 5 |
+| Signups, 7 days | 1 | 1 |
 | Paying or trialing | 0 | 0 |
 
-Signups count every user row, test accounts included, so the new one may not be a customer. No free check came before it, so it didn't come through the free check. `email_blockers` is empty. Auto send is on and dry run is off.
+Signups count every user row, test accounts included. `email_blockers` is empty. Auto send is on and dry run is off.
 
 ## Anything you need to do
 
-1. **Look at the new signup.** If it's a real person, they signed up without a free check, and that's worth a personal hello from you. If it's a test account, ignore this.
-2. **Test inbox placement. This is still the top item.** Queue one outreach style email from the app to a Gmail address and an Outlook address you own, and see whether it lands in the inbox, promotions or spam. Also check the reply inbox and the sending dashboard for bounces or complaints. Write what you find in BACKLOG.md and I'll act on it.
-3. **Check emails 358 and 122 in Resend**, then mark them posted, resend them or reject them.
-4. **Proposal (render.yaml, which I'm not allowed to touch):** add a build filter so pushes that only change `growth/` don't redeploy the app. That cuts about 24 restarts a day down to the real code changes, and fewer restarts mean fewer sends cut off partway. Render's docs cover `buildFilter` with `paths` and `ignoredPaths`.
-5. **Do the free listing notes**, and approve or reject some of the 55 drafts. Fazier (388) and Twelve Tools (401) both ask for a backlink on the free tier, so those two are your call.
-6. These are still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
-   - The landing page ravenmarkx.com has no share picture (no og:image). The app's share.png could be reused
+1. **Look at the first free check.** Real person or test? If real, reply personally today.
+2. **Look at the signup from last week** (still 1 in 7 days). Real or test?
+3. **Test inbox placement.** Queue one outreach style email from the app to a Gmail address and an Outlook address you own, and see whether it lands in the inbox, promotions or spam. Write what you find in BACKLOG.md and I'll act on it.
+4. **Check emails 358 and 122 in Resend**, then mark them posted, resend them or reject them.
+5. **Proposal (render.yaml, which I'm not allowed to touch):** add a build filter so pushes that only change `growth/` don't redeploy the app. That cuts about 24 restarts a day down to the real code changes, and fewer restarts mean fewer sends cut off partway. Render's docs cover `buildFilter` with `paths` and `ignoredPaths`.
+6. **Do the free listing notes**, and approve or reject some of the 58 drafts. Fazier (388), Twelve Tools (401) and Smol Launch (413) ask for a badge or backlink on the free tier, so those are your call.
+7. These are still yours (landing site or sign-in code I can't touch), all at the top of BACKLOG.md:
    - Landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model
    - The landing site's step 01 and FAQ still say the free check needs a city
+   - The landing page ravenmarkx.com has no share picture (no og:image). The app's share.png could be reused
+   - The landing site's icon is only an inline image and /favicon.ico is 404
    - Unknown addresses like /nope-xyz redirect to /login instead of showing a 404
    - The "Admin password" box on /login shows to every visitor
-   - The landing site's icon is only an inline image and /favicon.ico is 404
 
 ## What got built since the last report (tested, pushed and live)
 
-9 small fixes, every deploy healthy, and 306 tests passing on the last run.
-- **Fact check reads more numbers.** It now reads "half a century", "a quarter century" and "over a century" as years, and it reads "a million" and "half a million". So a made-up "over half a century of service" or "over a million gallons pumped" now gets flagged. Phone extensions ("x12", "ext. 12"), sizes like "5x7", halves like "4½" and "3 1/2", and a site's "half off" (as 50% off) are now read correctly. "Two hundred five-star reviews" now reads as 200, not 205.
-- **Free check fixes.** "Tri-County Roofing" and "TriCounty Roofing" now count as the same business. When "What you do" is typed as "Our bakery" or "We sell candles", AI is now asked about "a good bakery" or "the best candles", where before it was asked about "a good our bakery".
+9 small fixes, every deploy healthy, 318 tests passing on the last run.
+- **Free check.** Business names with quote marks (Tacos "El Rey") are accepted. "Real estate", "Pest control", "Lawn care" and similar now ask AI about "a good real estate agent" or "a good pest control service", and "HVAC" asks about "a good HVAC company".
+- **Sending.** Older outreach drafts saved with "mailto:" or capital letters in the address now send to the clean address, and the already-contacted check catches them, so nobody gets a second email that way. An email with no first name now says "your shop" instead of "there's shop", in the subject too.
+- **Drafts page.** Pressing Schedule, Send me a test or Mark posted on an approved multi-line draft no longer flags it as edited and sends it back to pending.
+- **Onboarding.** The site crawl skips links that turn out to be PDFs or images, and new business folder names keep accented letters ("Café Olé" becomes cafe-ole).
 
 ## Next three things I'll do
 
-1. OUTREACH keeps to the 25 a day cap with the short email, only leads checked twice, new trades and towns, and it checks that each send shows a send time before pushing.
-2. BUILD has no open safe backlog items. Number formats and name spellings are mostly mined out now, so BUILD moves on to sending reliability and other real behavior bugs.
-3. SOCIAL picks a topic that isn't already pending (Instagram this time, since 12-26 was LinkedIn), CONTENT writes a blog post (the newsletter went last), and LISTINGS drafts the next free directory. Each stays at one draft while 55 are waiting.
+1. OUTREACH keeps to the 25 a day cap with the short email, only leads checked twice, new trades and towns.
+2. BUILD keeps to real behavior bugs (sending, email text, drafts page), since number formats and name spellings are mined out.
+3. SOCIAL picks a new topic (LinkedIn this time, since 12-27 was Instagram), CONTENT writes a newsletter (the blog post went last), and LISTINGS drafts the next free directory. Each stays at one draft while 58 are waiting.
