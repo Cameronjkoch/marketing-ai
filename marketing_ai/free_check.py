@@ -278,12 +278,17 @@ _ING_THINGS = {"clothing", "bedding", "lighting", "building", "wedding", "ceilin
 # words get the noun a customer would ask for. "care" only with a city: an online "Skin care" brand sells
 # products, so "the best skin care service" would ask the wrong question.
 # "HVAC" alone asked "Can you recommend a good HVAC near Waco?", so it gets "company".
+# Medical fields typed as the field ("Orthodontics", "Dermatology", "Pediatrics") asked "a good orthodontics
+# near Denver?", so they get "practice". "Dance" gets "studio" and "Logistics" gets "company".
 _FIELD_NOUNS = {"repair": "service", "removal": "service", "control": "service", "design": "service",
                 "preparation": "service", "prep": "service", "therapy": "service", "photography": "service",
                 "insurance": "service", "installation": "service", "maintenance": "service",
                 "restoration": "service", "inspection": "service", "renovation": "service",
                 "management": "service", "care": "service", "law": "firm", "estate": "agent",
-                "dentistry": "practice", "chiropractic": "office", "hvac": "company"}
+                "dentistry": "practice", "chiropractic": "office", "hvac": "company",
+                "orthodontics": "practice", "pediatrics": "practice", "dermatology": "practice",
+                "optometry": "practice", "podiatry": "practice", "audiology": "practice",
+                "dance": "studio", "logistics": "company"}
 
 
 def _as_service(type_words: str, local: bool = True) -> str:

@@ -136,6 +136,17 @@ def test_questions_read_right_for_hvac_typed_alone():
     assert free_check.questions("Waco", "HVAC company")[0] == "What's the best HVAC company in Waco?"
 
 
+def test_questions_read_right_for_a_medical_field_or_dance_typed_alone():
+    # Before, "Orthodontics" asked AI "Can you recommend a good orthodontics near Denver?".
+    assert free_check.questions("Denver", "Orthodontics")[1] == "Can you recommend a good orthodontics practice near Denver?"
+    assert free_check.questions("Denver", "Pediatrics")[0] == "What's the best pediatrics practice in Denver?"
+    assert free_check.questions("Reno", "Dermatology")[2] == "Which dermatology practice in Reno has the best reviews?"
+    assert free_check.questions("Reno", "Dance")[1] == "Can you recommend a good dance studio near Reno?"
+    assert free_check.questions("", "Logistics")[0] == "What's the best logistics company?"
+    assert free_check.questions("Reno", "Orthodontics office")[0] == "What's the best orthodontics office in Reno?"
+    assert free_check.questions("Reno", "Dance studios")[0] == "What are the best dance studios in Reno?"
+
+
 def test_questions_read_right_for_a_plural_business_type():
     # Before, "Plumbers" asked "Can you recommend a good plumbers near Denver?" and "Which plumbers ... has"
     assert free_check.questions("Denver", "Plumbers") == [
@@ -167,7 +178,8 @@ def test_questions_read_right_for_mechanics_and_pilates():
     assert free_check.questions("Denver", "Pilates") == [
         "What's the best pilates in Denver?", "Can you recommend a good pilates near Denver?",
         "Which pilates in Denver has the best reviews?"]
-    assert free_check.questions("Denver", "Orthodontics")[0] == "What's the best orthodontics in Denver?"
+    # Still read as one field, not a plural ("are the best"). Since 12-28 it also gets "practice".
+    assert free_check.questions("Denver", "Orthodontics")[0] == "What's the best orthodontics practice in Denver?"
 
 
 def test_questions_drop_the_city_typed_into_what_you_do():
