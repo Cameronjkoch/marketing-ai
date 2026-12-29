@@ -592,7 +592,12 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
 
     # A link with no file ending can still serve a file (/menu sending a PDF, /photo?id=3 a JPEG).
     # Its bytes read as garbage "text" in the facts drafts quote, so only real pages are kept.
-    for link in candidates[: max_pages - 1]:
+    # A link that is broken (404) or serves a file gives its slot to the next link. Before, it used
+    # one of the 8 slots, so a site with a dead "Specials" link and a PDF menu read 2 fewer pages.
+    # Tries are capped at twice the slots, so a site full of dead links can't keep onboarding waiting.
+    for link in candidates[: 2 * (max_pages - 1)]:
+        if len(pages) >= max_pages:
+            break
         kinds = []
         _, page_html = _fetch(link, kinds=kinds)
         if not page_html or not _is_page_type(kinds):

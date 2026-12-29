@@ -2116,6 +2116,37 @@ def test_crawl_skips_links_that_serve_a_file_without_a_file_ending(monkeypatch):
     assert crawled == ["https://joesac.com", "https://joesac.com/about", "https://joesac.com/contact"]
 
 
+def test_crawl_gives_a_dead_or_file_link_slot_to_the_next_page(monkeypatch):
+    # A broken link or a link serving a PDF used up one of the 8 slots, so real pages past it
+    # were never read. Now the next link gets the slot, with tries capped at twice the slots.
+    links = ["/dead", "/menu"] + [f"/page{i}" for i in range(1, 20)]
+    home = "<html><body>" + "".join(f'<a href="{l}">x</a>' for l in links) + "</body></html>"
+    fetched = []
+
+    def fake_fetch(url, timeout=15, landed=None, kinds=None):
+        fetched.append(url)
+        if url == "https://joesac.com":
+            return 200, home
+        if url.endswith("/dead"):
+            return 404, ""
+        if kinds is not None:
+            kinds.append("application/pdf" if url.endswith("/menu") else "text/html")
+        return 200, "<html><body>Real page</body></html>"
+
+    monkeypatch.setattr(site_audit, "_fetch", fake_fetch)
+    crawled = [p["url"] for p in site_audit.crawl("joesac.com")]
+    assert crawled == ["https://joesac.com"] + [f"https://joesac.com/page{i}" for i in range(1, 8)]
+    assert len(fetched) == 1 + 9  # stops once 8 pages are read
+
+    # A site of nothing but dead links stops after twice the slots.
+    fetched.clear()
+    home = "<html><body>" + "".join(f'<a href="/dead{i}">x</a>' for i in range(30)) + "</body></html>"
+    monkeypatch.setattr(site_audit, "_fetch", lambda url, timeout=15, landed=None, kinds=None:
+                        (fetched.append(url) or (200, home)) if url == "https://joesac.com" else (fetched.append(url) or (404, "")))
+    assert [p["url"] for p in site_audit.crawl("joesac.com")] == ["https://joesac.com"]
+    assert len(fetched) == 1 + 14
+
+
 def test_fetch_reports_the_content_type(monkeypatch):
     class Resp:
         status = 200
