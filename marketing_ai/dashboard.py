@@ -1518,7 +1518,17 @@ def email_settings(slug: str):
         if not g.admin:  # customers don't see the sender name or unsubscribe list, so keep what's there
             form.setdefault("from_name", mailer.sender(b).get("from_name") or b.name)
         mailer.save_sender(b, form)
-        unsub = request.form.get("unsubscribed") if g.admin else chr(10).join(mailer.unsubscribed(b))
+        now_unsub = mailer.unsubscribed(b)
+        unsub = request.form.get("unsubscribed") if g.admin else None
+        if unsub is None:  # customers don't see the list, and a form without the box never wipes it
+            unsub = chr(10).join(now_unsub)
+        else:
+            # The box comes back as it was when the page loaded. Anyone who opted out since then isn't in
+            # it, and before, saving dropped them and they were emailed again. Keep every opt out that
+            # wasn't on the page. One the admin saw and deleted still comes off.
+            shown = request.form.get("unsubscribed_shown")
+            seen = {e for l in shown.splitlines() for e in mailer._emails_in(l)} if shown is not None else set()
+            unsub += chr(10) + chr(10).join(sorted(now_unsub - seen))
         saved, bad = mailer.save_contacts(b, request.form.get("contacts", ""), unsub or "")
         flash(f"Email settings saved. {saved} contact{'s' if saved != 1 else ''}." +
               (f" Skipped {len(bad)} line{'s' if len(bad) != 1 else ''} that weren't email addresses: {', '.join(bad[:3])}" if bad else ""),

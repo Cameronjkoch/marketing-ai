@@ -267,6 +267,7 @@
         <textarea name="contacts" rows="6" placeholder="jane@example.com, Jane&#10;sam@example.com, Sam">{{ contacts_text }}</textarea></label>
       <label class="field">Unsubscribed <span class="soft" style="font-weight:400">Never emailed, even if on the list</span>
         <textarea name="unsubscribed" rows="6" placeholder="someone@example.com">{{ unsub_text }}</textarea></label>
+      <input type="hidden" name="unsubscribed_shown" value="{{ unsub_text|replace('\n', ' ') }}">
     </div>
     <div class="run-foot">
       <p>Only add people who agreed to get emails. Write <code>{first_name}</code> in a draft to use each person's name (it says "there" if a name is missing).{% if not solo %} The list stays on this computer and out of git.{% elif smtp.dry_run %} Email sending isn't switched on yet, so scheduled emails are saved but not delivered.{% endif %}</p>

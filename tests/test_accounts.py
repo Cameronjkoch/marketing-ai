@@ -368,6 +368,30 @@ def test_customer_saving_list_keeps_unsubscribes(env):
     assert "gone@x.com" in mailer.unsubscribed(b)
 
 
+def test_admin_saving_an_open_email_page_keeps_opt_outs_made_since(env):
+    """The admin form sends back the Unsubscribed box as it was when the page loaded. Someone who used
+    their unsubscribe link while the page sat open was dropped from the list on save, and emailed again."""
+    b = brands.load("alpha")
+    mailer.unsubscribe(b, "old@x.com")
+    boss = env["as"](env["boss"])
+    page = boss.get("/client/alpha").get_data(as_text=True)
+    shown = re.search(r'name="unsubscribed_shown" value="([^"]*)"', page)
+    assert shown and "old@x.com" in shown.group(1)
+    mailer.unsubscribe(b, "late@x.com")  # clicked the link after the page loaded
+    form = {"contacts": "late@x.com, Late\nnew@x.com", "reply_to": "boss@ravenmarkx.com", "mailing_address": "1 Main St",
+            "unsubscribed": "old@x.com", "unsubscribed_shown": shown.group(1)}
+    boss.post("/client/alpha/email", data=form)
+    assert mailer.unsubscribed(b) == {"old@x.com", "late@x.com"}
+    assert [c["email"] for c in mailer.contacts(b)] == ["new@x.com"]
+    # The admin can still take an address off the list on purpose.
+    boss.post("/client/alpha/email", data={**form, "unsubscribed": "", "unsubscribed_shown": "old@x.com\nlate@x.com"})
+    assert mailer.unsubscribed(b) == set()
+    # A form with no Unsubscribed box at all never wipes the list.
+    mailer.unsubscribe(b, "keep@x.com")
+    boss.post("/client/alpha/email", data={"contacts": "", "reply_to": "boss@ravenmarkx.com", "mailing_address": "1 Main St"})
+    assert mailer.unsubscribed(b) == {"keep@x.com"}
+
+
 def test_this_week_page_one_button_each(env):
     a = env["as"](env["alice"])
     store.add_drafts("alpha", "ads", "r3", [{"kind": "meta_ad", "title": "AD HIDDEN", "body": "ad body"}])
