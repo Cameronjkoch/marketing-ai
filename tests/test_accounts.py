@@ -1198,3 +1198,34 @@ def test_slugify_keeps_accented_letters_and_drops_apostrophes():
     assert onboard.slugify("Smith & Sons Plumbing") == "smith-sons-plumbing"
     long = onboard.slugify("A" * 39 + " B")
     assert len(long) <= 40 and not long.endswith("-")
+
+
+def test_week_dont_send_and_send_respect_an_email_already_out(env):
+    """"Don't send" on a page loaded before the email went out moved a sent email back to the list, where
+    it could go to everyone again. A second "Send" on a sent one said "Sending now" for nothing."""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r-late", [{"kind": "newsletter", "title": "Late news", "body": "Hi {first_name}"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Late news"][0]["id"]
+    a.post("/client/alpha/email", data={"contacts": "pat@x.com, Pat", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
+    a.post(f"/week/{did}", data={"action": "send", "later": "1", "when": "2030-01-02T09:00"})
+    assert store.get(did)["status"] == "scheduled"
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'sending' WHERE id = ?", (did,))
+    page = a.post(f"/week/{did}", data={"action": "undo"}, follow_redirects=True).get_data(as_text=True)
+    assert "going out to your list right now" in page and store.get(did)["status"] == "sending"
+    store.mark_posted(did)
+    page = a.post(f"/week/{did}", data={"action": "undo"}, follow_redirects=True).get_data(as_text=True)
+    assert "already went out to your list" in page and store.get(did)["status"] == "posted"
+    page = a.post(f"/week/{did}", data={"action": "send"}, follow_redirects=True).get_data(as_text=True)
+    assert "This one already went out." in page and "Sending now" not in page
+    assert store.get(did)["status"] == "posted"
+    # "Don't send" before it goes still works, and so does Undo on a social post marked done
+    store.add_drafts("alpha", "content", "r-late", [{"kind": "newsletter", "title": "Early news", "body": "Hi {first_name}"},
+                                                   {"kind": "instagram_post", "title": "Done post", "body": "Hello"}])
+    by = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    a.post(f"/week/{by['Early news']}", data={"action": "send", "later": "1", "when": "2030-01-02T09:00"})
+    a.post(f"/week/{by['Early news']}", data={"action": "undo"})
+    assert store.get(by["Early news"])["status"] == "pending"
+    store.mark_posted(by["Done post"])
+    a.post(f"/week/{by['Done post']}", data={"action": "undo"})
+    assert store.get(by["Done post"])["status"] == "pending"

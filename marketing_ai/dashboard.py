@@ -1006,8 +1006,14 @@ def week_action(draft_id: int):
         store.unschedule(draft_id, "rejected") if d["status"] == "scheduled" else store.update(draft_id, status="rejected")
         flash("Skipped. It won't come back.")
     elif action == "undo":
-        store.unschedule(draft_id, "pending")
-        flash("Moved back to your list.")
+        # "Don't send" was clicked on a page loaded before the email went out. Before, it moved an email
+        # that was sending or already sent back to the list, where it could go to everyone a second time.
+        if mailer.is_email(d) and d["status"] in ("sending", "posted"):
+            flash("Too late to stop this one. It already went out to your list." if d["status"] == "posted"
+                  else "Too late to stop this one. It's going out to your list right now.", "bad")
+        else:
+            store.unschedule(draft_id, "pending")
+            flash("Moved back to your list.")
     elif action == "test":
         try:
             log = mailer.send_test(d, b, request.form.get("test_to", ""))
@@ -1045,6 +1051,10 @@ def week_action(draft_id: int):
         flash(("Filled in." if not left else f"Saved. {left} blank{'s' if left != 1 else ''} left.") +
               (f" We also filled the same blank in {_other_cards(also)}." if also else "") +
               " We'll remember your answers for next time.")
+    elif action == "send" and d["status"] in ("sending", "posted", "rejected"):
+        # A second click or an old tab. schedule() leaves these alone, but the owner was told "Sending now".
+        flash({"sending": "This one is already going out to your list.", "posted": "This one already went out.",
+               "rejected": "You skipped this one, so it wasn't sent."}[d["status"]], "bad")
     elif action == "send":
         when = request.form.get("when", "") if request.form.get("later") else datetime.now().isoformat(timespec="minutes")
         problems = mailer.blockers(d, b)
