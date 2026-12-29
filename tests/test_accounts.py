@@ -1229,3 +1229,17 @@ def test_week_dont_send_and_send_respect_an_email_already_out(env):
     store.mark_posted(by["Done post"])
     a.post(f"/week/{by['Done post']}", data={"action": "undo"})
     assert store.get(by["Done post"])["status"] == "pending"
+
+
+def test_unique_slug_never_leaves_a_double_hyphen(env):
+    """A long name cut at 36 characters for the number could end on a hyphen, so the second business
+    got an address like "pecan-street-family-dentistry-texas--2"."""
+    from marketing_ai import config, onboard
+    base = onboard.slugify("Pecan Street Family Dentistry Texas Hill Country")
+    assert base[35] == "-"
+    (config.CLIENTS_DIR / base).mkdir(parents=True)
+    second = onboard.unique_slug(base)
+    assert "--" not in second and second == base[:35] + "-2"
+    (config.CLIENTS_DIR / second).mkdir()
+    assert onboard.unique_slug(base) == base[:35] + "-3"
+    assert onboard.unique_slug("short-name") == "short-name"

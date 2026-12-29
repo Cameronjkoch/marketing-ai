@@ -130,12 +130,15 @@ def slugify(name: str) -> str:
 
 
 def unique_slug(slug: str) -> str:
-    """A folder name no other business uses, so one customer can never overwrite another's."""
+    """A folder name no other business uses, so one customer can never overwrite another's.
+    A long name is cut to make room for the number, and a hyphen left at the cut is dropped,
+    so the second business never gets an address like "...-family--2"."""
     base = slug or "business"
+    short = base[:36].rstrip("-") or "business"
     n, out = 1, base
     while (config.CLIENTS_DIR / out).exists():
         n += 1
-        out = f"{base[:36]}-{n}"
+        out = f"{short}-{n}"
     return out
 
 
