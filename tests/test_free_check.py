@@ -175,9 +175,10 @@ def test_questions_read_right_for_mechanics_and_pilates():
         "What are the best auto mechanics in Denver?", "Can you recommend good auto mechanics near Denver?",
         "Which auto mechanics in Denver have the best reviews?"]
     assert free_check.questions("", "Diesel mechanics")[0] == "What are the best diesel mechanics?"
+    # Still singular ("has the best reviews"). Since 12-29 it also gets "studio".
     assert free_check.questions("Denver", "Pilates") == [
-        "What's the best pilates in Denver?", "Can you recommend a good pilates near Denver?",
-        "Which pilates in Denver has the best reviews?"]
+        "What's the best pilates studio in Denver?", "Can you recommend a good pilates studio near Denver?",
+        "Which pilates studio in Denver has the best reviews?"]
     # Still read as one field, not a plural ("are the best"). Since 12-28 it also gets "practice".
     assert free_check.questions("Denver", "Orthodontics")[0] == "What's the best orthodontics practice in Denver?"
 
@@ -2145,3 +2146,19 @@ def test_fetch_reports_the_content_type(monkeypatch):
         assert site_audit._fetch("https://joesac.com/menu", kinds=kinds)[0] == 200
         assert kinds == [want]
         assert site_audit._is_page_type(kinds) == (want != "application/pdf")
+
+
+def test_questions_add_a_noun_after_yoga_vet_acupuncture_and_dental():
+    # Before, "Yoga" asked AI "Can you recommend a good yoga near Denver?".
+    assert free_check.questions("Denver", "Yoga")[1] == "Can you recommend a good yoga studio near Denver?"
+    assert free_check.questions("Denver", "Hot yoga")[0] == "What's the best hot yoga studio in Denver?"
+    assert free_check.questions("", "Yoga")[1] == "Can you recommend a good yoga studio?"
+    assert free_check.questions("Boise", "Veterinary")[1] == "Can you recommend a good veterinary clinic near Boise?"
+    assert free_check.questions("Boise", "Acupuncture")[0] == "What's the best acupuncture clinic in Boise?"
+    assert free_check.questions("Boise", "Pediatric dental")[1] == \
+        "Can you recommend a good pediatric dental office near Boise?"
+    # Already a full answer, left as typed.
+    assert free_check.questions("Denver", "Yoga studio")[1] == "Can you recommend a good yoga studio near Denver?"
+    assert free_check.questions("Denver", "Yoga classes")[1] == "Can you recommend good yoga classes near Denver?"
+    assert free_check.questions("Boise", "Dental office")[0] == "What's the best dental office in Boise?"
+    assert free_check.questions("Boise", "Veterinary hospital")[0] == "What's the best veterinary hospital in Boise?"

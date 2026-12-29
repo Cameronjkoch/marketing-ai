@@ -280,6 +280,8 @@ _ING_THINGS = {"clothing", "bedding", "lighting", "building", "wedding", "ceilin
 # "HVAC" alone asked "Can you recommend a good HVAC near Waco?", so it gets "company".
 # Medical fields typed as the field ("Orthodontics", "Dermatology", "Pediatrics") asked "a good orthodontics
 # near Denver?", so they get "practice". "Dance" gets "studio" and "Logistics" gets "company".
+# "Yoga" and "Pilates" asked "a good yoga near Denver?", so they get "studio". "Veterinary" and
+# "Acupuncture" get "clinic", and "Dental" (a word that never stands alone) gets "office".
 _FIELD_NOUNS = {"repair": "service", "removal": "service", "control": "service", "design": "service",
                 "preparation": "service", "prep": "service", "therapy": "service", "photography": "service",
                 "insurance": "service", "installation": "service", "maintenance": "service",
@@ -288,7 +290,8 @@ _FIELD_NOUNS = {"repair": "service", "removal": "service", "control": "service",
                 "dentistry": "practice", "chiropractic": "office", "hvac": "company",
                 "orthodontics": "practice", "pediatrics": "practice", "dermatology": "practice",
                 "optometry": "practice", "podiatry": "practice", "audiology": "practice",
-                "dance": "studio", "logistics": "company"}
+                "dance": "studio", "logistics": "company", "yoga": "studio", "pilates": "studio",
+                "veterinary": "clinic", "acupuncture": "clinic", "dental": "office"}
 
 
 def _as_service(type_words: str, local: bool = True) -> str:
