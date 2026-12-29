@@ -2162,3 +2162,15 @@ def test_questions_add_a_noun_after_yoga_vet_acupuncture_and_dental():
     assert free_check.questions("Denver", "Yoga classes")[1] == "Can you recommend good yoga classes near Denver?"
     assert free_check.questions("Boise", "Dental office")[0] == "What's the best dental office in Boise?"
     assert free_check.questions("Boise", "Veterinary hospital")[0] == "What's the best veterinary hospital in Boise?"
+
+
+def test_long_h1_is_cut_at_a_word_with_dots():
+    # The score breakdown cut the homepage heading at 60 characters mid-word ("...adults and senio").
+    h1 = "Gentle family dental care in Denver for kids, adults and seniors since 2004"
+    s = next(x for x in geo.score(Brand("t", {"name": "T"}), {"h1": [h1]}, [])["groups"]["Content readiness"]["signals"]
+             if x["label"] == "Clear H1 heading")
+    assert s["measured"] == "Gentle family dental care in Denver for kids, adults and..."
+    assert s["points"] == 4
+    assert geo._clip("Short heading") == "Short heading"
+    assert geo._clip("x" * 80) == "x" * 57 + "..."
+    assert len(geo._clip(h1)) <= 60

@@ -200,6 +200,18 @@ def _count(n: int, noun: str) -> str:
     return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
+def _clip(text: str, limit: int = 60) -> str:
+    """Text cut to fit at a word break, with "..." when anything was cut. Before, the homepage heading
+    was cut at 60 characters mid-word, so owners read "Found: ...for kids, adults and senio"."""
+    text = " ".join(str(text).split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 3]
+    if " " in cut and text[limit - 3] != " ":
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,;:-") + "..."
+
+
 def _signal(label, points, max_points, measured):
     return {"label": label, "points": round(points, 1), "max": max_points, "measured": measured}
 
@@ -270,7 +282,7 @@ def score(brand: Brand, audit: dict, answers: list[dict]) -> dict:
     content = [
         _signal("Title and meta description", 3 * title_ok + 3 * meta_ok, 6,
                 f"title {a.get('title_length', 0)} chars, meta {a.get('meta_description_length', 0)} chars"),
-        _signal("Clear H1 heading", 4 if a.get("h1") else 0, 4, (a.get("h1") or ["none"])[0][:60]),
+        _signal("Clear H1 heading", 4 if a.get("h1") else 0, 4, _clip((a.get("h1") or ["none"])[0])),
         _signal("Enough text for AI to quote (500+ words)", min(6, 6 * a.get("word_count", 0) / 500), 6,
                 _count(a.get("word_count", 0), "word")),
         _signal("FAQ content", 7 if faq else 0, 7, faq_found),
