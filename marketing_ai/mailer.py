@@ -265,8 +265,23 @@ def _no_name_possessive(text: str) -> str:
     return _POSSESSIVE_RE.sub("your", text)
 
 
+def greeting_name(first_name) -> str:
+    """A first name as it should read in "Hi Jane,". Lists exported from sign-up forms often hold
+    names typed all lowercase or all caps, so emails went out as "Hi jane," or "Hi JANE,". Those two
+    are fixed. A name with mixed case ("DeShawn", "McKay") is the person's own spelling, so it's kept,
+    and so are short caps like "AJ" or "TJ", which are often the real name."""
+    s = " ".join(str(first_name or "").split())
+    if s == s.lower():
+        return re.sub(r"[^\W\d_]+", lambda m: m.group(0)[:1].upper() + m.group(0)[1:], s)
+    if s == s.upper():
+        return " ".join(re.sub(r"[^\W\d_]+", lambda m: m.group(0)[:1] + m.group(0)[1:].lower(), w)
+                        if sum(c.isalpha() for c in w) >= 3 else w for w in s.split())
+    return s
+
+
 def subject_for(draft: dict, first_name: str = "") -> str:
     """The subject line, with {first_name} filled in like the body, or dropped neatly when there's no name."""
+    first_name = greeting_name(first_name)
     # One line only. A title with a line break (pasted, or written by an agent) made EmailMessage
     # refuse the Subject header, so the send failed every time and the draft sat stuck as approved.
     s = re.sub(r"^Follow-up \d+:\s*", "", " ".join(draft["title"].split()))
@@ -285,6 +300,7 @@ def build(draft: dict, brand: Brand, to: str, first_name: str = "") -> EmailMess
     s, cfg = smtp_settings(), sender(brand)
     reply_to = cfg.get("reply_to") or s["from"]
     unsub = unsubscribe_url(brand, to)
+    first_name = greeting_name(first_name)
     body = draft["body"] if first_name else _no_name_possessive(draft["body"])
     body = body.replace("{first_name}", first_name or "there").rstrip()
     body += f"\n\n--\n{brand.name}\n{cfg.get('mailing_address', '')}\n"

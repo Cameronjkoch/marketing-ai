@@ -233,6 +233,20 @@ def test_first_name_possessive_reads_your_when_there_is_no_name(env, title, body
     assert m.get_body().get_content().startswith(start)
 
 
+@pytest.mark.parametrize("name,want", [
+    ("jane", "Jane"), ("JANE", "Jane"), ("mary-jane", "Mary-Jane"), ("JO-ANN", "Jo-Ann"), ("o'brien", "O'Brien"),
+    ("jos\u00e9", "Jos\u00e9"), ("DeShawn", "DeShawn"), ("mcKay", "mcKay"), ("AJ", "AJ"), ("TJ SMITH", "TJ Smith"),
+    ("  jane  ", "Jane"),
+])
+def test_first_name_typed_all_lowercase_or_all_caps_reads_like_a_name(env, name, want):
+    # lists from sign-up forms hold "jane" or "JANE", so emails opened "Hi jane," or "Hi JANE,"
+    from marketing_ai import brand as brands
+    d = {**email(), "title": "A quick idea, {first_name}", "body": "Hi {first_name}, hello."}
+    m = mailer.build(d, brands.load("ravenmark"), "owner@joesac.com", name)
+    assert m["Subject"] == f"A quick idea, {want}"
+    assert m.get_body().get_content().startswith(f"Hi {want}, hello.")
+
+
 def test_status_shows_why_a_send_failed_without_the_address(env):
     env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), email(to="owner@other.com")]})
     failed, fine = sorted(d["id"] for d in store.list_drafts(client="ravenmark"))
