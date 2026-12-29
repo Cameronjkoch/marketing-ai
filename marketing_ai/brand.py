@@ -32,7 +32,8 @@ SHARED_HOSTS = ("facebook.com", "fb.com", "instagram.com", "tiktok.com", "linked
                 "youtube.com", "pinterest.com", "threads.net", "yelp.com", "nextdoor.com", "linktr.ee",
                 "google.com", "g.page", "etsy.com", "amazon.com", "ebay.com", "houzz.com", "angi.com",
                 "thumbtack.com", "bbb.org")
-LEGAL_END_RE = re.compile(r"(?i)(?:[\s,]+(?:llc|l\.l\.c|inc|incorporated|corp|ltd|pllc|llp|l\.l\.p|p\.c|p\.a)"
+# "P.L.L.C." and "L.P." count with their dots. A bare "LP" doesn't, since it can be part of a name ("Vinyl LP").
+LEGAL_END_RE = re.compile(r"(?i)(?:[\s,]+(?:llc|l\.l\.c|inc|incorporated|corp|ltd|pllc|p\.l\.l\.c|llp|l\.l\.p|l\.p|p\.c|p\.a)"
                           r"|\s*,\s*(?:pc|pa))\.?$")
 # US states and DC, by name and postal code. "Joe's Pizza - Fort Worth TX" names the town and its state, not
 # another way of writing the business, and "Hill Country BBQ - Texas" names only a state.

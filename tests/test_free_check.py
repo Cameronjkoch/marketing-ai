@@ -1236,6 +1236,26 @@ def test_mention_found_without_dotted_or_professional_legal_ending():
     assert not hit("Fix My PC", "Who can fix my roof? Try Ace Roofing.")
 
 
+def test_mention_found_without_fully_dotted_pllc_or_lp():
+    """"PLLC" was dropped but the dotted "P.L.L.C." that dental and law offices often print was not, and
+    neither was "L.P.", so "Hart Dental, P.L.L.C." read as "not named" when AI said "Hart Dental"."""
+    from marketing_ai import geo
+    from marketing_ai.brand import Brand
+
+    def hit(name, answer):
+        return geo._mentioned(Brand("x", {"name": name, "website": "https://example.org", "city": "Denver"}), answer, [])
+
+    assert hit("Hart Dental, P.L.L.C.", "Hart Dental is open Saturdays.")
+    assert hit("Hart Dental P.L.L.C", "Hart Dental is open Saturdays.")
+    assert hit("Lone Star Homes, L.P.", "Lone Star Homes builds in Denver.")
+    assert hit("Lone Star Homes L.P.", "Lone Star Homes builds in Denver.")
+    # Still at least two words, so a leftover never matches someone else
+    assert not hit("Hart P.L.L.C.", "Hart Plumbing is good.")
+    assert not hit("Denver L.P.", "The best builder in Denver is Ace.")
+    # "LP" without dots can be part of a name, like a record shop's
+    assert not hit("Vinyl LP", "Try Vinyl Records on Main.")
+
+
 def test_mention_found_with_or_without_accents():
     """A visitor typing "Café Brazil" was told AI did not name them when the answer said "Cafe Brazil"
     (or the other way round), and their own business was listed as a competitor AI named instead."""
