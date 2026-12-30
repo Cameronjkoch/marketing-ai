@@ -74,9 +74,11 @@ def _clean(d: dict) -> tuple[dict | None, str]:
 
 
 def already_contacted(email: str) -> bool:
-    """Anyone emailed or queued before is never emailed again by the agent."""
+    """Anyone emailed or queued before is never emailed again by the agent. A sent email that was
+    rejected afterwards still counts, since that person already got it."""
     with store.connect() as conn:
-        rows = conn.execute("SELECT meta FROM drafts WHERE client = ? AND kind = 'outreach_email' AND status != 'rejected'",
+        rows = conn.execute("SELECT meta FROM drafts WHERE client = ? AND kind = 'outreach_email'"
+                            " AND (status != 'rejected' OR sent_at IS NOT NULL)",
                             (CLIENT,)).fetchall()
     # Addresses saved before 12-17 weren't cleaned ("mailto:Jane@X.com"), so compare them cleaned too.
     # Before, that old draft didn't match "jane@x.com" and the same person could be emailed twice.

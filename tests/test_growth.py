@@ -368,3 +368,20 @@ def test_sent_outreach_card_says_one_contact_not_contacts(env, monkeypatch):
     assert dashboard.send_due_now() == 1
     page = env.get("/drafts?client=ravenmark&status=posted").get_data(as_text=True)
     assert "to 1 of 1 contact</b>" in page and "1 of 1 contacts" not in page
+
+
+
+def test_a_sent_outreach_email_rejected_later_still_counts_as_contacted(env):
+    """A sent email rejected afterwards (before the drafts page stopped that) no longer counted, so
+    the agent could email the same person again. An unsent rejected one can still be rewritten."""
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), email(to="hi@other.com")]})
+    sent, unsent = sorted(store.list_drafts(client="ravenmark"), key=lambda d: d["id"])
+    store.update(sent["id"], status="approved")
+    store.schedule(sent["id"], "2030-01-01T09:00")
+    assert store.claim_for_send(sent["id"])
+    store.finish_send(sent["id"], {"mode": "dry run"})
+    store.update(sent["id"], status="rejected")
+    store.update(unsent["id"], status="rejected")
+    out = env.post("/api/growth/drafts", headers=AUTH,
+                   json={"drafts": [email(), email(to="hi@other.com")]}).get_json()
+    assert out["added"] == 1 and [s["reason"] for s in out["skipped"]] == ["already contacted"]

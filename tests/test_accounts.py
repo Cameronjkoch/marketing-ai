@@ -1256,3 +1256,27 @@ def test_owner_home_only_promises_a_weekly_check_when_tracking_is_on(env):
     tracking.save(dashboard_mod.brands.load("alpha"), enabled=False)
     page = a.get("/client/alpha").get_data(as_text=True)
     assert "We check again every" not in page
+
+
+def test_drafts_page_will_not_move_a_sent_email_back(env):
+    """Reject or Back to pending on a sent email moved it back, where approving it again could send
+    it to the whole list twice. The buttons are gone and a page loaded earlier is refused."""
+    a = env["as"](env["boss"])
+    store.add_drafts("alpha", "content", "r-sent", [{"kind": "newsletter", "title": "Sent news", "body": "Hi"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Sent news"][0]["id"]
+    store.update(did, status="approved")
+    store.schedule(did, "2030-01-02T09:00")
+    assert store.claim_for_send(did)
+    store.finish_send(did, {"mode": "dry run"})
+    page = a.get("/drafts?client=alpha&status=posted").get_data(as_text=True)
+    assert "Sent news" in page and 'name="action" value="rejected"' not in page
+    assert 'name="action" value="pending"' not in page
+    for action in ("rejected", "pending", "approved"):
+        msg = a.post(f"/draft/{did}", data={"action": action}, follow_redirects=True).get_data(as_text=True)
+        assert "already went out" in msg and store.get(did)["status"] == "posted"
+    # a posted social post can still go back to pending, since those are posted by hand
+    store.add_drafts("alpha", "content", "r-li", [{"kind": "linkedin_post", "title": "Hand post", "body": "Hi"}])
+    li = [d for d in store.list_drafts(client="alpha") if d["title"] == "Hand post"][0]["id"]
+    store.mark_posted(li)
+    a.post(f"/draft/{li}", data={"action": "pending"})
+    assert store.get(li)["status"] == "pending"

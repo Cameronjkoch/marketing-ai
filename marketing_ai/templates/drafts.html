@@ -242,11 +242,12 @@
   <div class="actions">
     <button class="btn ghost" name="action" value="save">{{ icon('save', 15) }} Save edits</button>
     <button class="btn ghost" type="button" data-copy onclick="copyDraft(this)">{{ icon('copy', 15) }} Copy</button>
-    {% if d.status != 'pending' %}<button class="btn ghost" name="action" value="pending">{{ icon('undo', 15) }} Back to pending</button>{% endif %}
+    {% set gone = d.kind in ('newsletter', 'email_sequence', 'outreach_email') and d.status in ('sending', 'posted') %}
+    {% if d.status != 'pending' and not gone %}<button class="btn ghost" name="action" value="pending">{{ icon('undo', 15) }} Back to pending</button>{% endif %}
     <span class="grow"></span>
     {% if d.status in ('approved', 'scheduled') %}<button class="btn" name="action" value="posted">{{ icon('send', 15) }} Mark posted</button>{% endif %}
     <span class="split">
-      {% if d.status != 'rejected' %}<button class="btn reject" name="action" value="rejected" data-reject>{{ icon('x', 15) }} Reject</button>{% endif %}
+      {% if d.status != 'rejected' and not gone %}<button class="btn reject" name="action" value="rejected" data-reject>{{ icon('x', 15) }} Reject</button>{% endif %}
       {% if d.status in ('pending', 'rejected') %}<button class="btn approve" name="action" value="approved" data-approve>{{ icon('check', 15) }} Approve</button>{% endif %}
     </span>
   </div>

@@ -1173,6 +1173,12 @@ def update_draft(draft_id: int):
             flash(f"Approved. Sending to {d['meta'].get('to')} in about a minute.")
         else:
             flash("Not sent. " + " ".join(mailer.blockers(d, b)), "bad")
+    elif action in ("approved", "rejected", "pending") and mailer.is_email(d) and d["status"] in ("sending", "posted"):
+        # A page loaded before the send, or Back to pending on a sent email. Before, it moved the email
+        # back, where approving it again could send it to the whole list twice, and rejecting a sent
+        # outreach email made the growth agent forget that person was already emailed.
+        flash("This email already went out, so it stays marked as sent." if d["status"] == "posted"
+              else "This email is going out right now, so it can't be moved.", "bad")
     elif action in ("approved", "rejected", "pending"):
         if d["status"] == "scheduled":
             store.unschedule(draft_id, action)
