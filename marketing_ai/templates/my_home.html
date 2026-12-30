@@ -126,7 +126,7 @@
           <span>"{{ a.query }}"{% if not a.mentioned and a.businesses %}<span class="who">Named instead: {{ a.businesses[:3]|join(', ') }}</span>{% endif %}</span></li>
         {% endfor %}
       </ul>
-      <p class="xs muted" style="margin:14px 0 0">We check again every {{ days[track.weekday] }}, so you can see it change.</p>
+      {% if track.enabled %}<p class="xs muted" style="margin:14px 0 0">We check again every {{ days[track.weekday] }}, so you can see it change.</p>{% endif %}
       <details class="more">
         <summary>See how the score is worked out</summary>
         {% for name, g in geo.groups.items() %}

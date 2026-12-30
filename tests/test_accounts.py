@@ -1243,3 +1243,16 @@ def test_unique_slug_never_leaves_a_double_hyphen(env):
     (config.CLIENTS_DIR / second).mkdir()
     assert onboard.unique_slug(base) == base[:35] + "-3"
     assert onboard.unique_slug("short-name") == "short-name"
+
+
+def test_owner_home_only_promises_a_weekly_check_when_tracking_is_on(env):
+    """The owner's home always said "We check again every Monday", even after weekly tracking was
+    turned off on the admin page, so it promised a check that would never run."""
+    from marketing_ai import tracking
+    a = env["as"](env["alice"])
+    store.add_geo_snapshot("alpha", {"score": 42, "answers": [], "groups": {}})
+    page = a.get("/client/alpha").get_data(as_text=True)  # first visit turns weekly checks on
+    assert "We check again every Monday" in page
+    tracking.save(dashboard_mod.brands.load("alpha"), enabled=False)
+    page = a.get("/client/alpha").get_data(as_text=True)
+    assert "We check again every" not in page
