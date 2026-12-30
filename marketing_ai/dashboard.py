@@ -1002,6 +1002,11 @@ def week_action(draft_id: int):
     elif action == "posted":
         store.mark_posted(draft_id)
         flash("Nice. Moved to Done.")
+    elif action == "skip" and mailer.is_email(d) and d["status"] in ("sending", "posted"):
+        # Skip on a page loaded before the email went out. Before, it marked a sent email as skipped,
+        # told the owner "It won't come back" and dropped it from Done, though everyone already got it.
+        flash("Too late to skip this one. It already went out to your list." if d["status"] == "posted"
+              else "Too late to skip this one. It's going out to your list right now.", "bad")
     elif action == "skip":
         store.unschedule(draft_id, "rejected") if d["status"] == "scheduled" else store.update(draft_id, status="rejected")
         flash("Skipped. It won't come back.")

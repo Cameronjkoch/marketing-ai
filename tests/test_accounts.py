@@ -1231,6 +1231,30 @@ def test_week_dont_send_and_send_respect_an_email_already_out(env):
     assert store.get(by["Done post"])["status"] == "pending"
 
 
+def test_week_skip_leaves_an_email_already_out_alone(env):
+    """Skip on a page loaded before the email went out marked a sent email as skipped ("It won't come
+    back"), so it dropped out of Done though the whole list already got it."""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r-skip", [{"kind": "newsletter", "title": "Skip news", "body": "Hi {first_name}"},
+                                                   {"kind": "newsletter", "title": "Skip early", "body": "Hi {first_name}"},
+                                                   {"kind": "instagram_post", "title": "Skip post", "body": "Hello"}])
+    by = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    did = by["Skip news"]
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'sending' WHERE id = ?", (did,))
+    page = a.post(f"/week/{did}", data={"action": "skip"}, follow_redirects=True).get_data(as_text=True)
+    assert "going out to your list right now" in page and "It won't come back" not in page
+    assert store.get(did)["status"] == "sending"
+    store.mark_posted(did)
+    page = a.post(f"/week/{did}", data={"action": "skip"}, follow_redirects=True).get_data(as_text=True)
+    assert "already went out to your list" in page and store.get(did)["status"] == "posted"
+    # Skip before it goes still works, for emails and social posts
+    a.post(f"/week/{by['Skip early']}", data={"action": "skip"})
+    assert store.get(by["Skip early"])["status"] == "rejected"
+    a.post(f"/week/{by['Skip post']}", data={"action": "skip"})
+    assert store.get(by["Skip post"])["status"] == "rejected"
+
+
 def test_unique_slug_never_leaves_a_double_hyphen(env):
     """A long name cut at 36 characters for the number could end on a hyphen, so the second business
     got an address like "pecan-street-family-dentistry-texas--2"."""
