@@ -89,9 +89,12 @@ def already_contacted(email: str) -> bool:
 def sent_today() -> int:
     start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat(timespec="seconds")
     with store.connect() as conn:
+        # A sent email counts on the day it went out. Before, it counted on the day it was last
+        # touched, so saving an edit to yesterday's sent email (Save edits shows on sent emails)
+        # used up one of today's sends.
         return conn.execute("SELECT COUNT(*) FROM drafts WHERE client = ? AND kind = 'outreach_email'"
-                            " AND status IN ('scheduled', 'sending', 'posted') AND updated_at >= ?",
-                            (CLIENT, start)).fetchone()[0]
+                            " AND (sent_at >= ? OR (status IN ('scheduled', 'sending') AND updated_at >= ?))",
+                            (CLIENT, start, start)).fetchone()[0]
 
 
 def add(drafts: list, run_id: str) -> dict:

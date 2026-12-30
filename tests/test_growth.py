@@ -385,3 +385,21 @@ def test_a_sent_outreach_email_rejected_later_still_counts_as_contacted(env):
     out = env.post("/api/growth/drafts", headers=AUTH,
                    json={"drafts": [email(), email(to="hi@other.com")]}).get_json()
     assert out["added"] == 1 and [s["reason"] for s in out["skipped"]] == ["already contacted"]
+
+
+def test_editing_yesterdays_sent_email_does_not_use_todays_cap(env):
+    from datetime import datetime, timedelta
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), email("b@x.com"), email("c@x.com")]})
+    ids = [d["id"] for d in store.list_drafts(client="ravenmark")]
+    yesterday = (datetime.now() - timedelta(days=1)).isoformat(timespec="seconds")
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'posted', sent_at = ?, updated_at = ? WHERE id = ?", (yesterday, yesterday, ids[0]))
+        conn.execute("UPDATE drafts SET status = 'posted', sent_at = ?, updated_at = ? WHERE id = ?", (yesterday, yesterday, ids[1]))
+    assert growth.sent_today() == 0
+    store.update(ids[0], body="Fixed a typo after it went out.")  # Save edits on the drafts page
+    assert growth.sent_today() == 0
+    store.update(ids[2], status="approved")
+    store.schedule(ids[2], datetime.now().isoformat(timespec="minutes"))
+    assert growth.sent_today() == 1  # queued today
+    store.finish_send(ids[2], {})
+    assert growth.sent_today() == 1  # sent today
