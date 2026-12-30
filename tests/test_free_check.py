@@ -210,6 +210,19 @@ def test_questions_without_a_city_for_online_businesses():
     assert err == "" and v["city"] == "Onley, VA"
 
 
+def test_joined_no_place_words_count_as_no_city():
+    # "Online, USA" asked AI "What's the best olive oil shop in Online, USA?" before
+    for typed in ("Online, USA", "Online / Nationwide", "USA & worldwide", "online and nationwide",
+                  "Nationwide (USA)", "United States of America", "Ships nationwide", "US or online."):
+        v, err = free_check.clean_inputs({**FORM, "city": typed})
+        assert err == "" and v["city"] == "", typed
+    # A real place stays, even next to a no-place word
+    for typed in ("Austin, US", "Denver / online", "Portland, OR", "Online, Austin", "Washington D.C.",
+                  "Minneapolis and St. Paul", "Winston-Salem"):
+        v, err = free_check.clean_inputs({**FORM, "city": typed})
+        assert err == "" and v["city"] == typed, typed
+
+
 def test_online_shop_can_run_the_free_check_without_a_city(env):
     c = env["c"]
     assert 'name="city" required' not in c.get("/free-check").get_data(as_text=True)

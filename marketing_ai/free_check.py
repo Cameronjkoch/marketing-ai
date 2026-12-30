@@ -112,7 +112,19 @@ PLAIN_FIXES_ONLINE = {
 # Typed in the city box by a business with no single town. Treated as no city.
 NO_PLACE = {"online", "online only", "online store", "online shop", "internet", "web", "nationwide", "national",
             "usa", "us", "u.s", "u.s.a", "united states", "anywhere", "everywhere", "worldwide", "global", "remote",
-            "n/a", "na", "none", "-"}
+            "n/a", "na", "none", "-", "united states of america", "ships nationwide", "nationwide shipping",
+            "worldwide shipping", "ships worldwide"}
+# Words that join two no-place answers ("Online, USA", "Online / Nationwide", "USA & worldwide").
+_PLACE_JOIN_RE = re.compile(r"\s*(?:[,/&+()]|\band\b|\bor\b)\s*", re.IGNORECASE)
+
+
+def _no_place(place: str) -> bool:
+    """True when the city box holds only words for "no single town", alone or joined."""
+    def one(part: str) -> bool:
+        part = part.strip(" .,;:!?")
+        return part in NO_PLACE or " ".join(part.replace("-", " ").split()) in NO_PLACE
+    parts = [p for p in _PLACE_JOIN_RE.split(place) if p.strip(" .,;:!?")]
+    return one(place) or (bool(parts) and all(one(p) for p in parts))
 # Real business names use "!", "#", ":" and dashes ("Yo! Sushi", "Joe's Pizza #2", "Smith Dental: Kids",
 # "N.A.I.L. — Neeley AI Leadership Club", and phones turn "--" into "—"). Mention matching ignores them.
 # People also paste a name the way their page title shows it ("Joe's AC | Heating & Cooling", and
@@ -166,7 +178,9 @@ def clean_inputs(form) -> tuple[dict, str]:
     # City is optional. Online shops and software companies leave it blank or type "online".
     # "Online!", "Nationwide," and "online-only" count too, so end punctuation and dashes are ignored here.
     place = v["city"].lower().strip(" .,;:!?")
-    if place in NO_PLACE or " ".join(place.replace("-", " ").split()) in NO_PLACE:
+    # Two such words joined ("Online, USA", "Online / Nationwide") count too. Before, AI was asked
+    # "What's the best candle shop in Online, USA?".
+    if _no_place(place):
         v["city"] = ""
     # A full stop or comma typed after the city ("Denver.", "Austin, TX," and phones add "." after a
     # double space) went into every question: "What's the best plumber in Denver.?". Abbreviations
