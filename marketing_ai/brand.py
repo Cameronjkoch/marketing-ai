@@ -251,7 +251,7 @@ class Brand:
             hits = [w for w in self.banned_words() if re.search(_word_re(w), lower)]
             if hits:
                 warnings.append("banned words: " + ", ".join(hits))
-        if "[confirm" in lower:
+        if re.search(r"\[confirm(?![a-z])", lower):
             warnings.append("has [CONFIRM] placeholders to fill in")
         return warnings
 

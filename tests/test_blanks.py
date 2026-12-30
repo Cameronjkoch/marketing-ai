@@ -96,3 +96,17 @@ def test_phone_and_hours_blank_fills_from_answers_typed_on_cards():
     both = Brand("t", {"name": "Joe's AC", "phone": "817-555-0100", "hours": "Daily 7-7",
                        "owner_answers": {"hours": "Mon-Fri 8-5"}})
     assert blanks.fill(draft, both, is_email=False) == ("x", "Reach us at 817-555-0100, Daily 7-7.")
+
+
+def test_confirmed_in_brackets_is_the_owners_text_not_a_blank():
+    from marketing_ai import mailer
+    text = "Your table is [Confirmed]. Bring your [Confirmation number]."
+    assert blanks.find(text) == []
+    assert blanks.fill({"title": "x", "body": text}, Brand("t", {"name": "Joe's AC"}), is_email=True) is None
+    assert not mailer.PLACEHOLDER_RE.search(text)
+    assert "has [CONFIRM] placeholders to fill in" not in Brand("t", {"name": "Joe's AC"}).lint(text)
+    # Real blanks still count, with or without a colon, any case
+    for real in ["[CONFIRM: phone]", "[CONFIRM]", "[confirm phone]", "[CONFIRM:hours]"]:
+        assert blanks.find(real), real
+        assert mailer.PLACEHOLDER_RE.search(real), real
+        assert "has [CONFIRM] placeholders to fill in" in Brand("t", {"name": "Joe's AC"}).lint(real), real

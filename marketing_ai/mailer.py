@@ -35,7 +35,7 @@ def clean_address(text) -> str:
     return (m.group(1) if m else s).strip().lower()
 
 
-PLACEHOLDER_RE = re.compile(r"\[CONFIRM[^\]]*\]", re.I)
+PLACEHOLDER_RE = re.compile(r"\[CONFIRM(?![a-z])[^\]]*\]", re.I)  # not "[Confirmed]", see blanks.BLANK_RE
 MAX_ATTACH_BYTES = 10 * 1024 * 1024  # all images on one email together, so it isn't bounced or clipped
 
 

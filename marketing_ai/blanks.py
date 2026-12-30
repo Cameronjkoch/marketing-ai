@@ -11,7 +11,9 @@ import re
 from . import brand as brands
 from .brand import Brand
 
-BLANK_RE = re.compile(r"\[CONFIRM:?\s*([^\]]*)\]", re.I)
+# "CONFIRM" as a whole word only. "[Confirmed]" or "[Confirmation number]" typed by an owner is their own
+# text, but it read as a blank asking "ed?" and the email could never be sent.
+BLANK_RE = re.compile(r"\[CONFIRM(?![a-z]):?\s*([^\]]*)\]", re.I)
 FIRST_NAME_RE = re.compile(r"first.?name|merge field|recipient.?s? name|customer.?s? name", re.I)
 # A name blank about the writer's side (a sign-off) is the owner's to fill. "{first_name}" is the reader,
 # so turning "[CONFIRM: owner's first name]" into it signed the email to Jane "Thanks, Jane".
