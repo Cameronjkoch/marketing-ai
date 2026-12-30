@@ -161,10 +161,18 @@ def _send_error(send_log) -> str:
         log = json.loads(send_log or "{}")
     except (TypeError, ValueError):
         return ""
-    err = log.get("error") if isinstance(log, dict) else None
+    if not isinstance(log, dict):
+        return ""
+    err = log.get("error")
+    failed = log.get("failed")
+    if (not isinstance(err, str) or not err.strip()) and isinstance(failed, list) and failed:
+        # The mail service refused some or all recipients. The draft is still marked sent (posted),
+        # so before, a refused outreach email looked delivered in the status and the agent's logs.
+        sent = log.get("sent", 0)
+        err = f"{len(failed)} of {sent + len(failed)} didn't go through. {failed[0]}"
     if not isinstance(err, str) or not err.strip():
         return ""
-    return _ANY_EMAIL.sub("[address]", " ".join(err.split()))[:300]
+    return _ANY_EMAIL.sub("[address]", " ".join(str(err).split()))[:300]
 
 
 def status() -> dict:
@@ -176,7 +184,7 @@ def status() -> dict:
                               " WHERE client = ? AND agent = ? ORDER BY id DESC LIMIT 60", (CLIENT, AGENT)):
             d = dict(r)
             log = d.pop("send_log")
-            err = _send_error(log) if d["status"] == "approved" and not d["sent_at"] else ""
+            err = _send_error(log) if (d["status"] == "approved" and not d["sent_at"]) or d["status"] == "posted" else ""
             if err:
                 d["send_error"] = err
             mine.append(d)
@@ -189,6 +197,14 @@ def status() -> dict:
             if err:
                 failed_sends.append({"id": r["id"], "kind": r["kind"], "title": r["title"],
                                      "since": r["updated_at"], "send_error": err})
+        # Sent, but the mail service refused it (log["failed"]). Listed too, so it isn't counted as delivered.
+        for r in conn.execute("SELECT id, kind, title, sent_at, send_log FROM drafts WHERE client = ? AND agent = ?"
+                              " AND status = 'posted' AND send_log LIKE '%\"failed\": [\"%' ORDER BY id",
+                              (CLIENT, AGENT)):
+            err = _send_error(r["send_log"])
+            if err:
+                failed_sends.append({"id": r["id"], "kind": r["kind"], "title": r["title"],
+                                     "since": r["sent_at"], "send_error": err})
         counts = {r[0]: r[1] for r in conn.execute(
             "SELECT status, COUNT(*) FROM drafts WHERE client = ? AND agent = ? GROUP BY status", (CLIENT, AGENT))}
 

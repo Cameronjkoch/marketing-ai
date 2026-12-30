@@ -271,6 +271,33 @@ def test_status_lists_old_failed_sends_past_the_recent_60(env):
     assert "owner@joesac.com" not in json.dumps(s)
 
 
+def test_status_reports_a_sent_email_the_mail_service_refused(env, monkeypatch):
+    """A refused recipient comes back in send_log["failed"] and the draft is still marked sent
+    (posted). Before, the status showed it with no error, so the agent logged it as delivered."""
+    from marketing_ai import dashboard
+    env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email(), email(to="owner@other.com")]})
+    refused, fine = sorted(d["id"] for d in store.list_drafts(client="ravenmark"))
+    for did in (refused, fine):
+        store.update(did, status="approved")
+        store.schedule(did, "2026-01-01T00:00")
+    real = mailer._deliver
+
+    def deliver(msgs, force_real=False):
+        if msgs[0]["To"] == "owner@joesac.com":
+            return {"mode": "resend api", "sent": 0, "at": "2026-12-30T10:00:00",
+                    "failed": ["owner@joesac.com: Resend said 422: {\"message\": \"Invalid `to` field\"}"]}
+        return real(msgs, force_real)
+    monkeypatch.setattr(mailer, "_deliver", deliver)
+    assert dashboard.send_due_now() == 2
+    assert store.get(refused)["status"] == "posted"  # unchanged: it is not retried on its own
+    s = env.get("/api/growth/status", headers=AUTH).get_json()
+    rows = {d["id"]: d for d in s["recent_drafts"]}
+    assert rows[refused]["send_error"].startswith("1 of 1 didn't go through. [address]: Resend said 422")
+    assert "send_error" not in rows[fine]
+    assert [f["id"] for f in s["failed_sends"]] == [refused] and s["failed_sends"][0]["since"]
+    assert "owner@joesac.com" not in json.dumps(s)
+
+
 def test_status_failed_sends_empty_when_nothing_failed(env):
     env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [email()]})
     assert env.get("/api/growth/status", headers=AUTH).get_json()["failed_sends"] == []
