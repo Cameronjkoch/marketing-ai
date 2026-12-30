@@ -1583,7 +1583,11 @@ def unsubscribe(slug: str, token: str, sig: str):
 def tracking_settings(slug: str):
     b = brands.load(slug)
     s = tracking.update_from_form(b, request.form)
-    if s["enabled"]:
+    if s["enabled"] and not b.get("geo_queries"):
+        # is_due never fires without buyer questions, so naming a next check (at "$0.00") promised
+        # one that would never run.
+        flash("Weekly tracking is on, but no check runs until there are buyer questions.")
+    elif s["enabled"]:
         # A check that is already owed runs on the tracker's next pass (every 5 minutes), so say so,
         # the way the tracking card does. Before, it named the current hour ("Wed Dec 23 at 2 AM" at
         # 2:41 AM), which read as a time already gone, and padded the day ("Dec 03").

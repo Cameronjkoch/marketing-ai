@@ -1304,3 +1304,18 @@ def test_drafts_page_will_not_move_a_sent_email_back(env):
     store.mark_posted(li)
     a.post(f"/draft/{li}", data={"action": "pending"})
     assert store.get(li)["status"] == "pending"
+
+
+def test_tracking_does_not_promise_a_check_without_buyer_questions(env):
+    """With weekly tracking on and no buyer questions, the save message said "Next check Mon Jan 4 at
+    9 AM, about $0.00 each time." and the card named a next check, but is_due never fires without
+    questions, so that check would never run."""
+    from marketing_ai.brand import save_profile
+    b = dashboard_mod.brands.load("alpha")
+    save_profile("alpha", {**b.data, "geo_queries": []})
+    c = env["as"](env["boss"])
+    page = c.post("/client/alpha/tracking", data={"enabled": "1", "weekday": "0", "hour": "9"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "no check runs until there are buyer questions" in page
+    assert "Next check" not in page and "Next: <b>" not in page
+    assert "No check runs until there are buyer questions." in page

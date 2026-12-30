@@ -183,7 +183,7 @@
     <p class="xs muted" style="margin:8px 0 0">
       {% set nq = b.get('geo_queries', [])|length %}{% set qs = nq ~ (' question' if nq == 1 else ' questions') %}
       {% if solo %}{{ qs }}, included in your plan.{% else %}About <b class="mono">${{ '%.2f'|format(track_cost) }}</b> per check ({{ qs }}).{% endif %}
-      {% if track.enabled %}Next: <b>{{ 'any minute now' if track_due else track_next.strftime('%a %b %d, %I %p').replace(' 0', ' ') }}</b>.{% elif not solo %}Nothing runs or costs money while it's off.{% endif %}
+      {% if track.enabled and not nq %}No check runs until there are buyer questions.{% elif track.enabled %}Next: <b>{{ 'any minute now' if track_due else track_next.strftime('%a %b %d, %I %p').replace(' 0', ' ') }}</b>.{% elif not solo %}Nothing runs or costs money while it's off.{% endif %}
     </p>
     {% if track.last_error %}<div class="note bad" style="margin-top:10px">{{ icon('alert') }}<div><b>Last weekly check failed.</b> {{ track.last_error }} It will try again next week, or check now.</div></div>{% endif %}
     <form method="post" action="{{ url_for('check_now', slug=b.slug) }}" style="margin-top:10px">
