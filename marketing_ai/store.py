@@ -117,12 +117,18 @@ def add_run(run_id: str, clients: list[str], agents: list[str], drafts: int, fai
 
 
 def list_runs(client: str | None = None, limit: int = 10) -> list[dict]:
-    with connect() as conn:
-        rows = conn.execute("SELECT * FROM runs ORDER BY created_at DESC LIMIT 200").fetchall()
-    runs = [dict(r, failures=json.loads(r["failures"]), usage=json.loads(r["usage"])) for r in rows]
+    # Filter by client in SQL. Before, only the newest 200 runs of ALL clients were read and
+    # then filtered, so once others had 200 newer runs a client looked like it never ran:
+    # the once-a-week limit on new batches stopped applying and autopilot skipped it.
+    query, args = "SELECT * FROM runs", []
     if client:
-        runs = [r for r in runs if client in r["clients"].split(",")]
-    return runs[:limit]
+        query += " WHERE instr(',' || clients || ',', ?) > 0"  # exact name, same as split(",")
+        args.append(f",{client},")
+    query += " ORDER BY created_at DESC LIMIT ?"
+    args.append(max(int(limit), 0))
+    with connect() as conn:
+        rows = conn.execute(query, args).fetchall()
+    return [dict(r, failures=json.loads(r["failures"]), usage=json.loads(r["usage"])) for r in rows]
 
 
 def update(draft_id: int, *, status: str | None = None, body: str | None = None, title: str | None = None):

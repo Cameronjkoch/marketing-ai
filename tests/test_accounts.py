@@ -142,6 +142,25 @@ def test_agents_run_once_a_week(env):
     assert not env["app"]._jobs  # nothing started
 
 
+
+def test_weekly_limit_holds_when_other_clients_ran_more_recently(env):
+    # Before, list_runs read only the newest 200 runs of everyone, so 200 newer runs by other
+    # clients made alpha look like it never ran and let it start a second batch this week.
+    store.add_run("r-alpha", ["alpha"], ["content"], 1, [], {"cost_usd": 0})
+    with store.connect() as conn:
+        conn.execute("UPDATE runs SET created_at = ? WHERE run_id = 'r-alpha'",
+                     (datetime.now().replace(microsecond=0).isoformat(),))
+    for i in range(205):
+        store.add_run(f"r-other-{i}", ["alpha2", "beta"], ["content"], 1, [], {"cost_usd": 0})
+    with store.connect() as conn:
+        conn.execute("UPDATE runs SET created_at = '9999-01-01T00:00:00' WHERE run_id != 'r-alpha'")
+    assert [r["run_id"] for r in store.list_runs("alpha", limit=1)] == ["r-alpha"]  # "alpha2" is not alpha
+    assert len(store.list_runs("beta", limit=300)) == 205
+    c = env["as"](env["alice"])
+    r = c.post("/client/alpha/run", data={"agents": "content"})
+    assert r.status_code == 302 and "/client/alpha" in r.headers["Location"]
+    assert not env["app"]._jobs  # nothing started
+
 def test_other_peoples_jobs_are_hidden(env):
     env["app"]._jobs["abc12345"] = {"id": "abc12345", "title": "x", "status": "done", "log": [], "done_url": "/",
                                    "error": "", "owner": env["bob"]["id"]}
