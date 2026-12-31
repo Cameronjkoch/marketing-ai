@@ -758,8 +758,10 @@ def home():
     for slug in mine:
         b = brands.load(slug)
         hist = store.geo_history(slug)
-        mine = [d for d in pending if d["client"] == slug]
-        flagged = sum(1 for d in mine if d["meta"].get("claims"))
+        # Not "mine": reusing that name left it holding the last client's drafts after the loop, so
+        # the due check below compared client names against drafts and "Post N things now" never showed.
+        waiting = [d for d in pending if d["client"] == slug]
+        flagged = sum(1 for d in waiting if d["meta"].get("claims"))
         runs = [r for r in all_runs if slug in r["clients"].split(",")]
         asks = b.get("needs_confirmation") or []
         moved = geo.changes(hist)
@@ -774,14 +776,14 @@ def home():
         c = {"slug": slug, "name": b.name, "city": b.get("city"), "industry": b.get("industry"),
              "delta": moved["delta"] if moved else None, "tracking": track["enabled"],
              "website": b.get("website"), "score": hist[-1]["score"] if hist else None,
-             "pending": len(mine), "flagged": flagged, "asks": len(asks), "has_voice": bool(b.voice()),
+             "pending": len(waiting), "flagged": flagged, "asks": len(asks), "has_voice": bool(b.voice()),
              "last_run": runs[0]["created_at"] if runs else None}
         clients.append(c)
         if flagged:
             todo.append(("alert", "bad", f"Fix {flagged} flagged draft{'s' if flagged != 1 else ''}",
                          f"{b.name} has claims the fact checker couldn't back up", url_for("index", client=slug, flagged=1), "Fix"))
-        if len(mine) > flagged:
-            n = len(mine) - flagged
+        if len(waiting) > flagged:
+            n = len(waiting) - flagged
             todo.append(("inbox", "plain", f"Review {n} draft{'s' if n != 1 else ''}", f"{b.name}, ready to approve or reject",
                          url_for("index", client=slug), "Review"))
         if asks:

@@ -1403,3 +1403,13 @@ def test_cancel_schedule_on_an_old_page_leaves_a_sent_email_alone(env):
     store.schedule(later, "2030-01-02T09:00")
     a.post(f"/draft/{later}", data={"action": "unschedule"})
     assert store.get(later)["status"] == "approved"
+
+
+def test_admin_home_shows_social_posts_that_are_due(env):
+    """Home reused the name "mine" for each client's pending drafts, so after the loop it held drafts,
+    not client names. The due check compared names against drafts and "Post N things now" never showed."""
+    did = env["ids"]["alpha"]
+    store.update(did, status="approved")
+    store.schedule(did, "2020-01-01T09:00")
+    page = env["as"](env["boss"]).get("/").get_data(as_text=True)
+    assert "Post 1 thing now" in page
