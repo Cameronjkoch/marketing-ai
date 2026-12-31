@@ -62,3 +62,12 @@ def test_default_word_the_business_uses_is_not_banned():
         "banned words: elevate"]
     # A business that doesn't use the word still gets the warning.
     assert _lint("The marketing landscape is changing.") == ["banned words: landscape"]
+
+
+def test_double_hyphen_counts_as_a_dash():
+    # Two hyphens stand in for an em dash. Before, "fast -- and cheap" passed with no warning.
+    for text in ("Fast -- and cheap.", "Fast--and cheap.", "Thanks!\n-- Joe"):
+        assert "contains a dash" in _lint(text), text
+    # A divider line, an HTML comment and a plain hyphenated word are not dashes in the prose.
+    for text in ("Intro\n\n---\n\nMore", "<!-- note -->", "A well-known shop.", "Line\n- bullet"):
+        assert "contains a dash" not in _lint(text), text

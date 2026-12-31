@@ -15,7 +15,10 @@ import yaml
 from . import config
 
 # Punctuation and words that make copy read like AI wrote it.
-DASH_RE = re.compile(r"[—–]| - ")
+# Two hyphens are typed in place of an em dash ("fast -- and cheap", "fast--and cheap"), by owners and AI
+# writers alike, and passed the check before. A line of three or more ("---", a divider) and an HTML
+# comment ("<!--", "-->") aren't dashes in the prose.
+DASH_RE = re.compile(r"[—–]| - |(?<![-!])--(?![->])")
 DEFAULT_BANNED_WORDS = [
     "leverage", "streamline", "delve", "cutting edge", "cutting-edge", "comprehensive",
     "robust", "seamless", "unlock", "empower", "elevate", "revolutionize", "game changer",
