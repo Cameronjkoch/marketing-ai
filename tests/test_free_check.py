@@ -109,6 +109,18 @@ def test_questions_drop_our_my_and_we_sell_before_the_business_type():
     assert free_check.questions("Reno", "Our")[0] == "What's the best our in Reno?"  # nothing left, keep as typed
 
 
+def test_questions_read_attorneys_at_law_as_a_job_title():
+    # Before, "Attorneys at law" asked AI "What's the best attorneys at law firm in Reno?", since "law" got
+    # "firm" and the plural "attorneys" was missed. A title "at law" is read by the word before it.
+    assert free_check.questions("Reno", "Attorneys at law")[0] == "What are the best attorneys at law in Reno?"
+    assert free_check.questions("Reno", "Attorney at law")[1] == "Can you recommend a good attorney at law near Reno?"
+    assert free_check.questions("", "attorneys-at-law")[2] == "Which attorneys-at-law have the best reviews?"
+    assert free_check.questions("Reno", "Counselor at law")[0] == "What's the best counselor at law in Reno?"
+    # The field "law" still gets "firm"
+    assert free_check.questions("Reno", "Family law")[0] == "What's the best family law firm in Reno?"
+    assert free_check.questions("Reno", "Law")[0] == "What's the best law firm in Reno?"
+
+
 def test_questions_read_right_for_a_field_typed_without_ing():
     # Before, "Real estate" asked AI "Can you recommend a good real estate near Denver?" and "Pest control"
     # "What's the best pest control in Denver?". The field gets the noun a customer would ask for.

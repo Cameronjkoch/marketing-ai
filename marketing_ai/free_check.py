@@ -264,10 +264,17 @@ _NOT_PLURAL = {"gas", "canvas", "news", "series", "species", "christmas", "atlas
 _PLURAL_ICS = {"mechanics", "medics", "paramedics"}
 
 
+# "Attorneys at law" and "Counselor at law" are job titles, not the field "law". Before, "law" got "firm"
+# ("What's the best attorneys at law firm in Reno?") and the plural "attorneys" was missed, so the title is
+# read by the word before "at law".
+_AT_LAW_RE = re.compile(r"(?:\s+|-)at[\s-]+law$", re.IGNORECASE)
+
+
 def _is_plural(type_words: str) -> bool:
     # Only the trade counts, not a place or phrase after it ("Plumber in Dallas", "Bank of Texas")
     m = _TYPE_PLACE_RE.search(type_words)
     trade = re.split(r"\s+of\s+", type_words[:m.start()] if m and m.start() else type_words, maxsplit=1)[0]
+    trade = _AT_LAW_RE.sub("", trade.rstrip())
     words = re.findall(r"[a-z']+", trade.lower())
     if not words:
         return False
@@ -312,7 +319,7 @@ def _as_service(type_words: str, local: bool = True) -> str:
     m = _TYPE_PLACE_RE.search(type_words)
     cut = m.start() if m and m.start() else len(type_words)
     trade, rest = type_words[:cut], type_words[cut:]
-    if re.search(r"\s+of\s+", trade, re.IGNORECASE):
+    if re.search(r"\s+of\s+", trade, re.IGNORECASE) or _AT_LAW_RE.search(trade.rstrip()):
         return type_words
     words = re.findall(r"[A-Za-z']+", trade)
     last = words[-1].lower() if words else ""
