@@ -180,9 +180,18 @@ def list_scheduled() -> list[dict]:
     return [_row(r) for r in rows]
 
 
-def list_sent(limit: int = 20) -> list[dict]:
+def list_sent(limit: int = 20, clients: list[str] | None = None) -> list[dict]:
+    # Filter by client in SQL. Before, the Calendar page read the newest 50 sends of ALL clients and
+    # then kept the owner's, so the growth agent's own outreach (about 10 a day, same table) pushed an
+    # owner's sent emails and posts off their page within a few days.
+    query, args = "SELECT * FROM drafts WHERE sent_at IS NOT NULL", []
+    if clients is not None:
+        query += f" AND client IN ({','.join('?' * len(clients))})" if clients else " AND 0"
+        args += list(clients)
+    query += " ORDER BY sent_at DESC LIMIT ?"
+    args.append(max(int(limit), 0))
     with connect() as conn:
-        rows = conn.execute("SELECT * FROM drafts WHERE sent_at IS NOT NULL ORDER BY sent_at DESC LIMIT ?", (limit,)).fetchall()
+        rows = conn.execute(query, args).fetchall()
     return [_row(r) for r in rows]
 
 

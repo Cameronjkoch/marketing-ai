@@ -1338,3 +1338,17 @@ def test_tracking_does_not_promise_a_check_without_buyer_questions(env):
     assert "no check runs until there are buyer questions" in page
     assert "Next check" not in page and "Next: <b>" not in page
     assert "No check runs until there are buyer questions." in page
+
+
+def test_calendar_sent_list_keeps_owner_sends_when_others_sent_more_recently(env):
+    # Before, /scheduled read the newest 50 sends of every client and then kept the owner's, so
+    # 50 newer sends by others (the growth agent's outreach shares the table) hid alice's sends.
+    ids = env["ids"]
+    store.mark_posted(ids["alpha"])
+    store.add_drafts("beta", "content", "r3", [{"kind": "linkedin_post", "title": f"beta {i}", "body": "b"} for i in range(60)])
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'posted', sent_at = '9999-01-01T00:00:00' WHERE client = 'beta'")
+    assert [d["id"] for d in store.list_sent(15, ["alpha"])] == [ids["alpha"]]
+    assert store.list_sent(15, []) == [] and len(store.list_sent(100, ["beta"])) == 61
+    page = env["as"](env["alice"]).get("/scheduled").get_data(as_text=True)
+    assert "ALPHA SECRET" in page and "BETA SECRET" not in page and "beta 1" not in page

@@ -1517,7 +1517,7 @@ def scheduled_page():
     for d in items:
         days.setdefault((d["scheduled_for"] or "")[:10], []).append(d)
     failed = [d for d in store.list_drafts(status="approved") if d["client"] in mine and d["send_log"].get("error")]
-    return render_template("scheduled.html", days=days, failed=failed, sent=[d for d in store.list_sent(50) if d["client"] in mine][:15],
+    return render_template("scheduled.html", days=days, failed=failed, sent=store.list_sent(15, sorted(mine)),
                            smtp=mailer.smtp_settings(), today=datetime.now().date().isoformat())
 
 
