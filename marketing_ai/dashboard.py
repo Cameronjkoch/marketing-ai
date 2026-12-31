@@ -1162,6 +1162,11 @@ def update_draft(draft_id: int):
             store.schedule(draft_id, when[:16])
             flash(f"Scheduled for {when_dt:%a %b %d at %I:%M %p}.".replace(" 0", " ") +
                   ("" if mailer.is_email(d) else " Auto-posting isn't connected for this channel yet, so it will show as due for you to post."))
+    elif action == "unschedule" and mailer.is_email(d) and d["status"] in ("sending", "posted"):
+        # Cancel schedule on a page loaded before the send. Before, it moved the sent email back to
+        # approved and wiped its send log, so scheduling it again sent it to the whole list twice.
+        flash("This email already went out, so it stays marked as sent." if d["status"] == "posted"
+              else "This email is going out right now, so it can't be taken off the schedule.", "bad")
     elif action == "unschedule":
         store.unschedule(draft_id, "approved")
         flash("Removed from the schedule. It's still approved.")

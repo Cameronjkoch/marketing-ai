@@ -1379,3 +1379,27 @@ def test_calendar_sent_list_keeps_owner_sends_when_others_sent_more_recently(env
     assert store.list_sent(15, []) == [] and len(store.list_sent(100, ["beta"])) == 61
     page = env["as"](env["alice"]).get("/scheduled").get_data(as_text=True)
     assert "ALPHA SECRET" in page and "BETA SECRET" not in page and "beta 1" not in page
+
+
+def test_cancel_schedule_on_an_old_page_leaves_a_sent_email_alone(env):
+    """Cancel schedule from a drafts page loaded before the send moved the sent email back to approved
+    and wiped its send log, so scheduling it again sent it to the whole list twice."""
+    a = env["as"](env["boss"])
+    store.add_drafts("alpha", "content", "r-unsched", [{"kind": "newsletter", "title": "Gone news", "body": "Hi"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Gone news"][0]["id"]
+    store.update(did, status="approved")
+    store.schedule(did, "2030-01-02T09:00")
+    assert store.claim_for_send(did)
+    msg = a.post(f"/draft/{did}", data={"action": "unschedule"}, follow_redirects=True).get_data(as_text=True)
+    assert "going out right now" in msg and store.get(did)["status"] == "sending"
+    store.finish_send(did, {"mode": "dry run", "sent": 3})
+    msg = a.post(f"/draft/{did}", data={"action": "unschedule"}, follow_redirects=True).get_data(as_text=True)
+    after = store.get(did)
+    assert "already went out" in msg and after["status"] == "posted" and after["send_log"]
+    # a scheduled email that hasn't gone out can still come off the schedule
+    store.add_drafts("alpha", "content", "r-unsched2", [{"kind": "newsletter", "title": "Later news", "body": "Hi"}])
+    later = [d for d in store.list_drafts(client="alpha") if d["title"] == "Later news"][0]["id"]
+    store.update(later, status="approved")
+    store.schedule(later, "2030-01-02T09:00")
+    a.post(f"/draft/{later}", data={"action": "unschedule"})
+    assert store.get(later)["status"] == "approved"
