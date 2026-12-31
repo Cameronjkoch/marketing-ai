@@ -122,6 +122,13 @@ def _full_year(yy: str) -> str:
 
 # Numbers that are almost never a factual claim on their own.
 HARMLESS = {"0", "1", "2", "3", "4", "5"}
+# A small number written as a price or a percent ("$5 off", "only $3", "5% off") is a claim, not filler.
+# Before, it counted as harmless, so a draft's "Save $5" passed when the site said "$50 off".
+PRICE_OR_PERCENT_RE = re.compile(r"[$%]")
+
+
+def _harmless(written: str, n: str) -> bool:
+    return n in HARMLESS and not PRICE_OR_PERCENT_RE.search(written)
 # Reports for the reviewer, not copy that gets published.
 INTERNAL_KINDS = ("seo_audit", "geo_report")
 
@@ -515,7 +522,7 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
         | ({"50"} if HALF_OFF_RE.search(facts_text) else set())
     found, flagged = [], set()
     for m, n in _numbers(text):
-        ok = _time_ok(n, known) if n.startswith("t") else (n in known or n in HARMLESS)
+        ok = _time_ok(n, known) if n.startswith("t") else (n in known or _harmless(m, n))
         if n and not ok and m.strip() not in found:
             found.append(m.strip())
             flagged.add(n)

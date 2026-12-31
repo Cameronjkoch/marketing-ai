@@ -492,3 +492,15 @@ def test_site_half_off_backs_draft_fifty_percent():
     assert unsupported_numbers("Get 60% off this week.", "Half off appetizers.") == ["60%"]
     assert unsupported_numbers("Get 50% off this week.", "Ready in half an hour.") == ["50%"]
     assert unsupported_numbers("Get 50% off this week.", "Our other half runs the office.") == ["50%"]
+
+
+def test_small_prices_and_percents_are_checked():
+    # Before, "$5" and "5%" counted as harmless small numbers, so a made-up "Save $5" passed when the
+    # site said "$50 off", and a made-up "3% off" passed with no warning.
+    assert unsupported_numbers("Save $5 on your first visit", "$50 off your first visit") == ["$5"]
+    assert unsupported_numbers("Only $3 a slice", "Slices are $4") == ["$3"]
+    assert unsupported_numbers("Get 5% off", "10% off for seniors") == ["5%"]
+    assert unsupported_numbers("Save $5 today", "Save $5.00 today") == []
+    assert unsupported_numbers("Get 3% back", "3% cash back") == []
+    # Plain small numbers stay harmless.
+    assert unsupported_numbers("Book in 2 clicks and get 1 free visit", "Book online") == []
