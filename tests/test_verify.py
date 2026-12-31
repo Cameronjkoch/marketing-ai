@@ -504,3 +504,18 @@ def test_small_prices_and_percents_are_checked():
     assert unsupported_numbers("Get 3% back", "3% cash back") == []
     # Plain small numbers stay harmless.
     assert unsupported_numbers("Book in 2 clicks and get 1 free visit", "Book online") == []
+
+
+def test_spelled_out_small_prices_and_percents_are_checked():
+    # Before, "five percent" and "three dollars" counted as harmless small words, so a made-up
+    # "five percent off" passed while the same claim written "5% off" was flagged.
+    assert unsupported_numbers("Get five percent off", "10% off for seniors") == ["five percent"]
+    assert unsupported_numbers("Only three dollars a slice", "Slices are $4") == ["three dollars"]
+    assert unsupported_numbers("Two bucks off any coffee", "Fresh coffee daily") == ["Two bucks"]
+    assert unsupported_numbers("Save five per cent", "We sell candles") == ["five per cent"]
+    # Backed by the site, in digits or in words, it passes.
+    assert unsupported_numbers("Get five percent off", "5% off your first order") == []
+    assert unsupported_numbers("Only three dollars a slice", "Slices are $3") == []
+    assert unsupported_numbers("Save 5% today", "Save five percent today") == []
+    # Plain small words stay harmless.
+    assert unsupported_numbers("Book in two clicks and get one free visit", "Book online") == []

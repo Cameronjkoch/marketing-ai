@@ -516,6 +516,13 @@ def _short_scale_numbers(text: str) -> set[str]:
 HALF_OFF_RE = re.compile(r"\bhalf[\s-]+(?:off|price[sd]?)\b", re.IGNORECASE)
 
 
+# A small number spelled out as a percent or a price ("five percent off", "three dollars", "two bucks") is a
+# claim too, like "5%" and "$3". Before, the spelled-out word counted as harmless, so a made-up "five percent
+# off" passed with no warning while "5% off" was flagged. Plain small words ("two clicks") stay harmless.
+SMALL_WORD_PRICE_RE = re.compile(
+    r"\b(zero|one|two|three|four|five)[\s-]+(?:percent|per[\s-]?cent|dollars?|bucks?)\b", re.IGNORECASE)
+
+
 def unsupported_numbers(text: str, facts_text: str) -> list[str]:
     known = {n for _, n in _numbers(facts_text)} | _word_numbers(facts_text) | _short_scale_numbers(facts_text) \
         | {CLOCK_WORDS[w.lower()] for w in CLOCK_WORD_RE.findall(facts_text)} \
@@ -532,6 +539,11 @@ def unsupported_numbers(text: str, facts_text: str) -> list[str]:
     for m, n in _draft_word_numbers(text) + _dozens(text) + _decades(text) + _centuries(text) + short:
         if n not in known and n not in HARMLESS and n not in flagged:
             found.append(m)
+            flagged.add(n)
+    for m in SMALL_WORD_PRICE_RE.finditer(text):
+        n = str(WORD_NUMBERS[m.group(1).lower()])
+        if n not in known and n not in flagged:
+            found.append(m.group(0))
             flagged.add(n)
     return found
 
