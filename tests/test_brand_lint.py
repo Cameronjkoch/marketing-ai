@@ -71,3 +71,12 @@ def test_double_hyphen_counts_as_a_dash():
     # A divider line, an HTML comment and a plain hyphenated word are not dashes in the prose.
     for text in ("Intro\n\n---\n\nMore", "<!-- note -->", "A well-known shop.", "Line\n- bullet"):
         assert "contains a dash" not in _lint(text), text
+
+
+def test_indented_list_item_is_not_a_dash():
+    # Before, "  - Repairs" (a nested or indented bullet) read as a spaced dash and was flagged.
+    for text in ("What we do\n  - Repairs\n  - Installs", " - First item", "Open\n - Mon to Fri"):
+        assert "contains a dash" not in _lint(text), text
+    # A spaced dash in the prose is still caught.
+    for text in ("Fast - and cheap.", "Open Mon - Fri", "Done. - Joe"):
+        assert "contains a dash" in _lint(text), text

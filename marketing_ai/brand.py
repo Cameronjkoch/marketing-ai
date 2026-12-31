@@ -17,8 +17,9 @@ from . import config
 # Punctuation and words that make copy read like AI wrote it.
 # Two hyphens are typed in place of an em dash ("fast -- and cheap", "fast--and cheap"), by owners and AI
 # writers alike, and passed the check before. A line of three or more ("---", a divider) and an HTML
-# comment ("<!--", "-->") aren't dashes in the prose.
-DASH_RE = re.compile(r"[—–]| - |(?<![-!])--(?![->])")
+# comment ("<!--", "-->") aren't dashes in the prose. A spaced hyphen needs a word or mark before it, so an
+# indented list item ("  - Repairs") isn't a dash. Before, every nested bullet was flagged "contains a dash".
+DASH_RE = re.compile(r"[—–]|(?<=\S) - |(?<![-!])--(?![->])")
 DEFAULT_BANNED_WORDS = [
     "leverage", "streamline", "delve", "cutting edge", "cutting-edge", "comprehensive",
     "robust", "seamless", "unlock", "empower", "elevate", "revolutionize", "game changer",
