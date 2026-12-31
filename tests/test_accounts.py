@@ -1274,6 +1274,33 @@ def test_week_skip_leaves_an_email_already_out_alone(env):
     assert store.get(by["Skip post"])["status"] == "rejected"
 
 
+def test_week_save_leaves_an_email_already_out_alone(env):
+    """Save changes on a page loaded before the email went out rewrote the sent email and said "Saved your
+    changes.", so the owner thought the fix went out and Done showed words nobody got."""
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r-save", [{"kind": "newsletter", "title": "Save news", "body": "Old words"},
+                                                   {"kind": "newsletter", "title": "Save early", "body": "Old words"},
+                                                   {"kind": "instagram_post", "title": "Save post", "body": "Old words"}])
+    by = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    did = by["Save news"]
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET status = 'sending' WHERE id = ?", (did,))
+    page = a.post(f"/week/{did}", data={"action": "save", "title": "Save news", "body": "New words"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "going out to your list right now" in page and "Saved your changes" not in page
+    assert store.get(did)["body"] == "Old words" and store.get(did)["status"] == "sending"
+    store.mark_posted(did)
+    page = a.post(f"/week/{did}", data={"action": "save", "title": "Save news", "body": "New words"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "already went out to your list" in page
+    assert store.get(did)["body"] == "Old words" and store.get(did)["status"] == "posted"
+    # Saving before it goes still works, for emails and social posts
+    for t in ("Save early", "Save post"):
+        page = a.post(f"/week/{by[t]}", data={"action": "save", "title": t, "body": "New words"},
+                      follow_redirects=True).get_data(as_text=True)
+        assert "Saved your changes" in page and store.get(by[t])["body"] == "New words"
+
+
 def test_unique_slug_never_leaves_a_double_hyphen(env):
     """A long name cut at 36 characters for the number could end on a hyphen, so the second business
     got an address like "pecan-street-family-dentistry-texas--2"."""

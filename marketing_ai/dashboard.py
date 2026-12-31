@@ -992,7 +992,12 @@ def week_action(draft_id: int):
     action = request.form.get("action", "")
     back = redirect(url_for("week") + f"#d{draft_id}")
     b = brands.load(d["client"])
-    if action == "save":
+    if action == "save" and mailer.is_email(d) and d["status"] in ("sending", "posted"):
+        # Save changes on a page loaded before the email went out. Before, it rewrote the sent email and said
+        # "Saved your changes.", so the owner thought the fix went out and Done showed words nobody got.
+        flash("Too late to change this one. It already went out to your list." if d["status"] == "posted"
+              else "Too late to change this one. It's going out to your list right now.", "bad")
+    elif action == "save":
         store.update(draft_id, body=_form_text("body", d["body"]), title=_form_text("title", d["title"]))
         if d["status"] in ("scheduled", "approved"):
             store.unschedule(draft_id, "pending")
