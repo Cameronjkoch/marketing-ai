@@ -909,6 +909,20 @@ def _other_year(iso) -> str:
     return str(t.year) if t.year != datetime.now().year else ""
 
 
+@app.template_filter("stamp")
+def _stamp(iso) -> str:
+    """A saved time like "2026-12-31T14:22:05" as a compact "12-31 14:22" for the admin Home "Recent
+    runs" and Site check "Recent checks" lists, with the year in front ("2026-12-31 14:22") when it
+    isn't this year. Before, both cut the year off, so from Jan 1 last year's runs read as this
+    year's. Anything unreadable is shown as saved."""
+    raw = str(iso or "").strip()
+    try:
+        t = datetime.fromisoformat(raw[:19])
+    except ValueError:
+        return raw
+    return f"{t:%m-%d %H:%M}" if t.year == datetime.now().year else f"{t:%Y-%m-%d %H:%M}"
+
+
 # Plain names for the score breakdown on the owner's home screen. The labels are saved with each
 # snapshot (geo.score), so they are translated here and the admin view keeps the technical names.
 OWNER_LABELS = {

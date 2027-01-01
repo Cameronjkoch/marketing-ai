@@ -1493,3 +1493,21 @@ def test_admin_home_shows_social_posts_that_are_due(env):
     store.schedule(did, "2020-01-01T09:00")
     page = env["as"](env["boss"]).get("/").get_data(as_text=True)
     assert "Post 1 thing now" in page
+
+
+def test_admin_recent_lists_show_the_year_when_not_this_year(env, monkeypatch):
+    """Admin Home "Recent runs" and Site check "Recent checks" cut the year off ("12-31 14:22"), so from
+    Jan 1 last year's runs read as this year's. Now the year leads when it isn't this year."""
+    f = dashboard_mod._stamp
+    this_year = dashboard_mod.datetime.now().year
+    assert f(f"{this_year}-01-01T00:05:09") == "01-01 00:05"
+    assert f(f"{this_year - 1}-12-31T14:22:05") == f"{this_year - 1}-12-31 14:22"
+    assert f("soon") == "soon" and f(None) == ""
+    last = {"id": "x1", "pct": 55, "name": "Alpha Co", "url": "https://alpha.example", "issues": [],
+            "created_at": f"{this_year - 1}-12-31T14:22:05"}
+    monkeypatch.setattr(dashboard_mod.site_check, "recent", lambda *a, **k: [last])
+    page = env["as"](env["boss"]).get("/check").get_data(as_text=True)
+    assert f">{this_year - 1}-12-31 14:22<" in page and ">12-31 14:22<" not in page
+    last["created_at"] = f"{this_year}-01-01T09:03:00"
+    page = env["as"](env["boss"]).get("/check").get_data(as_text=True)
+    assert ">01-01 09:03<" in page

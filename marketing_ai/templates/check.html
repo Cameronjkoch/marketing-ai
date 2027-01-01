@@ -63,7 +63,7 @@
       <span class="sc {{ cls }}">{{ c.pct }}</span>
       <span style="min-width:0"><span class="u">{{ c.name or c.url.replace('https://', '').replace('http://', '').rstrip('/') }}</span>
         <span class="xs muted">{{ c.issues|length }} to fix{% if c.ai_measured %} · AI tested{% endif %}</span></span>
-      <span class="mono xs soft">{{ c.created_at[5:16].replace('T', ' ') }}</span>
+      <span class="mono xs soft">{{ c.created_at|stamp }}</span>
     </a>
     {% endfor %}
   </section>

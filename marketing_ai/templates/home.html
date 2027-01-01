@@ -155,7 +155,7 @@
       <div class="runs-mini">
         {% for r in runs %}
         <div><span><b style="font-weight:600">{{ r.clients.replace(',', ', ') }}</b> <span class="muted">· {{ r.agents.replace(',', ', ') }}</span></span>
-          <span class="mono xs soft">{{ r.created_at[5:16].replace('T', ' ') }}</span><span class="mono">${{ '%.2f'|format(r.cost_usd) }}</span></div>
+          <span class="mono xs soft">{{ r.created_at|stamp }}</span><span class="mono">${{ '%.2f'|format(r.cost_usd) }}</span></div>
         {% endfor %}
       </div>
       {% else %}<p class="small muted" style="margin:0">No runs yet.</p>{% endif %}
