@@ -2230,3 +2230,20 @@ def test_long_h1_is_cut_at_a_word_with_dots():
     assert geo._clip("Short heading") == "Short heading"
     assert geo._clip("x" * 80) == "x" * 57 + "..."
     assert len(geo._clip(h1)) <= 60
+
+
+def test_questions_add_a_noun_after_electrical_and_tattoo():
+    # Before, "Electrical" asked AI "What's the best electrical in Boise?" and "Tattoo" "the best tattoo in Boise?".
+    assert free_check.questions("Boise", "Electrical")[0] == "What's the best electrical contractor in Boise?"
+    assert free_check.questions("Boise", "Plumbing & electrical")[1] == \
+        "Can you recommend a good plumbing & electrical contractor near Boise?"
+    assert free_check.questions("Boise", "Tattoo")[0] == "What's the best tattoo shop in Boise?"
+    assert free_check.questions("Boise", "Tattoo")[2] == "Which tattoo shop in Boise has the best reviews?"
+    # An online temporary tattoo brand sells products, so no "shop" without a city.
+    assert free_check.questions("", "Temporary tattoo")[0] == "What's the best temporary tattoo?"
+    # Already a full answer, left as typed.
+    assert free_check.questions("Boise", "Electrical contractor")[0] == "What's the best electrical contractor in Boise?"
+    assert free_check.questions("Boise", "Tattoo studio")[0] == "What's the best tattoo studio in Boise?"
+    assert free_check.questions("Boise", "Tattoo removal")[0] == "What's the best tattoo removal service in Boise?"
+    assert free_check.questions("Boise", "Electrical engineering")[0] == \
+        "What's the best electrical engineering service in Boise?"

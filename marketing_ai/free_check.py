@@ -303,6 +303,9 @@ _ING_THINGS = {"clothing", "bedding", "lighting", "building", "wedding", "ceilin
 # near Denver?", so they get "practice". "Dance" gets "studio" and "Logistics" gets "company".
 # "Yoga" and "Pilates" asked "a good yoga near Denver?", so they get "studio". "Veterinary" and
 # "Acupuncture" get "clinic", and "Dental" (a word that never stands alone) gets "office".
+# "Electrical" asked "What's the best electrical in Boise?", so it gets "contractor". "Tattoo" asked "the best
+# tattoo in Boise?", so it gets "shop", but only with a city, like "care": an online "Temporary tattoo" brand
+# sells products.
 _FIELD_NOUNS = {"repair": "service", "removal": "service", "control": "service", "design": "service",
                 "preparation": "service", "prep": "service", "therapy": "service", "photography": "service",
                 "insurance": "service", "installation": "service", "maintenance": "service",
@@ -312,7 +315,10 @@ _FIELD_NOUNS = {"repair": "service", "removal": "service", "control": "service",
                 "orthodontics": "practice", "pediatrics": "practice", "dermatology": "practice",
                 "optometry": "practice", "podiatry": "practice", "audiology": "practice",
                 "dance": "studio", "logistics": "company", "yoga": "studio", "pilates": "studio",
-                "veterinary": "clinic", "acupuncture": "clinic", "dental": "office"}
+                "veterinary": "clinic", "acupuncture": "clinic", "dental": "office",
+                "electrical": "contractor", "tattoo": "shop"}
+# Field words that get their noun only for a local business (a city was given).
+_LOCAL_ONLY_NOUNS = {"care", "tattoo"}
 
 
 def _as_service(type_words: str, local: bool = True) -> str:
@@ -326,7 +332,7 @@ def _as_service(type_words: str, local: bool = True) -> str:
     if len(last) > 4 and last.endswith("ing") and last not in _ING_THINGS and trade.rstrip()[-1:].isalpha():
         return f"{trade.rstrip()} service{rest}"
     noun = _FIELD_NOUNS.get(last)
-    if noun and (local or last != "care") and trade.rstrip()[-1:].isalpha():
+    if noun and (local or last not in _LOCAL_ONLY_NOUNS) and trade.rstrip()[-1:].isalpha():
         return f"{trade.rstrip()} {noun}{rest}"
     return type_words
 
