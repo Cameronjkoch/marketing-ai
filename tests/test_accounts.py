@@ -1202,7 +1202,7 @@ def test_drafts_page_schedule_refuses_a_time_already_gone(env):
     # a future time still schedules, with the day and hour unpadded
     page = a.post(f"/draft/{did}", data={"action": "schedule", "when": "2030-01-02T09:00"},
                   follow_redirects=True).get_data(as_text=True)
-    assert "Scheduled for Wed Jan 2 at 9:00 AM." in page
+    assert "Scheduled for Wed, Jan 2, 2030 at 9:00 AM." in page
     assert store.get(did)["scheduled_for"] == "2030-01-02T09:00"
 
 
@@ -1511,3 +1511,30 @@ def test_admin_recent_lists_show_the_year_when_not_this_year(env, monkeypatch):
     last["created_at"] = f"{this_year}-01-01T09:03:00"
     page = env["as"](env["boss"]).get("/check").get_data(as_text=True)
     assert ">01-01 09:03<" in page
+
+
+def test_schedule_messages_name_the_year_when_it_is_not_this_year(env):
+    """"Done. It goes to your list Friday, January 02 at 09:00 AM" and "Scheduled for Wed Jan 02 ..."
+    left the year out, so a day picked in the wrong year read as if it were set right. The year now
+    shows when it isn't this year, and stays out when it is."""
+    from datetime import datetime, timedelta
+    a = env["as"](env["alice"])
+    store.add_drafts("alpha", "content", "r-year", [{"kind": "newsletter", "title": "Year news", "body": "Hi {first_name}"}])
+    did = [d for d in store.list_drafts(client="alpha") if d["title"] == "Year news"][0]["id"]
+    a.post("/client/alpha/email", data={"contacts": "pat@x.com, Pat", "reply_to": "alice@a.com", "mailing_address": "1 Main St"})
+    page = a.post(f"/week/{did}", data={"action": "send", "later": "1", "when": "2030-01-04T14:05"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "It goes to your list Fri, Jan 4, 2030 at 2:05 PM." in page
+    soon = (datetime.now() + timedelta(minutes=10)).replace(second=0, microsecond=0)
+    page = a.post(f"/week/{did}", data={"action": "send", "later": "1", "when": soon.isoformat(timespec="minutes")},
+                  follow_redirects=True).get_data(as_text=True)
+    if soon.year == datetime.now().year:
+        assert f"It goes to your list {soon:%a}, {soon:%b} {soon.day} at " in page and f", {soon.year} at" not in page
+    # the admin drafts page says the same
+    b = env["as"](env["boss"])
+    store.add_drafts("alpha", "social", "r-year2", [{"kind": "linkedin_post", "title": "Year post", "body": "Hello"}])
+    pid = [d for d in store.list_drafts(client="alpha") if d["title"] == "Year post"][0]["id"]
+    store.update(pid, status="approved")
+    page = b.post(f"/draft/{pid}", data={"action": "schedule", "when": "2031-03-10T10:30"},
+                  follow_redirects=True).get_data(as_text=True)
+    assert "Scheduled for Mon, Mar 10, 2031 at 10:30 AM." in page

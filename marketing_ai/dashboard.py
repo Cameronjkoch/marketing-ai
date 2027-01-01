@@ -1121,8 +1121,10 @@ def week_action(draft_id: int):
             if d["status"] == "pending":
                 store.update(draft_id, status="approved")
             store.schedule(draft_id, when[:16])
+            # _plain_when adds the year when it isn't this year. Before, "Friday, January 02 at 09:00 AM"
+            # had no year, so a day picked in the wrong year read as if it were set right.
             flash("Sending now. It goes out to your list within a minute." if not request.form.get("later") else
-                  f"Done. It goes to your list {when_dt:%A, %B %d at %I:%M %p}.".replace(" 0", " "))
+                  f"Done. It goes to your list {_plain_when(when)}.")
     else:
         abort(400)
     return back
@@ -1202,7 +1204,9 @@ def update_draft(draft_id: int):
             flash("Not scheduled. " + " ".join(problems), "bad")
         else:
             store.schedule(draft_id, when[:16])
-            flash(f"Scheduled for {when_dt:%a %b %d at %I:%M %p}.".replace(" 0", " ") +
+            # The day in plain words, with the year when it isn't this year. Before, the year was left
+            # out, so a day typed into the wrong year ("2028" for "2027") read as if it were set right.
+            flash(f"Scheduled for {_plain_when(when)}." +
                   ("" if mailer.is_email(d) else " Auto-posting isn't connected for this channel yet, so it will show as due for you to post."))
     elif action == "unschedule" and mailer.is_email(d) and d["status"] in ("sending", "posted"):
         # Cancel schedule on a page loaded before the send. Before, it moved the sent email back to
