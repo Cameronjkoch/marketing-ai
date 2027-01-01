@@ -1,6 +1,6 @@
 """Email agent: a monthly newsletter plus a follow-up sequence for new leads."""
 from .. import llm
-from ..brand import Brand
+from ..brand import Brand, today_line
 
 EMAIL_ITEM = {
     "type": "object",
@@ -30,6 +30,7 @@ def run(brand: Brand) -> list[dict]:
     steps = cfg.get("sequence_length", 3)
     result = llm.structured(
         brand.brief(),
+        today_line() +
         f"Write marketing emails for {brand.name}.\n\n"
         f"1. One newsletter for existing customers. Topic idea: {cfg.get('newsletter_topic', 'a seasonal tip plus the current offer')}. "
         "Useful first, promotional second. Under 200 words.\n"

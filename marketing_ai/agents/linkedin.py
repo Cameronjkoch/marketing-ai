@@ -1,6 +1,6 @@
 """LinkedIn agent: posts in the owner's voice that build local trust and referrals."""
 from .. import llm
-from ..brand import Brand
+from ..brand import Brand, today_line
 
 SCHEMA = {
     "type": "object",
@@ -30,6 +30,7 @@ def run(brand: Brand) -> list[dict]:
     owner = brand.get("owner", "the owner")
     result = llm.structured(
         brand.brief(),
+        today_line() +
         f"Write {count} LinkedIn posts for {owner} at {brand.name}, in first person. The audience "
         "is other local business owners, property managers, and people who refer work. Each "
         "post tells one specific story or lesson from running the business, then ties it to "

@@ -1,6 +1,6 @@
 """Instagram agent: a week of posts with captions, hashtags, and a shot list."""
 from .. import llm
-from ..brand import Brand
+from ..brand import Brand, today_line
 
 SCHEMA = {
     "type": "object",
@@ -31,6 +31,7 @@ def run(brand: Brand) -> list[dict]:
     count = brand.get("posts_per_week", {}).get("instagram", 3)
     result = llm.structured(
         brand.brief(),
+        today_line() +
         f"Plan {count} Instagram posts for {brand.name} for the coming week. Mix formats, lean "
         "on reels. Each post should be something the owner can actually shoot on a phone in "
         "under 15 minutes. Mix helpful tips, behind the scenes, and one post about the current "

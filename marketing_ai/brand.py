@@ -7,12 +7,24 @@ A client folder holds:
 """
 import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
 import yaml
 
 from . import config
+
+def today_line(today: date | None = None) -> str:
+    """Today's date for the writers' task, like "Today is Friday, January 1, 2027. ...". Before, no
+    writer was told the date, yet the newsletter asks for "a seasonal tip" and the posts are "for the
+    coming week", so on Jan 1 a writer could plan Christmas posts or name an old year. It goes in the
+    task, not the brief, because the fact check reads the brief as its facts, and the date there would
+    back a made-up "since 2027" or "1 year"."""
+    t = today or date.today()
+    return (f"Today is {t:%A}, {t:%B} {t.day}, {t.year}. Keep seasons, holidays and timing right for "
+            "today's date. The date is not a fact about the business.\n\n")
+
 
 # Punctuation and words that make copy read like AI wrote it.
 # Two hyphens are typed in place of an em dash ("fast -- and cheap", "fast--and cheap"), by owners and AI
