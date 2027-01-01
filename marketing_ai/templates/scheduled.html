@@ -13,6 +13,7 @@
   .row { display: grid; grid-template-columns: 64px 32px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 13px 16px; }
   .row + .row { border-top: 1px solid var(--line); }
   .row .time { font: 600 13px "JetBrains Mono", monospace; }
+  .row .time .yr { display: block; font-size: 11px; font-weight: 500; }
   .row .t b { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .t span { font-size: 12px; color: var(--mute); }
   .row form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -92,7 +93,7 @@
   <section class="card list">
     {% for d in sent %}
     <div class="row">
-      <span class="time soft"{% if d.sent_at %} title="{{ d.sent_at|plain_when(False) }}"{% endif %}>{{ d.sent_at|short_day if d.sent_at else '' }}</span>
+      <span class="time soft"{% if d.sent_at %} title="{{ d.sent_at|plain_when(False) }}"{% endif %}>{{ d.sent_at|short_day if d.sent_at else '' }}{% if d.sent_at|other_year %}<small class="yr">{{ d.sent_at|other_year }}</small>{% endif %}</span>
       <span class="tile {{ d.agent }}">{{ icon(d.agent) }}</span>
       <div class="t"><b>{{ d.title }}</b>
         <span>{% if not solo %}{{ d.client }} ·{% endif %}

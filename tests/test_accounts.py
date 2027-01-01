@@ -716,8 +716,28 @@ def test_scheduled_page_sent_list_date_in_plain_words(env):
         conn.execute("UPDATE drafts SET sent_at = ? WHERE id = ?", ("2030-01-03T10:15:00", env["ids"]["alpha"]))
     page = a.get("/scheduled").get_data(as_text=True)
     assert "Recently sent or posted" in page
-    assert ">Jan 3</span>" in page and ">01-03<" not in page
+    assert '>Jan 3<small class="yr">2030</small></span>' in page and ">01-03<" not in page
     assert 'title="Thu, Jan 3, 2030"' in page
+
+
+def test_scheduled_page_sent_list_shows_the_year_only_when_not_this_year(env):
+    """From Jan 1 the Calendar page's sent list showed last year's "Dec 18" with no year, so it read
+    as this year's. Now a year line shows under the date for other years, and not for this year."""
+    f = dashboard_mod._other_year
+    this_year = dashboard_mod.datetime.now().year
+    assert f(f"{this_year - 1}-12-18T10:15:00") == str(this_year - 1)
+    assert f(f"{this_year}-01-01T00:05") == ""
+    assert f("soon") == "" and f(None) == ""
+    a = env["as"](env["alice"])
+    store.update(env["ids"]["alpha"], status="posted")
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET sent_at = ? WHERE id = ?", (f"{this_year - 1}-12-18T10:15:00", env["ids"]["alpha"]))
+    page = a.get("/scheduled").get_data(as_text=True)
+    assert f'>Dec 18<small class="yr">{this_year - 1}</small></span>' in page
+    with store.connect() as conn:
+        conn.execute("UPDATE drafts SET sent_at = ? WHERE id = ?", (f"{this_year}-01-01T09:00:00", env["ids"]["alpha"]))
+    page = a.get("/scheduled").get_data(as_text=True)
+    assert ">Jan 1</span>" in page and 'class="yr"' not in page
 
 
 def test_scheduled_page_sent_list_plain_words_for_owners(env):

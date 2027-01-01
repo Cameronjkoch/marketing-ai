@@ -897,6 +897,18 @@ def _short_day(iso) -> str:
     return f"{t:%b} {t.day}"
 
 
+@app.template_filter("other_year")
+def _other_year(iso) -> str:
+    """The year of a saved time, like "2026", only when it isn't this year, else "". The Calendar page's
+    sent list shows it under the short "Dec 18". Before, from Jan 1 last year's sends read as this
+    year's, since the narrow column had no year and only a hover showed it."""
+    try:
+        t = datetime.fromisoformat(str(iso or "").strip()[:19])
+    except ValueError:
+        return ""
+    return str(t.year) if t.year != datetime.now().year else ""
+
+
 # Plain names for the score breakdown on the owner's home screen. The labels are saved with each
 # snapshot (geo.score), so they are translated here and the admin view keeps the technical names.
 OWNER_LABELS = {
