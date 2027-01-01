@@ -711,8 +711,14 @@ def run_due_autopilot(now: datetime | None = None) -> int:
                 _autopilot_save(b, last_result="reminded")
             else:
                 with _job_lock:
-                    run_agents([slug], customer_agents(), log=lambda *_: None)
-                n = week_todo_count(slug)
+                    result = run_agents([slug], customer_agents(), log=lambda *_: None) or {}
+                # Count only what this run added. Before, the note said "We wrote 3 new things" when every
+                # writer had failed and the 3 were last week's leftovers, and "We wrote 0 new things" with none.
+                n = week_todo_count(slug) - waiting
+                if n <= 0:
+                    why = "; ".join(result.get("failures") or []) or "no new drafts"
+                    _autopilot_save(b, last_result=f"failed: {why[:200]}")
+                    continue
                 _weekly_note(owner["email"], "Your marketing for this week is ready",
                              f"We wrote {n} new {'thing' if n == 1 else 'things'} for {b.name}: social posts, an email for your "
                              "customers and quick website fixes. Look them over and click the button on each one.", "Open this week")

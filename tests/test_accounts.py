@@ -517,6 +517,34 @@ def test_weekly_autopilot_writes_then_emails_once(env, monkeypatch):
     assert not ran and sent[-1][1].endswith("posts ready for your OK")
 
 
+def test_weekly_autopilot_counts_only_new_drafts_and_stays_quiet_when_nothing_was_written(env, monkeypatch):
+    """The Monday note said "We wrote 2 new things" when every writer failed and the 2 were last week's
+    leftovers (and "We wrote 0 new things" with none). Now it counts only this run's drafts, and sends
+    nothing when the run wrote nothing."""
+    from datetime import datetime
+    sent, add = [], []
+    monkeypatch.setattr(mailer, "send_system", lambda to, subject, text, html="": sent.append((subject, text)) or True)
+    def fake_run(slugs, agents, log=print):
+        if add:
+            store.add_drafts(slugs[0], "content", "auto", [{"kind": "linkedin_post", "title": f"N{i}", "body": "b"} for i in range(add[0])])
+        return {"drafts": add[0] if add else 0, "failures": [] if add else [f"{slugs[0]}/content: TimeoutError: slow"]}
+    monkeypatch.setattr(dashboard_mod, "run_agents", fake_run)
+    store.add_run("r-old", ["alpha"], ["content"], 0, [], {"cost_usd": 0})
+    with store.connect() as c:
+        c.execute("UPDATE runs SET created_at = '2030-01-01T09:00:00' WHERE run_id = 'r-old'")
+    store.add_drafts("alpha", "content", "old", [{"kind": "linkedin_post", "title": f"OLD{i}", "body": "b"} for i in range(2)])
+    b = brands.load("alpha")
+    (b.folder / "autopilot.json").unlink(missing_ok=True)
+    # every writer failed: no "ready" note, and the reason is kept
+    assert dashboard_mod.run_due_autopilot(datetime(2030, 1, 7, 8, 0)) == 0
+    assert sent == []
+    assert dashboard_mod._autopilot_state(b)["last_result"].startswith("failed: alpha/content: TimeoutError")
+    # next week 3 new drafts on top of the 2 leftovers: the note says 3, not 5
+    add.append(3)
+    assert dashboard_mod.run_due_autopilot(datetime(2030, 1, 14, 8, 0)) == 1
+    assert sent[-1][0] == "Your marketing for this week is ready" and "We wrote 3 new things" in sent[-1][1]
+
+
 def test_weekly_reminder_subject_names_what_is_waiting():
     # A mix of emails and website fixes used to be called "posts" in the subject.
     assert dashboard_mod._ready_subject(["social"] * 6) == "You have 6 posts ready for your OK"
