@@ -1405,6 +1405,33 @@ def test_cancel_schedule_on_an_old_page_leaves_a_sent_email_alone(env):
     assert store.get(later)["status"] == "approved"
 
 
+def test_admin_save_on_an_old_page_leaves_a_sent_email_alone(env):
+    """Save on a drafts page loaded before the send rewrote the sent email's words, so the page showed
+    words nobody got. Social posts and emails not yet out can still be edited."""
+    a = env["as"](env["boss"])
+    store.add_drafts("alpha", "content", "r-asave", [{"kind": "newsletter", "title": "Out news", "body": "Old words"},
+                                                    {"kind": "newsletter", "title": "Early news", "body": "Old words"},
+                                                    {"kind": "instagram_post", "title": "A post", "body": "Old words"}])
+    by = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    did = by["Out news"]
+    store.update(did, status="approved")
+    store.schedule(did, "2030-01-02T09:00")
+    assert store.claim_for_send(did)
+    msg = a.post(f"/draft/{did}", data={"action": "save", "title": "Out news", "body": "New words"},
+                 follow_redirects=True).get_data(as_text=True)
+    assert "going out right now" in msg
+    assert store.get(did)["body"] == "Old words" and store.get(did)["status"] == "sending"
+    store.finish_send(did, {"mode": "dry run", "sent": 3})
+    for action in ("save", "posted"):  # edited words ride along with any button
+        msg = a.post(f"/draft/{did}", data={"action": action, "title": "Out news", "body": "New words"},
+                     follow_redirects=True).get_data(as_text=True)
+        assert "already went out" in msg
+        assert store.get(did)["body"] == "Old words" and store.get(did)["status"] == "posted"
+    for t in ("Early news", "A post"):
+        a.post(f"/draft/{by[t]}", data={"action": "save", "title": t, "body": "New words"})
+        assert store.get(by[t])["body"] == "New words"
+
+
 def test_admin_home_shows_social_posts_that_are_due(env):
     """Home reused the name "mine" for each client's pending drafts, so after the loop it held drafts,
     not client names. The due check compared names against drafts and "Post N things now" never showed."""

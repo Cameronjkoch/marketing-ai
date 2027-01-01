@@ -1132,6 +1132,12 @@ def update_draft(draft_id: int):
     back = redirect(url_for("index", **request.args.to_dict()) + f"#d{draft_id}")
     body, title = _form_text("body", d["body"]), _form_text("title", d["title"])
     edited = body != d["body"] or title != d["title"]
+    if (action == "save" or edited) and mailer.is_email(d) and d["status"] in ("sending", "posted"):
+        # Save on a page loaded before the send. Before, it rewrote the sent email, so the drafts page
+        # showed words nobody got. The owner's This week page refuses this too.
+        flash("This email already went out, so its words can't change now." if d["status"] == "posted"
+              else "This email is going out right now, so its words can't change.", "bad")
+        return back
     if action == "save" or edited:
         store.update(draft_id, body=body, title=title)
         if edited and d["status"] in ("approved", "scheduled"):
