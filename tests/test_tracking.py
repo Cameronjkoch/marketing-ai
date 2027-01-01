@@ -66,3 +66,33 @@ def test_same_schedule_saved_again_changes_nothing(brand, clock):
     tracking.save(brand, enabled=True, weekday=0, hour=8, last_attempt="2026-12-07T08:00:05")
     tracking.update_from_form(brand, {"enabled": "1", "weekday": "0", "hour": "8"})
     assert tracking.settings(brand)["last_attempt"] == "2026-12-07T08:00:05"
+
+
+def test_failed_check_keeps_its_time_apart_and_shows_the_year(brand, clock, monkeypatch):
+    from marketing_ai import dashboard, geo
+
+    def boom(*a, **k):
+        raise RuntimeError("AI service timed out.")
+    monkeypatch.setattr(geo, "measure", boom)
+    clock.now = datetime(2026, 12, 31, 14, 41, 7)
+    with pytest.raises(RuntimeError):
+        tracking.run_check(brand, "weekly")
+    s = tracking.settings(brand)
+    # Before, the time was baked into the message as "Dec 31 02:41 PM: ...", with no year.
+    assert s["last_error"] == "AI service timed out."
+    assert s["last_error_at"] == "2026-12-31T14:41:07"
+    this_year = datetime.now().year
+    shown = dashboard._track_error(s)
+    if this_year != 2026:
+        assert shown == "Thu, Dec 31, 2026 at 2:41 PM: AI service timed out."
+    same = dict(s, last_error_at=f"{this_year}-03-05T09:05:00")
+    assert dashboard._track_error(same).endswith(", Mar 5 at 9:05 AM: AI service timed out.")
+    assert str(this_year) not in dashboard._track_error(same)
+    # Older saves have the time inside the message and show as saved.
+    assert dashboard._track_error({"last_error": "Dec 28 08:00 AM: boom", "last_error_at": ""}) == "Dec 28 08:00 AM: boom"
+    assert dashboard._track_error({"last_error": "", "last_error_at": ""}) == ""
+
+    monkeypatch.setattr(geo, "measure", lambda *a, **k: {"score": 50})
+    tracking.run_check(brand, "weekly")
+    s = tracking.settings(brand)
+    assert s["last_error"] == "" and s["last_error_at"] == ""

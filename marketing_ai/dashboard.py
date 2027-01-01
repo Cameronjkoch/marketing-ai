@@ -771,7 +771,7 @@ def home():
             todo.insert(0, ("visibility", "bad", f"{b.name}'s GEO score went {moved['from']} to {moved['to']}",
                             f"Since {moved['since'][:10]}{lost}", url_for("client", slug=slug) + "#geo", "See why"))
         if track["last_error"]:
-            todo.insert(0, ("alert", "bad", f"Weekly GEO check failed for {b.name}", track["last_error"][:120],
+            todo.insert(0, ("alert", "bad", f"Weekly GEO check failed for {b.name}", _track_error(track)[:120],
                             url_for("client", slug=slug) + "#geo", "Open"))
         c = {"slug": slug, "name": b.name, "city": b.get("city"), "industry": b.get("industry"),
              "delta": moved["delta"] if moved else None, "tracking": track["enabled"],
@@ -884,6 +884,14 @@ def _plain_when(iso, with_time: bool = True) -> str:
     if not with_time:
         return day
     return f"{day} at {t.hour % 12 or 12}:{t:%M} {'AM' if t.hour < 12 else 'PM'}"
+
+
+@app.template_filter("track_error")
+def _track_error(track: dict) -> str:
+    """A failed weekly check as "Thu, Dec 31 at 2:41 PM: <error>", with the year when it isn't this
+    year. Older saves have the time baked into the message ("Dec 31 02:41 PM: ...") and show as saved."""
+    err, at = track.get("last_error") or "", track.get("last_error_at") or ""
+    return f"{_plain_when(at)}: {err}" if err and at else err
 
 
 @app.template_filter("short_day")

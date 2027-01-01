@@ -12,7 +12,8 @@ from . import geo, store
 from .brand import Brand
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-DEFAULTS = {"enabled": False, "weekday": 0, "hour": 8, "last_attempt": "", "last_error": ""}
+DEFAULTS = {"enabled": False, "weekday": 0, "hour": 8, "last_attempt": "", "last_error": "",
+            "last_error_at": ""}
 COST_PER_ANSWER_FALLBACK = 0.10  # observed on real runs, used until a client has its own history
 
 
@@ -42,7 +43,7 @@ def update_from_form(brand: Brand, form) -> dict:
     changes = {"enabled": enabled, "weekday": weekday, "hour": hour}
     now = datetime.now().isoformat(timespec="seconds")
     if enabled and not was_on:  # start fresh: first check is the next slot, not right now
-        changes.update(last_attempt=now, last_error="")
+        changes.update(last_attempt=now, last_error="", last_error_at="")
     elif enabled and not owed and (weekday, hour) != (was["weekday"], was["hour"]):
         # Moving the day or hour also waits for the next slot. Before, moving Monday 8 AM to
         # Tuesday 9 AM on a Tuesday at 10 AM read the new slot as missed and ran a second paid
@@ -86,7 +87,9 @@ def run_check(brand: Brand, source: str) -> dict:
     try:
         result = geo.measure(brand, source=source)
     except Exception as e:
-        save(brand, last_error=f"{datetime.now():%b %d %I:%M %p}: {e}")
+        # The time is kept on its own and shown in plain words by the page. Before, it was written
+        # into the message as "Dec 31 02:41 PM", so from Jan 1 last year's failure read as this year's.
+        save(brand, last_error=str(e), last_error_at=datetime.now().isoformat(timespec="seconds"))
         raise
-    save(brand, last_error="")
+    save(brand, last_error="", last_error_at="")
     return result
