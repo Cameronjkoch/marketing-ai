@@ -1210,6 +1210,16 @@ def update_draft(draft_id: int):
     return back
 
 
+def _images_locked(d: dict) -> str:
+    """Why an email's pictures can't change now, or "" if they can. Before, Attach or Remove on a page
+    loaded before the send changed a sent email's pictures, so the page showed images nobody got, and a
+    removal during the send dropped the picture from the emails still going out."""
+    if not mailer.is_email(d) or d["status"] not in ("sending", "posted"):
+        return ""
+    return ("This email already went out, so its images can't change now." if d["status"] == "posted"
+            else "This email is going out right now, so its images can't change.")
+
+
 def _images_changed(d: dict) -> str:
     """Approval covered the old pictures too, so a change sends it back for review."""
     if d["status"] in ("approved", "scheduled"):
@@ -1222,6 +1232,9 @@ def _images_changed(d: dict) -> str:
 def upload_images(draft_id: int):
     d = store.get(draft_id) or abort(404)
     back = redirect((url_for("week") if not g.admin else url_for("index", **request.args.to_dict())) + f"#d{draft_id}")
+    if locked := _images_locked(d):
+        flash(locked, "bad")
+        return back
     files = [f for f in request.files.getlist("images") if f and f.filename]
     if not files:
         flash("Pick an image first.", "bad")
@@ -1245,7 +1258,9 @@ def upload_images(draft_id: int):
 @app.post("/draft/<int:draft_id>/images/<name>/delete")
 def delete_image(draft_id: int, name: str):
     d = store.get(draft_id) or abort(404)
-    if images.remove(d, name):
+    if locked := _images_locked(d):
+        flash(locked, "bad")
+    elif images.remove(d, name):
         flash("Image removed." + _images_changed(d))
     return redirect((url_for("week") if not g.admin else url_for("index", **request.args.to_dict())) + f"#d{draft_id}")
 

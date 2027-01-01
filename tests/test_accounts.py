@@ -1432,6 +1432,39 @@ def test_admin_save_on_an_old_page_leaves_a_sent_email_alone(env):
         assert store.get(by[t])["body"] == "New words"
 
 
+def test_images_on_an_old_page_leave_a_sent_email_alone(env):
+    """Attach or Remove on a page loaded before the send changed a sent email's pictures, so the page
+    showed images nobody got, and a removal mid-send dropped the picture from emails still going out.
+    Emails not yet out and social posts can still change their pictures."""
+    import io
+    from marketing_ai import images
+    png = b"\x89PNG\r\n\x1a\n" + b"\0" * 100
+    a = env["as"](env["boss"])
+    store.add_drafts("alpha", "content", "r-aimg", [{"kind": "newsletter", "title": "Out news", "body": "Words"},
+                                                   {"kind": "newsletter", "title": "Early news", "body": "Words"},
+                                                   {"kind": "instagram_post", "title": "A post", "body": "Words"}])
+    by = {d["title"]: d["id"] for d in store.list_drafts(client="alpha")}
+    did = by["Out news"]
+    name = images.add(store.get(did), png)
+    store.update(did, status="approved")
+    store.schedule(did, "2030-01-02T09:00")
+    assert store.claim_for_send(did)
+    msg = a.post(f"/draft/{did}/images/{name}/delete", follow_redirects=True).get_data(as_text=True)
+    assert "going out right now" in msg and images.names(store.get(did)) == [name]
+    store.finish_send(did, {"mode": "dry run", "sent": 3})
+    msg = a.post(f"/draft/{did}/images", data={"images": (io.BytesIO(png), "b.png")},
+                 content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
+    assert "already went out" in msg and images.names(store.get(did)) == [name]
+    msg = a.post(f"/draft/{did}/images/{name}/delete", follow_redirects=True).get_data(as_text=True)
+    assert "already went out" in msg and images.names(store.get(did)) == [name]
+    assert store.get(did)["status"] == "posted"
+    for t in ("Early news", "A post"):
+        a.post(f"/draft/{by[t]}/images", data={"images": (io.BytesIO(png), "b.png")}, content_type="multipart/form-data")
+        (n,) = images.names(store.get(by[t]))
+        a.post(f"/draft/{by[t]}/images/{n}/delete")
+        assert images.names(store.get(by[t])) == []
+
+
 def test_admin_home_shows_social_posts_that_are_due(env):
     """Home reused the name "mine" for each client's pending drafts, so after the loop it held drafts,
     not client names. The due check compared names against drafts and "Post N things now" never showed."""
