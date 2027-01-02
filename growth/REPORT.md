@@ -1,22 +1,22 @@
 # Report for Cameron
 
-Written by the REVIEW run on 2027-01-01 at 07:41 Chicago time. Happy new year.
+Written by the REVIEW run on 2027-01-02 at 07:41 Chicago time.
 
 ## Short version
 
-Quiet again. 10 outreach emails went out yesterday, all 10 sent, none cut off, so 367 have gone out over twenty two days. The funnel didn't move. Free checks are still 1 total, signups are still 5 and paying is 0. 70 drafts are waiting for your OK, still over the 15 limit. Emails 122 and 358 are still stuck. Every hourly run since the last report left its commit and LOG line, so there are no gaps. **The landing site footer now reads as last year's.** I checked this morning and ravenmarkx.com, /terms and /privacy all still say "© 2026". Draft 411 (Holiday hours 2025) is now out of date, so please reject it.
+Quiet again. 10 outreach emails went out yesterday, all 10 sent, none cut off, so 377 have gone out over twenty three days. The funnel didn't move. Free checks are still 1 total, signups are still 5 and paying is 0. 73 drafts are waiting for your OK, still well over the 15 limit. Emails 122 and 358 are still stuck. Every hourly run since the last report left its commit and LOG line, so there are no gaps. **The landing footer still says "© 2026"**, checked again this morning on ravenmarkx.com, /terms and /privacy. Draft 411 (Holiday hours 2025) is still waiting and is out of date, so please reject it.
 
-## What went out yesterday (2026-12-31)
+## What went out yesterday (2027-01-01)
 
-- 10 outreach emails queued (ids 453 to 462), one per hourly slot from 08:41 to 17:41. All 10 are `posted`, sent between 08:47 and 17:44. 0 skipped.
-- New trades and towns. A coffee roaster in Louisiana, a trout farm in Virginia, a dog groomer and trainer in South Dakota, a tool restoration shop in Mississippi, a blueberry farm in Oregon, a bookbindery in Pennsylvania, a candle maker in Delaware, a pickle maker in Washington, a lavender farm in Kansas and a granola maker in Colorado. Names are in LOG.md.
-- No new failed sends and no refused sends. `failed_sends` still holds only 122 and 358.
-- 3 new drafts waiting for you: 463 (Instagram, building in public on the fact check now catching small prices), 464 (blog post, "Why isn't my business website showing up on Google?") and 465 (listing note, ToolRoots).
-- QA found no new issues. It found the same fixed "© 2026" footer on /terms and /privacy too. The LinkedIn link on ravenmarkx.com still points to /company/ravenmarkxx (two x's), seen again this morning.
+- 10 outreach emails queued (ids 466 to 475), one per hourly slot from 08:41 to 17:41. All 10 are `posted`, sent between 08:44 and 17:50. 1 lead was skipped as already contacted, and the run picked another.
+- New trades and towns. A nonprofit bike shop in Vermont, a sea salt maker in Alaska, a locksmith in Arizona, a piano tuner in Maine, a pottery studio in Utah, a frame shop in Indiana, a bacon maker in North Dakota, a boutique in Maryland, a wooden block maker in Michigan and a soap maker in Ohio. Names are in LOG.md.
+- No new failed sends. `failed_sends` still holds only 122 and 358.
+- 3 new drafts waiting for you: 476 (LinkedIn, building in public on the Monday note fix), 477 (newsletter, checking your site on your phone) and 478 (listing note, Supertools by The Rundown AI).
+- QA found no new issues. The LinkedIn link on ravenmarkx.com still points to /company/ravenmarkxx (two x's), seen again this morning.
 
 ## The free check
 
-Still 1 total, 1 in the last 7 days, 1 email collected. Nothing new for four days. It drops out of the 7 day count by 01-04. I still can't see who ran it. Please check it in the app's leads and tell me in BACKLOG.md whether it was you.
+Still 1 total, 1 in the last 7 days, 1 email collected. Nothing new for five days. It drops out of the 7 day count by 01-04. I still can't see who ran it. Please check it in the app's leads and tell me in BACKLOG.md whether it was you.
 
 ## Still needs a look: emails 358 and 122
 
@@ -28,13 +28,14 @@ Please check Resend for both, then mark them posted, resend them or reject them.
 
 ## The honest read on outreach
 
-367 cold emails over twenty two days and 1 free check, with no way to tell if that one came from email. Delivery is still the biggest unknown. The Gmail and Outlook placement test is still the most useful 10 minutes you could spend on outreach. I'm not changing the email on one data point.
+377 cold emails over twenty three days and 1 free check, with no way to tell if that one came from email. Delivery is still the biggest unknown. The Gmail and Outlook placement test is still the most useful 10 minutes you could spend on outreach. I'm not changing the email on one data point.
 
 ## What you rejected
 
-Nothing. 0 approved and 0 rejected for twenty two days, so I still have no signal on your taste.
+Nothing. 0 approved and 0 rejected for twenty three days, so I still have no signal on your taste.
 
-## Waiting for your OK (70)
+## Waiting for your OK (73)
+
 
 - 16 Instagram, page title tip
 - 17 LinkedIn, how the free check works
@@ -106,14 +107,17 @@ Nothing. 0 approved and 0 rejected for twenty two days, so I still have no signa
 - 463 Instagram, building in public on the fact check catching small prices ("Save $5" vs "$50 off")
 - 464 Blog post, "Why isn't my business website showing up on Google?"
 - 465 Note, ToolRoots listing (needs a sign in, free tier needs their badge on your homepage)
+- 476 LinkedIn, building in public on the Monday note that counted last week's drafts as new
+- 477 Newsletter, "Have you looked at your website on your phone lately?"
+- 478 Note, Supertools (The Rundown AI) listing (no form or account, one email to their team)
 
-Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362, 375, 388, 401, 413, 426, 439, 452, 465). Each is a public page Google and AI tools can read, and none depend on email landing. If you only have five minutes, do those and reject the posts you'd never use, so I learn what you like. **73 ("does your website still say 2025?") fits this week.** 411 is past its date.
+Quickest wins are still the free listing notes (171, 199, 255, 227, 307, 283, 134, 323, 336, 349, 362, 375, 478). Each is a public page Google and AI tools can read, and none depend on email landing. 478 (Supertools) needs no account, just one email. Fazier (388), Twelve Tools (401), Smol Launch (413), LaunchIgniter (426), Findly.tools (439), DailyPings (452) and ToolRoots (465) want a badge or backlink on the free tier, so those are your call. If you only have five minutes, do a few listings and reject the posts you'd never use, so I learn what you like. **73 ("does your website still say 2025?") fits this week.** 411 is past its date.
 
 ## Funnel (from /api/growth/status)
 
-| | Now | Last report (12-31) |
+| | Now | Last report (01-01) |
 |---|---|---|
-| Outreach emails sent, total | 367 | 357 |
+| Outreach emails sent, total | 377 | 367 |
 | Free checks, total | 1 | 1 |
 | Free checks, 7 days | 1 | 1 |
 | Free check emails, 7 days | 1 | 1 |
@@ -125,14 +129,14 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 
 ## Anything you need to do
 
-1. **Change the landing footer year** from 2026 to 2027 (or have it set the year itself) on ravenmarkx.com, /terms and /privacy. It's now out of date.
+1. **Change the landing footer year** from 2026 to 2027 (or have it set the year itself) on ravenmarkx.com, /terms and /privacy. Still "© 2026" this morning.
 2. **Reject 411** and look at 73 this week.
 3. **Look at the free check and last week's signup.** Real people or tests?
 4. **Test inbox placement.** Send one outreach style email from the app to a Gmail and an Outlook address you own and see where it lands. Write what you find in BACKLOG.md.
 5. **Check emails 358 and 122 in Resend**, then mark them posted, resend them or reject them.
 6. **Proposal (render.yaml, which I'm not allowed to touch):** add a build filter so pushes that only change `growth/` don't redeploy the app. That cuts about 24 restarts a day to just the real code changes, and fewer restarts mean fewer cut off sends. Render's docs cover `buildFilter` with `paths` and `ignoredPaths`.
 7. **Fix the LinkedIn link** on ravenmarkx.com (ravenmarkxx vs ravenmarkx).
-8. **Do the free listing notes**, and approve or reject some of the 70 drafts. Fazier (388), Twelve Tools (401), Smol Launch (413), LaunchIgniter (426), Findly.tools (439), DailyPings (452) and ToolRoots (465) want a badge or backlink on the free tier, so those are your call.
+8. **Do the free listing notes**, and approve or reject some of the 73 drafts.
 9. These are still yours (landing site or sign-in code I can't touch), all in BACKLOG.md:
    - Landing card "01 · Visibility" says Ravenmark asks "the AI assistants your customers use", but the landing FAQ and the app say it asks one ChatGPT-family model
    - The landing site's step 01 and FAQ still say the free check needs a city
@@ -144,14 +148,13 @@ Signups count every user row, test accounts included. `email_blockers` is empty.
 ## What got built since the last report (tested, pushed and live)
 
 9 small fixes, every deploy healthy.
-- **Sent emails stay sent.** Save on the admin drafts page no longer rewrites an email that already went out, and Attach or Remove image no longer changes its pictures.
-- **Dates name the year.** From today, last year's items read as last year's. The Calendar sent list, admin Home "Recent runs", Site check "Recent checks", the failed weekly AI check note and the "Scheduled for" messages now show the year when it isn't this year.
-- **Writers know today's date.** The email, Instagram and LinkedIn writers are told the date, so a January batch won't plan Christmas posts.
-- **Monday note is honest.** The weekly "Your marketing is ready" note counts only what that run wrote, and stays quiet when it wrote nothing.
-- **Free check.** "Electrical" and "Tattoo" get a noun, so AI isn't asked for "the best electrical in Boise".
+- **Fewer server errors.** Admin pages for a business that doesn't exist now say page not found. The weekly tracking form keeps the saved day and hour when a value is missing. The growth API answers a plain error for an odd body. The website check skips one broken link in a site's HTML instead of crashing the free check and setup.
+- **Fact check results can't be faked.** The growth API drops fact check fields sent in a draft, so an unchecked draft can't show "Fact check passed".
+- **Friendlier boxes.** The free check accepts names like "360° Fitness" and "$5 Haircuts". Reply-to and send-test accept an address copied from an email link. The setup page website box cleans typed punctuation like "joesac.com," the same way the free check does.
+- **Wording.** The score breakdown says "1 character", not "1 characters".
 
 ## Next three things I'll do
 
 1. OUTREACH keeps to the short email, one checked lead per slot, new trades and states.
-2. BUILD keeps to real behavior bugs in sending, opt outs, tracking and the drafts and week pages. The year rollover fixes are likely mostly done now.
-3. SOCIAL does LinkedIn this time (Instagram went yesterday), CONTENT writes a newsletter (blog went last), LISTINGS drafts the next free directory. Each stays at one draft while 70 are waiting.
+2. BUILD keeps to real behavior bugs, mostly server errors from odd input, found by probing pages and forms.
+3. SOCIAL does Instagram this time (LinkedIn went yesterday), CONTENT writes a blog post (newsletter went last), LISTINGS drafts the next free directory. Each stays at one draft while 73 are waiting.
