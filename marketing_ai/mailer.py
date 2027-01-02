@@ -76,6 +76,9 @@ def sender(brand: Brand) -> dict:
 
 def save_sender(brand: Brand, form: dict) -> dict:
     data = {k: (form.get(k) or "").strip() for k in SENDER_FIELDS}
+    # Cleaned like the contact list, so an address copied from the owner's own email link
+    # ("mailto:jane@shop.com") is saved as jane@shop.com. Before, it was refused as not an email address.
+    data["reply_to"] = clean_address(data["reply_to"])
     if data["reply_to"] and not EMAIL_RE.match(data["reply_to"]):
         raise ValueError("Reply-to must be an email address.")
     brand.folder.mkdir(parents=True, exist_ok=True)
@@ -472,8 +475,9 @@ def send_draft(draft: dict, brand: Brand) -> dict:
 
 
 def send_test(draft: dict, brand: Brand, to: str) -> dict:
-    if not EMAIL_RE.match(to.strip()):
+    to = clean_address(to)  # "mailto:me@x.com" copied from an email link, same as the reply-to box
+    if not EMAIL_RE.match(to):
         raise ValueError("Enter a valid email address for the test.")
-    msg = build(draft, brand, to.strip(), "Test")
+    msg = build(draft, brand, to, "Test")
     msg.replace_header("Subject", "[TEST] " + msg["Subject"])
     return _deliver([msg])

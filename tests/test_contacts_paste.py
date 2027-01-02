@@ -72,3 +72,24 @@ def test_outreach_draft_saved_with_mailto_still_sends_to_the_cleaned_address():
     assert mailer.recipients(d, b) == [{"email": "owner@shop.com", "first_name": "Ann"}]
     mailer.save_contacts(b, "", "owner@shop.com")
     assert mailer.recipients(d, b) == []
+
+
+def test_reply_to_and_test_address_copied_from_a_mailto_link_are_cleaned(monkeypatch):
+    """The reply-to box and the send-test box refused "mailto:jane@shop.com" copied from the owner's own
+    email link as not an email address, while the contact list cleaned it."""
+    import pytest
+    b = brand.load("ravenmark")
+    data = mailer.save_sender(b, {"from_name": "Shop", "reply_to": " mailto:Jane@Shop.com?subject=Hi ",
+                                  "mailing_address": "1 Main St"})
+    assert data["reply_to"] == "jane@shop.com" and mailer.sender(b)["reply_to"] == "jane@shop.com"
+    assert mailer.save_sender(b, {"reply_to": ""})["reply_to"] == ""
+    assert mailer.save_sender(b, {"reply_to": "mailto:"})["reply_to"] == ""  # same as a blank box
+    with pytest.raises(ValueError):
+        mailer.save_sender(b, {"reply_to": "not an email"})
+    sent = []
+    monkeypatch.setattr(mailer, "_deliver", lambda msgs: sent.extend(msgs) or {"sent": len(msgs)})
+    d = {"id": 0, "kind": "newsletter", "title": "Hello", "body": "Hi {first_name}", "meta": {}}
+    mailer.send_test(d, b, "MAILTO:Me@Shop.com")
+    assert sent[0]["To"] == "me@shop.com" and sent[0]["Subject"] == "[TEST] Hello"
+    with pytest.raises(ValueError):
+        mailer.send_test(d, b, "mailto:")
