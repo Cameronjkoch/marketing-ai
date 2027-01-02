@@ -2247,3 +2247,21 @@ def test_questions_add_a_noun_after_electrical_and_tattoo():
     assert free_check.questions("Boise", "Tattoo removal")[0] == "What's the best tattoo removal service in Boise?"
     assert free_check.questions("Boise", "Electrical engineering")[0] == \
         "What's the best electrical engineering service in Boise?"
+
+
+def test_business_names_with_a_degree_or_dollar_sign_are_accepted():
+    # "360° Fitness" and "Ca$h 4 Cars" used to get "Please keep the business name to plain words".
+    for name in ["360\u00b0 Fitness", "Ca$h 4 Cars", "$5 Haircuts"]:
+        v, err = free_check.clean_inputs({"url": "a.com", "business_name": name,
+                                          "city": "Denver", "business_type": "gym"})
+        assert err == "", name
+        assert v["business_name"] == name
+    # AI answers often write the name without the sign, and it still counts as named.
+    brand = Brand("x", {"name": "360\u00b0 Fitness", "website": ""})
+    assert geo._mentioned(brand, "Try 360 Fitness downtown.", [])
+    assert geo._mentioned(brand, "Try 360\u00b0 Fitness downtown.", [])
+    # Markup and formula characters are still refused.
+    for bad in ["360\u00b0 <b>", "=$A$1", "$5@cuts"]:
+        _, err = free_check.clean_inputs({"url": "a.com", "business_name": bad,
+                                          "city": "Denver", "business_type": "gym"})
+        assert "business name" in err, bad

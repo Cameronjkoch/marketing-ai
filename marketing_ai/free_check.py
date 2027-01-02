@@ -131,9 +131,11 @@ def _no_place(place: str) -> bool:
 # Brand.names() splits on " | ") and write the trade with % or ; ("100% organic bakery").
 # Names copied from a site's own title often carry a trademark sign ("Kwik Kar®", "Dream Dinners™",
 # "© Joe's AC"). Mention matching drops those too, so "Kwik Kar®" still counts when AI writes "Kwik Kar".
+# A degree sign or a dollar sign is part of some real names ("360° Fitness", "Ca$h 4 Cars", "$5 Haircuts").
+# Both used to get "Please keep the business name to plain words". Mention matching drops them too.
 # Still no < > = @ or other characters that could start markup or a spreadsheet formula. Quote marks are
 # allowed, since a nickname in quotes is common ('Tacos "El Rey"'), and every page escapes them.
-_TEXT_RE = re.compile(r"^[\w .,&'\"/()+!#:?|;%*\u2013\u2014\u00ae\u2122\u00a9\u2120-]+$", re.UNICODE)
+_TEXT_RE = re.compile(r"^[\w .,&'\"/()+!#:?|;%*$\u00b0\u2013\u2014\u00ae\u2122\u00a9\u2120-]+$", re.UNICODE)
 
 
 def _int_env(name: str, default: int) -> int:
