@@ -2265,3 +2265,27 @@ def test_business_names_with_a_degree_or_dollar_sign_are_accepted():
         _, err = free_check.clean_inputs({"url": "a.com", "business_name": bad,
                                           "city": "Denver", "business_type": "gym"})
         assert "business name" in err, bad
+
+
+def test_audit_and_crawl_survive_a_broken_link_on_the_site(monkeypatch):
+    # One broken address in a site's own HTML (href="http://[oops", an unclosed bracket) made
+    # urlparse raise ValueError, so the free check and onboarding crashed with a server error.
+    # The same happened for a broken schema type or a broken Sitemap line in robots.txt.
+    from marketing_ai import site_audit
+    html = ('<html><head><title>Joe\'s AC</title>'
+            '<script type="application/ld+json">{"@type": "http://[bad"}</script></head>'
+            '<body itemscope itemtype="http://[x/LocalBusiness"><h1>Joe\'s AC</h1>'
+            '<a href="http://[oops">Deals</a><a href="//[::1">x</a><a href="/faq">FAQ</a>'
+            '<a href="/about">About</a></body></html>')
+    pages = {"https://joesac.com": html, "https://joesac.com/faq": "<h2>Do you fix heat pumps?</h2>",
+             "https://joesac.com/about": "<p>About us</p>",
+             "https://joesac.com/robots.txt": "User-agent: *\nSitemap: https://[bad/sitemap.xml\n"}
+    monkeypatch.setattr(site_audit, "_fetch",
+                        lambda url, timeout=15, **kw: (200, pages[url]) if url in pages else (404, ""))
+    a = site_audit.audit("joesac.com")
+    assert a["title"] == "Joe's AC" and a["internal_links"] == 2
+    assert a["faq_page"]["url"] == "https://joesac.com/faq"
+    assert a["sitemap_found"] is False
+    assert [p["url"] for p in site_audit.crawl("joesac.com")] == [
+        "https://joesac.com", "https://joesac.com/faq", "https://joesac.com/about"]
+    assert site_audit.is_public_url("https://[bad/sitemap.xml") is False

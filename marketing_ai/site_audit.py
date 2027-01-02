@@ -38,11 +38,29 @@ _SSL = _ssl_context()
 BLOCKED = -1  # status for addresses we refuse to fetch
 
 
+def _parse(url: str):
+    """urlparse, or None for an address it can't read. A site's own HTML can hold a broken link
+    like href="http://[oops" (an unclosed bracket), and urlparse raises ValueError on it."""
+    try:
+        return urlparse(url)
+    except ValueError:
+        return None
+
+
+def _join(base: str, link: str) -> str | None:
+    """A link made absolute, or None when it can't be read (see _parse)."""
+    try:
+        full = urljoin(base, link)
+    except ValueError:
+        return None
+    return full if _parse(full) else None
+
+
 def is_public_url(url: str) -> bool:
     """Only fetch real public websites. On a server, fetching a private or internal address
     (localhost, 10.x, 169.254.169.254 cloud metadata, ...) could leak the host's secrets."""
-    p = urlparse(url)
-    if p.scheme not in ("http", "https") or not p.hostname:
+    p = _parse(url)
+    if p is None or p.scheme not in ("http", "https") or not p.hostname:
         return False
     try:
         infos = socket.getaddrinfo(p.hostname, p.port or (443 if p.scheme == "https" else 80))
@@ -278,8 +296,8 @@ def _schema_name(t):
     Plain names and other vocabularies are kept as written."""
     if not isinstance(t, str):
         return t
-    u = urlparse(t.strip())
-    if u.scheme.lower() in ("http", "https") and (u.hostname or "").removeprefix("www.") == "schema.org":
+    u = _parse(t.strip())
+    if u is not None and u.scheme.lower() in ("http", "https") and (u.hostname or "").removeprefix("www.") == "schema.org":
         return u.path.rstrip("/").rsplit("/", 1)[-1] or t
     return t
 
@@ -340,8 +358,8 @@ def _page_schema_types(p: "_PageParser") -> list[str]:
         if t not in types:
             types.append(t)
     for t in p.microdata_types:
-        u = urlparse(t)
-        if (u.hostname or "").lower().removeprefix("www.") != "schema.org":
+        u = _parse(t)
+        if u is None or (u.hostname or "").lower().removeprefix("www.") != "schema.org":
             continue  # other vocabularies (data-vocabulary.org, retired) aren't schema.org types
         name = u.path.rstrip("/").rsplit("/", 1)[-1]
         if name and name not in types:
@@ -402,7 +420,8 @@ def _robots_sitemaps(robots: str) -> list[str]:
 def _site_host(url: str) -> str:
     """Host name for "is this link on the same site?". www.example.com and EXAMPLE.com count
     as one site, so a homepage typed without www still finds its own www links."""
-    host = (urlparse(url).hostname or "").lower()
+    p = _parse(url)
+    host = ((p.hostname if p else "") or "").lower()
     return host[4:] if host.startswith("www.") else host
 
 
@@ -429,7 +448,10 @@ def _internal_pages(url: str, links: list[str]) -> set[str]:
     home_key = (_page_path(home.path), home.query)
     pages = set()
     for link in links:
-        full = urlparse(urljoin(url, link))
+        joined = _join(url, link)
+        if joined is None:
+            continue  # a broken link in the site's HTML isn't a page, and mustn't stop the check
+        full = urlparse(joined)
         if not _same_site(url, full.geturl()) or _is_file_link(full.geturl()):
             continue
         key = (_page_path(full.path), full.query)
@@ -576,7 +598,10 @@ def crawl(url: str, max_pages: int = 8) -> list[dict]:
     seen = {page_key(url)}
     candidates = []
     for link in home.links:
-        full = urljoin(url, link).split("#")[0].rstrip("/")
+        full = _join(url, link)
+        if full is None:
+            continue
+        full = full.split("#")[0].rstrip("/")
         if not _same_site(url, full) or _is_file_link(full) or page_key(full) in seen:
             continue
         seen.add(page_key(full))
@@ -633,8 +658,8 @@ def _faq_link(url: str, links: list[str]) -> str | None:
     listed above the real /faq was read as the FAQ page and the owner was told it had no questions."""
     first = None
     for link in links:
-        full = urljoin(url, link)
-        if not _same_site(url, full) or _is_file_link(full):
+        full = _join(url, link)
+        if full is None or not _same_site(url, full) or _is_file_link(full):
             continue
         path = urlparse(full).path.lower()
         if not any(w in path for w in _FAQ_PATH_WORDS):
