@@ -96,3 +96,14 @@ def test_failed_check_keeps_its_time_apart_and_shows_the_year(brand, clock, monk
     tracking.run_check(brand, "weekly")
     s = tracking.settings(brand)
     assert s["last_error"] == "" and s["last_error_at"] == ""
+
+
+def test_a_bad_or_missing_day_or_hour_keeps_the_old_setting(brand, clock):
+    # The page uses dropdowns, but an edited or stale form used to crash with a server error.
+    tracking.save(brand, enabled=True, weekday=2, hour=14, last_attempt="2026-12-14T08:00:05")
+    s = tracking.update_from_form(brand, {"enabled": "1", "weekday": "Mon", "hour": ""})
+    assert (s["weekday"], s["hour"]) == (2, 14)
+    s = tracking.update_from_form(brand, {"enabled": "1"})
+    assert (s["weekday"], s["hour"]) == (2, 14)
+    s = tracking.update_from_form(brand, {"enabled": "1", "weekday": " 4 ", "hour": "99"})
+    assert (s["weekday"], s["hour"]) == (4, 23)

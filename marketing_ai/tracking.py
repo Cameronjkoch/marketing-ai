@@ -34,11 +34,20 @@ def save(brand: Brand, **changes) -> dict:
     return s
 
 
+def _form_int(form, key: str, old: int, top: int) -> int:
+    """A dropdown value from the form, kept in 0..top. A missing or non-number value (an edited
+    or stale form) keeps the old setting. Before, int("") or int("Mon") crashed the page."""
+    try:
+        return min(max(int(str(form.get(key, "")).strip()), 0), top)
+    except (TypeError, ValueError):
+        return old
+
+
 def update_from_form(brand: Brand, form) -> dict:
     was = settings(brand)
     was_on, owed = was["enabled"], is_due(brand)
-    weekday = min(max(int(form.get("weekday", 0)), 0), 6)
-    hour = min(max(int(form.get("hour", 8)), 0), 23)
+    weekday = _form_int(form, "weekday", was["weekday"], 6)
+    hour = _form_int(form, "hour", was["hour"], 23)
     enabled = bool(form.get("enabled"))
     changes = {"enabled": enabled, "weekday": weekday, "hour": hour}
     now = datetime.now().isoformat(timespec="seconds")
