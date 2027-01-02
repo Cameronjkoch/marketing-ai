@@ -487,6 +487,8 @@ def growth_add_drafts():
     if not growth.token_ok(request.headers.get("Authorization", "")):
         abort(404)
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):  # a bare list of drafts crashed with a server error on data.get
+        return {"error": "send {\"run_id\": \"...\", \"drafts\": [...]}"}, 400
     try:
         return growth.add(data.get("drafts"), str(data.get("run_id", ""))[:60])
     except ValueError as e:

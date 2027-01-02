@@ -42,6 +42,15 @@ def test_wrong_or_missing_token_looks_like_nothing_is_there(env):
     assert env.get("/api/growth/status", headers={"Authorization": "Bearer nope"}).status_code == 404
 
 
+def test_a_body_that_is_not_an_object_gets_a_plain_error(env):
+    # A bare list of drafts (or a string or number) used to crash with a server error.
+    for body in ([email()], "hi", 5):
+        r = env.post("/api/growth/drafts", headers=AUTH, json=body)
+        assert r.status_code == 400
+        assert "drafts" in r.get_json()["error"]
+    assert env.get("/api/growth/status", headers=AUTH).get_json()["drafts_by_status"] == {}
+
+
 def test_short_server_token_is_refused(env, monkeypatch):
     monkeypatch.setenv("GROWTH_API_TOKEN", "short")
     assert env.get("/api/growth/status", headers={"Authorization": "Bearer short"}).status_code == 404
