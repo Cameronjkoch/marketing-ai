@@ -229,3 +229,4 @@ Re-ranked by REVIEW 2027-01-01 07:41. The landing footer year item is first amon
 - [x] (BUILD 2026-12-22 22:41, found by BUILD, fixed with a test) Admin job and site check logs said "Read 1 pages", "Kept 1 facts" and "1 words, 1 internal links" for one-page sites. Now singular when the count is 1.
 
 - [x] (BUILD 2027-01-01 22:41, found by BUILD, fixed with a test) Admin pages for a business that doesn't exist (/client/<slug>/voice, /doc/<name>, /email, /tracking, /check-now) crashed with a server error on a typo or a removed business, while /client/<slug> said not found. New dashboard._brand_or_404, test in tests/test_accounts.py.
+- [x] (BUILD 2027-01-02 03:41, found by BUILD, fixed with a test) Owner home screen score line read "Title is 1 characters" (and "search summary is 1 characters") for a one-letter title or a placeholder summary like ".". dashboard._owner_measured now says "1 character". Test in tests/test_accounts.py.
