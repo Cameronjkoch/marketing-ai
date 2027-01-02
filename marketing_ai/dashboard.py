@@ -979,8 +979,11 @@ def _owner_measured(measured) -> str:
     text = str(measured or "")
     if m := _TITLE_META.match(text):
         t, d = int(m.group(1)), int(m.group(2))
-        return ", ".join([f"title is {t} characters" if t else "no page title",
-                          f"search summary is {d} characters" if d else "no search summary"]).capitalize()
+        # One character is "1 character". Before, a one-letter title or a placeholder summary (".")
+        # read "Title is 1 characters".
+        chars = lambda n: f"{n} character{'' if n == 1 else 's'}"  # noqa: E731
+        return ", ".join([f"title is {chars(t)}" if t else "no page title",
+                          f"search summary is {chars(d)}" if d else "no search summary"]).capitalize()
     if m := _ALT_MISSING.match(text):
         n, total = int(m.group(1)), int(m.group(2))
         if not total:
