@@ -168,6 +168,26 @@ def _iso(dt: datetime) -> str:
 
 # ---------- Inputs ----------
 
+def tidy_url(url: str) -> str:
+    """A website address as people type or paste it, with stray punctuation and a mistyped https://
+    fixed. Used by the free check and by setup (/onboard), so both read "joesac.com," the same way."""
+    url = (url or "").strip()
+    # Punctuation typed or pasted around the address ("joesac.com,", "joesac.com." after a phone's double
+    # space, "<joesac.com>", "\"joesac.com\"") became part of the host, the audit failed and the visitor was
+    # told "We couldn't open that website". Strip end punctuation and quotes or brackets around it.
+    for _ in range(3):
+        url = url.rstrip(".,;:!?").strip("\"'<>[]")
+        if url.startswith("(") and url.endswith(")"):
+            url = url[1:-1]
+    # A mistyped "https://" ("https//joesac.com", "https:/joesac.com", "https:joesac.com", a phone's
+    # "https;//" or "http:///") got a second https:// in front, so the host read "https" and the visitor
+    # was told "We couldn't open that website". Rewrite it as a proper scheme. It needs a ":", ";" or "/"
+    # right after http(s), so a site whose name starts with those letters (httpster.com) is left alone.
+    url = re.sub(r"^(https?)(?:[:;]+/*|/+)(?=[^/])", lambda m: m.group(1).lower() + "://", url,
+                 count=1, flags=re.IGNORECASE)
+    return url
+
+
 def clean_inputs(form) -> tuple[dict, str]:
     """Returns (values, error). Error is a plain sentence for the visitor, or ''."""
     v = {k: " ".join((form.get(k) or "").split()) for k in ("url", "business_name", "city", "business_type")}
@@ -188,20 +208,7 @@ def clean_inputs(form) -> tuple[dict, str]:
     # double space) went into every question: "What's the best plumber in Denver.?". Abbreviations
     # that end in a dot after a single letter ("Washington D.C.") keep it.
     v["city"] = re.sub(r"(?<![.\s]\w)\.+$", "", v["city"].rstrip(" ,;:!?")).rstrip(" ,;:!?")
-    # Punctuation typed or pasted around the address ("joesac.com,", "joesac.com." after a phone's double
-    # space, "<joesac.com>", "\"joesac.com\"") became part of the host, the audit failed and the visitor was
-    # told "We couldn't open that website". Strip end punctuation and quotes or brackets around it.
-    url = v["url"]
-    for _ in range(3):
-        url = url.rstrip(".,;:!?").strip("\"'<>[]")
-        if url.startswith("(") and url.endswith(")"):
-            url = url[1:-1]
-    # A mistyped "https://" ("https//joesac.com", "https:/joesac.com", "https:joesac.com", a phone's
-    # "https;//" or "http:///") got a second https:// in front, so the host read "https" and the visitor
-    # was told "We couldn't open that website". Rewrite it as a proper scheme. It needs a ":", ";" or "/"
-    # right after http(s), so a site whose name starts with those letters (httpster.com) is left alone.
-    url = re.sub(r"^(https?)(?:[:;]+/*|/+)(?=[^/])", lambda m: m.group(1).lower() + "://", url,
-                 count=1, flags=re.IGNORECASE)
+    url = tidy_url(v["url"])
     v["url"] = url
     if " " in url or "." not in url or len(url) > 200:
         return v, "That website doesn't look right. Try something like yourbusiness.com."

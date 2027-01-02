@@ -2289,3 +2289,17 @@ def test_audit_and_crawl_survive_a_broken_link_on_the_site(monkeypatch):
     assert [p["url"] for p in site_audit.crawl("joesac.com")] == [
         "https://joesac.com", "https://joesac.com/faq", "https://joesac.com/about"]
     assert site_audit.is_public_url("https://[bad/sitemap.xml") is False
+
+
+def test_setup_page_website_box_fixes_typed_punctuation_like_the_free_check():
+    from marketing_ai.dashboard import website
+    assert website("joesac.com,") == "https://joesac.com"
+    assert website("<joesac.com>") == "https://joesac.com"
+    assert website('"joesac.com".') == "https://joesac.com"
+    assert website("https//joesac.com") == "https://joesac.com"
+    assert website("HTTPS:/joesac.com/") == "https://joesac.com"
+    assert website("http:///joesac.com") == "http://joesac.com"
+    assert website(" www.joes.com ") == "https://www.joes.com"
+    assert website("http://joes.com/menu") == "http://joes.com/menu"
+    assert website("httpster.com") == "https://httpster.com"
+    assert website("") == ""

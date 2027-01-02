@@ -64,8 +64,13 @@ def open_locally() -> bool:
 
 
 def website(raw: str) -> str:
-    """What people type ("joes.com", "www.joes.com ", "Joes.com/") into a real address."""
-    url = (raw or "").strip().strip("/")
+    """What people type ("joes.com", "www.joes.com ", "Joes.com/") into a real address. Stray punctuation
+    and a mistyped https:// are fixed the same way as on the free check. Before, an owner who typed
+    "joesac.com," or "https//joesac.com" on the setup page waited for a job that could not open the site."""
+    url = free_check.tidy_url(raw).strip("/")
+    # A scheme typed right ("HTTPS://Joes.com") stays as typed.
+    if (m := re.match(r"https?://", (raw or "").strip(), re.IGNORECASE)) and url.lower().startswith(m[0].lower()):
+        url = m[0] + url[len(m[0]):]
     if url and not url.lower().startswith(("http://", "https://")):
         url = "https://" + url
     return url
