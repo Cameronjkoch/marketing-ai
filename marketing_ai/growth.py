@@ -26,7 +26,9 @@ KINDS = {"outreach_email", "instagram_post", "instagram_carousel", "instagram_re
          "blog_post", "note"}
 MAX_PER_CALL = 20
 MAX_TITLE, MAX_BODY = 200, 20_000
-APP_ONLY_META = ("auto_schedule", "images")  # one-tap sending and uploaded pictures
+# One-tap sending, uploaded pictures and fact check results. Growth drafts are never fact checked,
+# so a caller's claims_checked showed "Fact check passed", and claims that weren't text crashed the drafts page.
+APP_ONLY_META = ("auto_schedule", "images", "claims", "claims_checked", "warnings")
 
 
 def token_ok(header: str) -> bool:

@@ -439,3 +439,19 @@ def test_editing_yesterdays_sent_email_does_not_use_todays_cap(env):
     assert growth.sent_today() == 1  # queued today
     store.finish_send(ids[2], {})
     assert growth.sent_today() == 1  # sent today
+
+
+def test_fact_check_results_are_set_by_the_app_not_the_caller(env):
+    # Growth drafts are never fact checked, yet meta.claims_checked sent in showed "Fact check passed"
+    # on the admin drafts page, and claims that weren't text crashed that page with a server error.
+    draft = {"kind": "linkedin_post", "title": "Building in public", "body": "What we fixed this week.",
+             "meta": {"claims_checked": True, "claims": [5], "warnings": "too long", "image_idea": "a desk"}}
+    (did,) = env.post("/api/growth/drafts", headers=AUTH, json={"drafts": [draft]}).get_json()["ids"]
+    meta = store.get(did)["meta"]
+    assert not {"claims", "claims_checked", "warnings"} & set(meta)
+    assert meta["image_idea"] == "a desk"
+    with env.session_transaction() as s:
+        s["ok"] = True  # admin
+    r = env.get("/drafts?status=pending")
+    assert r.status_code == 200
+    assert b"Building in public" in r.data and b"Fact check passed" not in r.data
