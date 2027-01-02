@@ -1353,12 +1353,19 @@ def export():
                     headers={"Content-Disposition": "attachment; filename=approved_drafts.csv"})
 
 
-@app.get("/client/<slug>")
-def client(slug: str):
+def _brand_or_404(slug: str):
+    """The business for a /client/<slug> page, or a "page not found" when there is none. Before, a
+    link to a business that no longer exists (or a typo in it) crashed the voice, doc, email,
+    tracking and check now pages with a server error, while the business home page already said not found."""
     try:
-        b = brands.load(slug)
+        return brands.load(slug)
     except FileNotFoundError:
         abort(404)
+
+
+@app.get("/client/<slug>")
+def client(slug: str):
+    b = _brand_or_404(slug)
     if not g.admin and not tracking.settings(b).get("customer_default_set"):
         tracking.save(b, enabled=True, customer_default_set=True)  # customers get weekly checks without a switch
     history = store.geo_history(slug)
@@ -1391,7 +1398,7 @@ def client(slug: str):
 
 @app.get("/client/<slug>/doc/<name>")
 def doc(slug: str, name: str):
-    docs = brands.load(slug).docs()
+    docs = _brand_or_404(slug).docs()
     if name not in docs:
         abort(404)
     return render_template("doc.html", slug=slug, name=name, text=docs[name])
@@ -1416,7 +1423,7 @@ def run_client(slug: str):
 
 @app.route("/client/<slug>/voice", methods=["GET", "POST"])
 def voice_page(slug: str):
-    b = brands.load(slug)
+    b = _brand_or_404(slug)
     error, pasted = "", None
     if request.method == "POST":
         pasted = request.form.get("samples", "")
@@ -1610,7 +1617,7 @@ def scheduled_action(draft_id: int):
 
 @app.post("/client/<slug>/email")
 def email_settings(slug: str):
-    b = brands.load(slug)
+    b = _brand_or_404(slug)
     try:
         form = request.form.to_dict()
         if not g.admin:  # customers don't see the sender name or unsubscribe list, so keep what's there
@@ -1658,7 +1665,7 @@ def unsubscribe(slug: str, token: str, sig: str):
 
 @app.post("/client/<slug>/tracking")
 def tracking_settings(slug: str):
-    b = brands.load(slug)
+    b = _brand_or_404(slug)
     s = tracking.update_from_form(b, request.form)
     if s["enabled"] and not b.get("geo_queries"):
         # is_due never fires without buyer questions, so naming a next check (at "$0.00") promised
@@ -1681,7 +1688,7 @@ def tracking_settings(slug: str):
 
 @app.post("/client/<slug>/check-now")
 def check_now(slug: str):
-    b = brands.load(slug)
+    b = _brand_or_404(slug)
     hist = store.geo_history(slug)
     wait = _next_allowed(hist[-1]["created_at"] if hist else None, CHECK_EVERY)
     if wait:

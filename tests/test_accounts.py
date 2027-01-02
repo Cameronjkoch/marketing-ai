@@ -1566,3 +1566,19 @@ def test_schedule_messages_name_the_year_when_it_is_not_this_year(env):
     page = b.post(f"/draft/{pid}", data={"action": "schedule", "when": "2031-03-10T10:30"},
                   follow_redirects=True).get_data(as_text=True)
     assert "Scheduled for Mon, Mar 10, 2031 at 10:30 AM." in page
+
+
+def test_pages_for_a_business_that_does_not_exist_say_not_found(env):
+    # Before, the admin's voice, doc, email, tracking and check now pages crashed with a server error
+    # for a business link that no longer exists (or a typo), while the business home page said not found.
+    app = env["app"].app
+    app.config.update(TESTING=False, PROPAGATE_EXCEPTIONS=False)
+    try:
+        c = env["as"](env["boss"])
+        for path in ("/client/nope", "/client/nope/voice", "/client/nope/doc/plan"):
+            assert c.get(path).status_code == 404, path
+        for path in ("/client/nope/email", "/client/nope/tracking", "/client/nope/check-now"):
+            assert c.post(path, data={}).status_code == 404, path
+        assert c.get("/client/alpha/voice").status_code == 200  # a real business still opens
+    finally:
+        app.config.update(TESTING=True, PROPAGATE_EXCEPTIONS=None)
